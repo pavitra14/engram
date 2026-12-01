@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 1 Dec 2026. Latest release `v0.10.0-beta.5`; 0.11 (milestone `v0.11.0-beta.6`) is built and tested locally but not released. Update this file whenever you finish work._
+_Last updated: 1 Dec 2026, release `v0.11.0-beta.6` (issues #19 to #24, #26 to #31). Update this file whenever you finish work._
 
 > **18 Nov 2026:** the `metrics` flag is switched **on** in Supabase at the owner's request. Phones whose owner said yes to usage counts now send one anonymous daily total through `record_usage`. Turn it off in `public.feature_flags` to stop all sending.
 
@@ -31,9 +31,11 @@ _Last updated: 1 Dec 2026. Latest release `v0.10.0-beta.5`; 0.11 (milestone `v0.
 
 **Release record (25 Nov 2026):** `v0.10.0-beta.5` published by run 45656212494 (build, emulator, release all green; main run also green) as an ordinary release with `engram-v0.10.0-beta.5.apk` and `.aab` (signed with the release key). `aapt2` shows `uses-feature-not-required` for screen.portrait and wifi; the permission list matches 0.9's APK (Play In-App Updates added none). Camera and microphone are still implied as required features (Play did not flag them); marking them optional is a possible follow-up. Website privacy page updated (engram-web 803aec5). Issues #12, #13, #17 closed; #16 closed as a duplicate; milestone closed.
 
-## What 0.11 changes (1 Dec 2026, milestone `v0.11.0-beta.6`, work in progress, not yet released)
+**Release record (1 Dec 2026):** `v0.11.0-beta.6` published by a manual run (46692919847) on `release/v0.11.0-beta.6`, because a new branch at a commit `main` already has is skipped by `paths-ignore` (docs/CI.md); `gh workflow run android.yml --ref release/vX.Y.Z-beta.N` starts it. Build, emulator test and publish passed; `engram-v0.11.0-beta.6.apk` and `.aab` attached, an ordinary release. The first `main` run failed once on a flaky `react-native-executorch` library download in `npm ci` (HTTP 618) and passed on the next push. Issues #19 to #24 and #26 to #31 are closed, #26 with the phone measurements still to do; the milestone is closed. The Play device warning was fixed by the owner before this release.
 
-Built and tested locally (Node checks, typecheck, lint, the Android emulator). Nothing here is on `main` until the owner-approved push; see the release record when it lands.
+## What 0.11 changes (1 Dec 2026, milestone `v0.11.0-beta.6`)
+
+Built and tested locally (Node checks, typecheck, lint, the Android emulator) and by CI.
 
 - **#30 Hindi and Hinglish reminders.** `src/lib/when.hindi.ts`, called by `parseWhen` after the English reader finds nothing. "kal" is tomorrow only with a future cue and never with a past cue (D43). Latin and Devanagari, digits and number words, "baje", parts of the day, weekdays, "agle hafte", "N din/ghante/minute mein". `check.ts` has a table. The optional "Make a checklist" toast was not built. **Not verified:** what the `hi-IN` and `en-IN` recognisers actually write on a phone.
 - **#24 Tomorrow snooze and repeat end date (D62).** Third notification button "Tomorrow" (9 am); `ACTION_TOMORROW` in `reminders.ts` and the `_layout.tsx` handler. `repeat_until` is a phone-only column (`LOCAL_THOUGHT_COLUMNS`), set from the repeat sheet ("Keep repeating" / "Stop on a date"); `setDone` ends the to-do when the next time would pass it. Travels in backups and conflict copies. **Not verified:** a notification button pressed on a real phone.

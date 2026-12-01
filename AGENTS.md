@@ -28,7 +28,7 @@ When you finish a piece of work, update `docs/STATUS.md` (and `DECISIONS.md` if 
 - **Platform:** Android first. iOS is out of scope for now, but avoid Android-only code where a cross-platform option is equally good.
 - **Package id:** `dev.pavitra.engram`. App name: Engram. URL scheme: `engram://`.
 - **Stack:** Expo SDK 58, React Native 0.88, React 19.3, TypeScript, Expo Router, PowerSync (`@powersync/react-native` on `@op-engineering/op-sqlite`, local-only), `react-native-enriched-html` (the note editor), `react-native-android-widget`, `d3-force` (layout only), Reanimated 4.7, `expo-clipboard`, `expo-speech-recognition`, `expo-notifications`, `expo-calendar`, `expo-image-picker`, `react-native-executorch` (text embeddings only). Skia was removed in v2; nothing draws on a canvas.
-- **Versions are 0.x.** The app is `0.11.0` (`versionCode` 11), not yet released; `0.10.0` was released as `v0.10.0-beta.5`, an ordinary release. `v0.8.0-beta.3` was a pre-release and was never promoted; 0.9 carried its changes. Two earlier releases were numbered 1.0.0 and 2.0.0-beta.1 by mistake; the owner asked for them to be removed. Never number a release 1.0 or higher unless the owner says so.
+- **Versions are 0.x.** The app is `0.11.0` (`versionCode` 11), released as `v0.11.0-beta.6`, an ordinary release; `0.10.0` was `v0.10.0-beta.5`. `v0.8.0-beta.3` was a pre-release and was never promoted; 0.9 carried its changes. Two earlier releases were numbered 1.0.0 and 2.0.0-beta.1 by mistake; the owner asked for them to be removed. Never number a release 1.0 or higher unless the owner says so.
 
 ## Repository map
 
