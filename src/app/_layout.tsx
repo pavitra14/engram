@@ -12,7 +12,7 @@ import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import * as repo from '@/db/repo';
-import { ACTION_DONE, ACTION_LATER, actionFrom, setDone, snooze, thoughtIdFrom } from '@/lib/reminders';
+import { ACTION_DONE, ACTION_LATER, ACTION_TOMORROW, actionFrom, setDone, snooze, snoozeToTomorrow, thoughtIdFrom } from '@/lib/reminders';
 import { startSmartLinking } from '@/lib/smart';
 import { CrashScreen } from '@/components/CrashScreen';
 import { LockGate } from '@/components/LockGate';
@@ -182,6 +182,7 @@ function Screens() {
         if (!t) return;
         if (action === ACTION_DONE) void setDone(db, t, true);
         if (action === ACTION_LATER) void snooze(db, t, 3_600_000);
+        if (action === ACTION_TOMORROW) void snoozeToTomorrow(db, t);
       });
       return;
     }

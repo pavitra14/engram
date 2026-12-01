@@ -27,7 +27,7 @@ import { channelFor, checkDue, CHECK_EVERY_MS, compareVersions, newerRelease, pa
 import { parseWhen } from '../src/lib/when';
 import { activeBucket, ageBucket, buildMessage, CAP, daysActiveIn, describe, localDay, notesBucket, plan, rememberDay } from '../src/lib/usage.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
-import { dayLabel, daysAgo, dueBucket, dueLabel, fileSize, firstUrl, ftsQuery, highlightRuns, hostOf, htmlToText, isFormatted, looksEnglish, nearDuplicate, nextRepeat, peopleIn, renameWikiLink, textToHtml, titleOf, wikiLinks } from '../src/lib/text';
+import { dayLabel, daysAgo, dueBucket, dueLabel, fileSize, firstUrl, ftsQuery, highlightRuns, hostOf, htmlToText, isFormatted, looksEnglish, nearDuplicate, nextRepeat, nextRepeatUntil, endOfDay, repeatSummary, peopleIn, renameWikiLink, textToHtml, titleOf, wikiLinks } from '../src/lib/text';
 
 // --- database ---
 // The same repo code the phone runs, against node:sqlite. On the phone the tables are
@@ -476,6 +476,14 @@ const nineAm = new Date(2026, 0, 31, 9, 0).getTime();
 assert.equal(nextRepeat(nineAm, 'daily', nineAm + 1), new Date(2026, 1, 1, 9, 0).getTime());
 assert.equal(nextRepeat(nineAm, 'weekly', nineAm + 15 * 86_400_000), new Date(2026, 1, 21, 9, 0).getTime(), 'skips occurrences already missed');
 assert.equal(nextRepeat(nineAm, 'monthly', nineAm + 1), new Date(2026, 1, 28, 9, 0).getTime(), 'the 31st falls back to a short month\'s last day');
+// An end date: the occurrence on that very day still comes, the one after it does not.
+const endsFeb7 = endOfDay(new Date(2026, 1, 7, 9, 0).getTime());
+assert.equal(nextRepeatUntil(nineAm, 'weekly', null, nineAm + 1), new Date(2026, 1, 7, 9, 0).getTime(), 'no end date behaves as before');
+assert.equal(nextRepeatUntil(nineAm, 'weekly', endsFeb7, nineAm + 1), new Date(2026, 1, 7, 9, 0).getTime(), 'an occurrence exactly on the end date counts');
+assert.equal(nextRepeatUntil(new Date(2026, 1, 7, 9, 0).getTime(), 'weekly', endsFeb7, new Date(2026, 1, 7, 9, 0).getTime() + 1), null, 'the next one would pass it');
+assert.equal(nextRepeatUntil(nineAm, 'daily', endsFeb7, nineAm + 1), new Date(2026, 1, 1, 9, 0).getTime());
+assert.equal(repeatSummary('weekly', endsFeb7), 'Repeats weekly until 7 Feb');
+assert.equal(repeatSummary('daily', null), 'Repeats daily');
 assert.equal(dueBucket(null, noon), 'No date');
 assert.equal(dueBucket(noon - 1, noon), 'Overdue');
 assert.equal(dueBucket(noon + 3_600_000, noon), 'Today');
@@ -799,7 +807,7 @@ async function backupChecks(): Promise<void> {
   await repo.insertThought(a, { id: 'p', kind: 'image', title: 'Receipt', body: '', media_path: 'file:///data/media/x.png', created_at: 1 });
   await repo.insertThought(a, { id: 'q', kind: 'text', title: 'Call the bank', body: 'about the card', created_at: 2 });
   await repo.insertThought(a, { id: 'r', kind: 'text', title: 'Old idea', body: '', created_at: 3 });
-  await repo.setTodo(a, 'q', { remindAt: 9_000_000_000_000, notifId: 'alarm-here', repeat: 'monthly' });
+  await repo.setTodo(a, 'q', { remindAt: 9_000_000_000_000, notifId: 'alarm-here', repeat: 'monthly', repeatUntil: 9_100_000_000_000 });
   await repo.setPriority(a, 'q', true);
   await repo.setPinned(a, 'q', true);
   await repo.setRecall(a, 'q', 2, 77);
@@ -829,7 +837,7 @@ async function backupChecks(): Promise<void> {
   assert.deepEqual(asked, ['p'], 'only notes with a file ask for one');
   const q = (await repo.getThought(b, 'q'))!;
   const before = (await repo.getThought(a, 'q'))!;
-  for (const k of ['todo', 'remind_at', 'repeat', 'priority', 'done_at', 'pinned', 'recall_step', 'recall_at', 'list', 'focus_min', 'created_at'] as const) {
+  for (const k of ['todo', 'remind_at', 'repeat', 'priority', 'done_at', 'pinned', 'recall_step', 'recall_at', 'list', 'focus_min', 'repeat_until', 'created_at'] as const) {
     assert.deepEqual(q[k], before[k], `${k} survives a backup and restore`);
   }
   assert.equal(q.notif_id, null, 'a new alarm is made on the restoring phone, not copied');

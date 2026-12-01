@@ -41,6 +41,8 @@ export type Thought = {
   /** A parked to-do: waiting on someone, or someday. */
   list: TodoList | null;
   focus_min: number | null;
+  /** The end of the last day a repeating reminder may come back on; null means it never stops. Phone-only. */
+  repeat_until: number | null;
   /** Words read from a picture on this phone. */
   seen_text?: string | null;
   /** The language this note was written in, when Engram has translated it; with its English title and body. */
@@ -90,4 +92,5 @@ export type NewThought = {
   recall_at?: number | null;
   list?: Thought['list'];
   focus_min?: number | null;
+  repeat_until?: number | null;
 };

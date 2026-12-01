@@ -196,6 +196,23 @@ export function nextRepeat(at: number, repeat: 'daily' | 'weekly' | 'monthly', n
   return d.getTime();
 }
 
+/**
+ * The next time a repeating reminder is due, or null when that would fall after
+ * its end date. `until` is the end of the last day it may come back on, so an
+ * occurrence on that very day still counts.
+ */
+export function nextRepeatUntil(at: number, repeat: 'daily' | 'weekly' | 'monthly', until: number | null, now: number = Date.now()): number | null {
+  const next = nextRepeat(at, repeat, now);
+  return until != null && next > until ? null : next;
+}
+
+/** The last moment of the day a time falls on: what "stop on a date" stores. */
+export function endOfDay(at: number): number {
+  const d = new Date(at);
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+}
+
 export type DueBucket = 'Overdue' | 'Today' | 'Tomorrow' | 'This week' | 'Later' | 'No date';
 export const DUE_ORDER: DueBucket[] = ['Overdue', 'Today', 'Tomorrow', 'This week', 'Later', 'No date'];
 
@@ -213,6 +230,16 @@ export function dueBucket(at: number | null, now: number = Date.now()): DueBucke
 }
 
 export const repeatLabel = { daily: 'Every day', weekly: 'Every week', monthly: 'Every month' } as const;
+
+const REPEAT_WORD = { daily: 'daily', weekly: 'weekly', monthly: 'monthly' } as const;
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Repeats weekly", or "Repeats weekly until 3 Mar" when it has an end date. */
+export function repeatSummary(repeat: 'daily' | 'weekly' | 'monthly', until: number | null): string {
+  if (until == null) return `Repeats ${REPEAT_WORD[repeat]}`;
+  const d = new Date(until);
+  return `Repeats ${REPEAT_WORD[repeat]} until ${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
+}
 
 // ---------- [[links]], @people and a guess at English ----------
 

@@ -26,7 +26,7 @@ import { openFile } from '@/lib/open';
 import { type Assistant, chatWith, installedAssistants, planPrompt } from '@/lib/assistants';
 import { addTodo, pickDateTime, reminderPresets, removeTodo, setDone, setImportant } from '@/lib/reminders';
 import { languageName } from '@/lib/translate';
-import { clock, dueLabel, fileSize, hostOf, repeatLabel, when } from '@/lib/text';
+import { clock, dueLabel, endOfDay, fileSize, hostOf, repeatLabel, repeatSummary, when } from '@/lib/text';
 import { font, kindLabel, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
 
@@ -87,7 +87,7 @@ export default function ThoughtScreen() {
   const [linking, setLinking] = useState(false);
   const [linkQuery, setLinkQuery] = useState('');
   const [candidates, setCandidates] = useState<Thought[]>([]);
-  const [menu, setMenu] = useState<'more' | 'todo' | 'repeat' | null>(startMenu === 'todo' ? 'todo' : null);
+  const [menu, setMenu] = useState<'more' | 'todo' | 'repeat' | 'until' | null>(startMenu === 'todo' ? 'todo' : null);
   const [assistants, setAssistants] = useState<Assistant[]>([]);
 
   useEffect(() => {
@@ -227,7 +227,7 @@ export default function ThoughtScreen() {
           },
         },
         ...(thought.remind_at
-          ? [{ label: thought.repeat ? `Repeats: ${repeatLabel[thought.repeat].toLowerCase()}` : 'Repeat', icon: 'repeat' as const, onPress: () => setTimeout(() => setMenu('repeat'), 260) }]
+          ? [{ label: thought.repeat ? repeatSummary(thought.repeat, thought.repeat_until) : 'Repeat', icon: 'repeat' as const, onPress: () => setTimeout(() => setMenu('repeat'), 260) }]
           : []),
         ...(thought.todo
           ? [{ label: thought.priority ? 'Not important after all' : 'Mark as important', icon: 'star' as const, onPress: () => void setImportant(db, thought, !thought.priority) }]
@@ -239,9 +239,25 @@ export default function ThoughtScreen() {
     ...(['daily', 'weekly', 'monthly'] as const).map((r) => ({
       label: repeatLabel[r],
       icon: 'repeat' as const,
-      onPress: () => void addTodo(db, thought, thought.remind_at, r),
+      onPress: () => {
+        void addTodo(db, thought, thought.remind_at, r, null);
+        setTimeout(() => setMenu('until'), 260);
+      },
     })),
     { label: 'Does not repeat', icon: 'x' as const, onPress: () => void addTodo(db, thought, thought.remind_at, null) },
+  ];
+
+  const untilOptions: SheetOption[] = [
+    { label: 'Keep repeating', icon: 'repeat' as const, onPress: () => void addTodo(db, thought, thought.remind_at, thought.repeat, null) },
+    {
+      label: 'Stop on a date',
+      icon: 'calendar' as const,
+      onPress: () => {
+        void pickDateTime(thought.repeat_until ?? thought.remind_at ?? undefined).then((picked) => {
+          if (picked) void addTodo(db, thought, thought.remind_at, thought.repeat, endOfDay(picked));
+        });
+      },
+    },
   ];
 
   const moreOptions: SheetOption[] = [
@@ -567,8 +583,8 @@ export default function ThoughtScreen() {
       {inBody ? <FormatBar active={active} onFormat={(k) => editor.current?.format(k)} /> : null}
       <ActionSheet
         visible={menu !== null}
-        title={menu === 'todo' ? 'To do' : menu === 'repeat' ? 'Repeat this reminder' : undefined}
-        options={menu === 'todo' ? todoOptions : menu === 'repeat' ? repeatOptions : moreOptions}
+        title={menu === 'todo' ? 'To do' : menu === 'repeat' ? 'Repeat this reminder' : menu === 'until' ? 'How long?' : undefined}
+        options={menu === 'todo' ? todoOptions : menu === 'repeat' ? repeatOptions : menu === 'until' ? untilOptions : moreOptions}
         onClose={() => setMenu(null)}
       />
     </KeyboardAvoidingView>

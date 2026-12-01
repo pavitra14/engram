@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Thought } from '@/db/types';
 import { setDone, setImportant } from '@/lib/reminders';
-import { dueLabel, repeatLabel, titleOf } from '@/lib/text';
+import { dueLabel, repeatSummary, titleOf } from '@/lib/text';
 import { type, useTheme } from '@/theme';
 
 import { useThoughtMenu } from './ThoughtMenu';
@@ -56,7 +56,7 @@ export function TodoRow({ thought, divider = true }: { thought: Thought; divider
             <Feather name="bell" size={12} color={overdue ? c.danger : c.soft} />
             <Text style={[type.meta, { color: overdue ? c.danger : c.soft }]}>
               {dueLabel(thought.remind_at)}
-              {thought.repeat ? `, ${repeatLabel[thought.repeat].toLowerCase()}` : ''}
+              {thought.repeat ? `, ${repeatSummary(thought.repeat, thought.repeat_until).toLowerCase()}` : ''}
             </Text>
           </View>
         ) : null}

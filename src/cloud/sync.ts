@@ -60,6 +60,7 @@ async function keepCopy(db: Db, id: string, why: string): Promise<string | null>
     done_at: mine.done_at,
     pinned: mine.pinned,
     list: mine.list,
+    repeat_until: mine.repeat_until,
   });
   return copy.id;
 }

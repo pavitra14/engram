@@ -8,14 +8,15 @@ import * as repo from '@/db/repo';
 import type { Repeat, Thought } from '@/db/types';
 
 import { dataChanged } from './bus';
-import { nextRepeat, titleOf } from './text';
+import { nextRepeatUntil, titleOf } from './text';
 import { count, M } from '@/lib/usage';
 
 const CHANNEL = 'reminders';
-/** Reminders carry two buttons: Done, and In an hour. */
+/** Reminders carry three buttons: Done, In an hour, and Tomorrow. */
 const CATEGORY = 'todo';
 export const ACTION_DONE = 'done';
 export const ACTION_LATER = 'later';
+export const ACTION_TOMORROW = 'tomorrow';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -37,6 +38,7 @@ export async function allowed(): Promise<boolean> {
   await Notifications.setNotificationCategoryAsync(CATEGORY, [
     { identifier: ACTION_DONE, buttonTitle: 'Done' },
     { identifier: ACTION_LATER, buttonTitle: 'In an hour' },
+    { identifier: ACTION_TOMORROW, buttonTitle: 'Tomorrow' },
   ]).catch(() => {});
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
@@ -64,7 +66,13 @@ async function cancel(notifId: string | null): Promise<void> {
  * Returns false when a time was asked for but notifications are not allowed:
  * the to-do and its time are still saved, there is just no alert.
  */
-export async function addTodo(db: Db, thought: Thought, remindAt: number | null, repeat: Repeat | null = thought.repeat): Promise<boolean> {
+export async function addTodo(
+  db: Db,
+  thought: Thought,
+  remindAt: number | null,
+  repeat: Repeat | null = thought.repeat,
+  repeatUntil: number | null = thought.repeat_until,
+): Promise<boolean> {
   await cancel(thought.notif_id);
   let notifId: string | null = null;
   let alerting = true;
@@ -78,7 +86,7 @@ export async function addTodo(db: Db, thought: Thought, remindAt: number | null,
       alerting = false;
     }
   }
-  await repo.setTodo(db, thought.id, { remindAt, notifId, repeat });
+  await repo.setTodo(db, thought.id, { remindAt, notifId, repeat, repeatUntil });
   dataChanged();
   return alerting;
 }
@@ -91,14 +99,17 @@ export async function removeTodo(db: Db, thought: Thought): Promise<void> {
 
 /**
  * Marks a to-do done or not done. A repeating to-do is not finished for good:
- * it moves to its next time and stays on the list. Returns that next time, if so.
+ * it moves to its next time and stays on the list, unless that would pass its
+ * end date, and then it is done for good. Returns that next time, if so.
  */
 export async function setDone(db: Db, thought: Thought, done: boolean): Promise<number | null> {
   if (done) count(M.todoDone);
   if (done && thought.repeat && thought.remind_at) {
-    const next = nextRepeat(thought.remind_at, thought.repeat);
-    await addTodo(db, thought, next, thought.repeat);
-    return next;
+    const next = nextRepeatUntil(thought.remind_at, thought.repeat, thought.repeat_until);
+    if (next != null) {
+      await addTodo(db, thought, next, thought.repeat);
+      return next;
+    }
   }
   if (done) await cancel(thought.notif_id);
   await repo.setDone(db, thought.id, done);
@@ -109,6 +120,11 @@ export async function setDone(db: Db, thought: Thought, done: boolean): Promise<
 /** Moves a reminder to later, by a number of milliseconds from now. */
 export function snooze(db: Db, thought: Thought, ms: number): Promise<boolean> {
   return addTodo(db, thought, Date.now() + ms, thought.repeat);
+}
+
+/** Moves a reminder to tomorrow at nine in the morning, as the "Tomorrow, 9 am" choice does. */
+export function snoozeToTomorrow(db: Db, thought: Thought): Promise<boolean> {
+  return addTodo(db, thought, at(new Date(), 1, 9), thought.repeat);
 }
 
 export async function setImportant(db: Db, thought: Thought, important: boolean): Promise<void> {
@@ -167,7 +183,7 @@ export function pickDateTime(initial: number = Date.now() + 3_600_000): Promise<
 /** Which button on a reminder was pressed: "done", "later", or null for a plain tap. */
 export function actionFrom(response: Notifications.NotificationResponse | null | undefined): string | null {
   const a = response?.actionIdentifier;
-  return a === ACTION_DONE || a === ACTION_LATER ? a : null;
+  return a === ACTION_DONE || a === ACTION_LATER || a === ACTION_TOMORROW ? a : null;
 }
 
 /** The thought a tapped reminder points at, if the app was opened that way. */

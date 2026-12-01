@@ -145,6 +145,7 @@ export async function insertThought(db: Db, t: NewThought): Promise<Thought> {
     recall_at: t.recall_at ?? null,
     list: t.list ?? null,
     focus_min: t.focus_min ?? null,
+    repeat_until: t.repeat && t.repeat_until ? t.repeat_until : null,
   };
   await db.run(
     `INSERT INTO thoughts (${COLS}) VALUES (${['id', ...THOUGHT_COLUMNS].map(() => '?').join(', ')})`,
@@ -254,11 +255,13 @@ export async function countThoughts(db: Db): Promise<number> {
 export async function setTodo(
   db: Db,
   id: string,
-  { remindAt, notifId, repeat = null }: { remindAt: number | null; notifId: string | null; repeat?: Repeat | null },
+  { remindAt, notifId, repeat = null, repeatUntil = null }: { remindAt: number | null; notifId: string | null; repeat?: Repeat | null; repeatUntil?: number | null },
 ): Promise<void> {
+  const repeating = remindAt ? repeat : null;
+  // The end date is the phone's own (LOCAL_THOUGHT_COLUMNS), so it is written without mark().
   await db.run(
-    'UPDATE thoughts SET todo = 1, remind_at = ?, notif_id = ?, repeat = ?, done_at = NULL, updated_at = ? WHERE id = ?',
-    [remindAt, notifId, remindAt ? repeat : null, Date.now(), id],
+    'UPDATE thoughts SET todo = 1, remind_at = ?, notif_id = ?, repeat = ?, repeat_until = ?, done_at = NULL, updated_at = ? WHERE id = ?',
+    [remindAt, notifId, repeating, repeating ? repeatUntil : null, Date.now(), id],
   );
   await mark(db, 'thoughts', id);
 }
@@ -270,7 +273,7 @@ export async function setNotifId(db: Db, id: string, notifId: string | null): Pr
 
 export async function clearTodo(db: Db, id: string): Promise<void> {
   await db.run(
-    'UPDATE thoughts SET todo = 0, remind_at = NULL, notif_id = NULL, repeat = NULL, priority = 0, done_at = NULL, list = NULL, updated_at = ? WHERE id = ?',
+    'UPDATE thoughts SET todo = 0, remind_at = NULL, notif_id = NULL, repeat = NULL, repeat_until = NULL, priority = 0, done_at = NULL, list = NULL, updated_at = ? WHERE id = ?',
     [Date.now(), id],
   );
   await mark(db, 'thoughts', id);
