@@ -8,6 +8,8 @@
  * a clock time with am/pm (or "at") before anything is set. A bare "today"
  * with no time sets nothing.
  */
+import { parseHindiWhen } from './when.hindi';
+
 export type When = { at: number; phrase: string };
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -59,6 +61,10 @@ const count = (word: string): number | null => {
 export function parseWhen(input: string, now: number = Date.now()): When | null {
   const text = input.split('\n')[0].slice(0, 200);
   if (/https?:\/\//i.test(text)) return null;
+  return parseEnglishWhen(text, now) ?? parseHindiWhen(text, now);
+}
+
+function parseEnglishWhen(text: string, now: number): When | null {
   const base = new Date(now);
   const clock = clockIn(text);
   const dayAt = (d: Date, fallbackHour = 9): number => {

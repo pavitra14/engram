@@ -516,6 +516,41 @@ assert.equal(whenIs('Sat on the bench and thought, the sun was out'), null, '"Sa
 assert.equal(whenIs('https://example.com/friday-10am'), null, 'web addresses are never read for dates');
 assert.equal(parseWhen('Call the bank Friday 10am', noon)?.phrase, 'Friday 10am');
 
+// Hindi and Hinglish, in Latin letters and Devanagari.
+assert.equal(whenIs('kal subah 9 baje bank jaana hai'), at(2026, 10, 17, 9));
+assert.equal(parseWhen('kal subah 9 baje bank jaana hai', noon)?.phrase, 'kal subah 9 baje');
+assert.equal(whenIs('कल शाम 6 बजे मीटिंग'), at(2026, 10, 17, 18));
+assert.equal(parseWhen('कल शाम 6 बजे मीटिंग', noon)?.phrase, 'कल शाम 6 बजे');
+assert.equal(whenIs('कल सुबह ९ बजे दफ्तर जाना है'), at(2026, 10, 17, 9), 'Devanagari digits');
+assert.equal(whenIs('kal shaam ko 6 baje'), at(2026, 10, 17, 18));
+assert.equal(whenIs('kal raat 9 baje dawai leni hai'), at(2026, 10, 17, 21));
+assert.equal(whenIs('kal dopahar 1 baje lunch'), at(2026, 10, 17, 13));
+assert.equal(whenIs('kal subah bank jaana hai'), at(2026, 10, 17, 8), 'a part of the day alone has its usual hour');
+assert.equal(whenIs('kal doodh lena hai'), at(2026, 10, 17, 9), 'a future verb makes kal tomorrow');
+assert.equal(whenIs('parso 5 baje doctor'), at(2026, 10, 18, 17));
+assert.equal(whenIs('aaj shaam 6 baje gym'), at(2026, 10, 16, 18));
+assert.equal(whenIs('आज रात 9 बजे'), at(2026, 10, 16, 21));
+assert.equal(whenIs('aaj subah 9 baje gym'), null, 'a time already gone today sets nothing');
+assert.equal(whenIs('ravivar subah 10 baje puja'), at(2026, 10, 22, 10));
+assert.equal(whenIs('शुक्रवार को बैंक जाना है'), at(2026, 10, 20, 9));
+assert.equal(whenIs('somvar 6 baje meeting'), at(2026, 10, 16, 18), 'today when the named weekday is today and the time is ahead');
+assert.equal(whenIs('agle hafte report bhejna hai'), at(2026, 10, 23));
+assert.equal(whenIs('अगले हफ्ते छुट्टी'), at(2026, 10, 23));
+assert.equal(whenIs('2 din mein form bharna hai'), at(2026, 10, 18));
+assert.equal(whenIs('do din mein form bharna hai'), at(2026, 10, 18));
+assert.equal(whenIs('3 ghante mein call karna'), noon + 3 * 3_600_000);
+assert.equal(whenIs('30 minute mein chai'), noon + 30 * 60_000);
+assert.equal(whenIs('५ मिनट में खाना'), noon + 5 * 60_000);
+assert.equal(whenIs('2 दिन में'), at(2026, 10, 18));
+assert.equal(whenIs('kal ka din accha tha'), null, 'kal with no cue of the future is yesterday or nothing');
+assert.equal(whenIs('kal gaya tha bank'), null);
+assert.equal(whenIs('kal 9 baje gaya tha'), null, 'a past cue beats a clock time');
+assert.equal(whenIs('कल बहुत बारिश हुई'), null);
+assert.equal(whenIs('aaj'), null);
+assert.equal(whenIs('aaj ka din'), null);
+assert.equal(whenIs('subah uthna'), null);
+assert.equal(whenIs('kal'), null);
+
 // --- check boxes inside notes ---
 const boxes = '<html><h2>Before we go</h2><ul data-type="checkbox"><li checked>Book <b>train</b></li><li>Rent a scooter</li><li></li></ul><ul><li>not a box</li></ul><ul data-type="checkbox"><li>Offline maps</li></ul></html>';
 assert.deepEqual(checkItems(boxes), [
