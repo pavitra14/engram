@@ -867,6 +867,70 @@ async function backupChecks(): Promise<void> {
   assert.deepEqual(await restoreBackup(b, backup, async () => null), { added: 0, skipped: 3, files: 0, ids: [] });
 }
 
+/** Search with filters, sort and tags, run once with the full-text index and once without it. */
+async function searchChecks(): Promise<void> {
+  for (const indexed of [true, false]) {
+    const db = nodeDb();
+    if (!indexed) {
+      const run = db.run;
+      db.run = (sql, params) => (/VIRTUAL TABLE/i.test(sql) ? Promise.reject(new Error('no fts')) : run(sql, params));
+    }
+    await repo.prepare(db);
+    assert.equal(repo.hasSearchIndex(), indexed);
+    const D = 86_400_000;
+    const day = (n: number) => 1_700_000_000_000 + n * D;
+    await repo.insertThought(db, { id: 'a', kind: 'text', body: 'Dig the garden beds', created_at: day(1) });
+    await repo.insertThought(db, { id: 'b', kind: 'text', body: 'Buy seeds for the garden', created_at: day(5) });
+    await repo.insertThought(db, { id: 'c', kind: 'text', body: 'Prune the roses', created_at: day(9) });
+    await repo.insertThought(db, { id: 'd', kind: 'voice', body: 'Garden plan spoken', created_at: day(12) });
+    await repo.insertThought(db, { id: 'e', kind: 'text', body: 'Garden shed roof', created_at: day(15) });
+    await repo.addTag(db, 'c', 'garden');
+    await repo.addTag(db, 'a', 'Work');
+    await repo.addTag(db, 'b', 'work');
+    await repo.addTag(db, 'e', '@Meera');
+    await repo.setTodo(db, 'a', { remindAt: day(30), notifId: null });
+    await repo.setTodo(db, 'b', { remindAt: null, notifId: null });
+    await repo.setDone(db, 'b', true);
+    await repo.setPinned(db, 'e', true);
+    const ids = async (q: string, o: repo.SearchOptions = {}) => (await repo.searchThoughts(db, q, o)).map((t) => t.id).sort();
+    const ordered = async (q: string, o: repo.SearchOptions = {}) => (await repo.searchThoughts(db, q, o)).map((t) => t.id);
+    const label = indexed ? 'index' : 'no index';
+
+    assert.deepEqual(await ids('garden'), ['a', 'b', 'c', 'd', 'e'], `a note tagged garden is found by the word, ${label}`);
+    assert.deepEqual(await ids('garden', { kind: 'voice' }), ['d'], `kind narrows the same results, ${label}`);
+    assert.deepEqual(await ids('garden', { tag: 'work' }), ['a', 'b'], `a tag narrows words, whatever its capitals, ${label}`);
+    assert.deepEqual(await ids('#GARDEN', { kind: 'text' }).then((x) => x.includes('c')), true, `a leading # still finds the tag, ${label}`);
+    assert.deepEqual(await ids('', { tag: 'work' }), ['a', 'b'], `filters alone list notes, ${label}`);
+    assert.deepEqual(await ordered('', { tag: 'work' }), ['b', 'a'], `newest first by default with no words, ${label}`);
+    assert.deepEqual(await ordered('', { tag: 'work', sort: 'oldest' }), ['a', 'b'], `oldest first, ${label}`);
+    assert.deepEqual(await ordered('garden', { sort: 'newest' }), ['e', 'd', 'c', 'b', 'a'], `sort by newest, ${label}`);
+    assert.deepEqual(await ordered('garden', { sort: 'oldest' }), ['a', 'b', 'c', 'd', 'e'], `sort by oldest, ${label}`);
+    assert.deepEqual(await ids('', { todo: 'open' }), ['a'], `open to-dos, ${label}`);
+    assert.deepEqual(await ids('', { todo: 'done' }), ['b'], `done to-dos, ${label}`);
+    assert.deepEqual(await ids('', { todo: 'reminder' }), ['a'], `to-dos with a reminder, ${label}`);
+    assert.deepEqual(await ids('', { todo: 'pinned' }), ['e'], `pinned, ${label}`);
+    assert.deepEqual(await ids('', { from: day(5), to: day(12) }), ['b', 'c'], `from is included, to is not, ${label}`);
+    assert.deepEqual(await ids('garden', { from: day(10) }), ['d', 'e'], `a date narrows words, ${label}`);
+    assert.deepEqual(await ids('', { todo: 'open', from: day(0), to: day(3) }), ['a'], `open to-dos from a time window with no words, ${label}`);
+    assert.deepEqual(await ids('', { limit: 2 }), ['d', 'e'], `a limit keeps the newest, ${label}`);
+
+    // The trash is never searched, by words or by tag.
+    await repo.trashThought(db, 'c');
+    assert.deepEqual(await ids('garden'), ['a', 'b', 'd', 'e'], `a trashed note is not found by its tag, ${label}`);
+
+    // The tag list: plain tags on live notes, most used first, people left out.
+    assert.deepEqual(await repo.tagCounts(db), [{ name: 'Work', n: 2 }], `tag counts skip the trash and @people, ${label}`);
+    await repo.addTag(db, 'd', 'workshop');
+    await repo.addTag(db, 'd', 'Network');
+    assert.deepEqual(await repo.tagSuggestions(db, 'e', 'wor'), ['Work', 'workshop', 'Network'], `typing wor offers work first, then tags that merely contain it, ${label}`);
+    assert.deepEqual(await repo.tagSuggestions(db, 'e', 'work'), ['Work', 'workshop', 'Network'], label);
+    assert.deepEqual(await repo.tagSuggestions(db, 'e', 'net'), ['Network'], label);
+    assert.deepEqual(await repo.tagSuggestions(db, 'a', ''), ['Network', 'workshop'], `with nothing typed, popular tags the note lacks, ${label}`);
+  }
+  // Put the index back for the checks that follow.
+  await repo.prepare(nodeDb());
+}
+
 async function usageChecks(): Promise<void> {
   const db = nodeDb();
   await repo.prepare(db);
@@ -907,6 +971,7 @@ databaseChecks()
   .then(cloudChecks)
   .then(localChecks)
   .then(backupChecks)
+  .then(searchChecks)
   .then(usageChecks)
   .then(() => console.log(`ok: backup round trip, usage counts, database, trash and local marks, projects, dates in plain words, check boxes, recall, Markdown, old-database import, cloud sync between two phones, search, text helpers, formatted notes, linker, meaning, groups and reminders (${all.length} links in fixture)`))
   .catch((e) => {

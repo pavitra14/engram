@@ -172,32 +172,107 @@ export async function listThoughts(
   );
 }
 
-export async function searchThoughts(
-  db: Db,
-  query: string,
-  { kind, limit = 200 }: { kind?: ThoughtKind | null; limit?: number } = {},
-): Promise<Thought[]> {
+/** What a search can be narrowed by. Every field is optional; none means no narrowing. */
+export type SearchOptions = {
+  kind?: ThoughtKind | null;
+  /** A tag's name, matched without regard to case. */
+  tag?: string | null;
+  /** Created at or after this time. */
+  from?: number | null;
+  /** Created before this time. */
+  to?: number | null;
+  /** open: on the to-do list and not done. done. reminder: open with a reminder time. pinned. */
+  todo?: 'open' | 'done' | 'reminder' | 'pinned' | null;
+  /** match: best match first (only when words were typed). newest and oldest sort by when it was written. */
+  sort?: 'match' | 'newest' | 'oldest';
+  limit?: number;
+};
+
+/** True when a search has anything narrowing it besides words. */
+export function hasSearchFilters(o: SearchOptions): boolean {
+  return !!(o.kind || o.tag || o.from != null || o.to != null || o.todo);
+}
+
+/** The shared WHERE clauses for every search path. The thoughts table is aliased `t`. */
+function searchClauses(o: SearchOptions): { sql: string; params: (string | number)[] } {
+  const sql: string[] = [];
+  const params: (string | number)[] = [];
+  if (o.kind) {
+    sql.push('t.kind = ?');
+    params.push(o.kind);
+  }
+  if (o.tag) {
+    sql.push('EXISTS (SELECT 1 FROM thought_tags tt JOIN tags g ON g.id = tt.tag_id WHERE tt.thought_id = t.id AND lower(g.name) = lower(?))');
+    params.push(o.tag.replace(/^#+/, '').trim());
+  }
+  if (o.from != null) {
+    sql.push('t.created_at >= ?');
+    params.push(o.from);
+  }
+  if (o.to != null) {
+    sql.push('t.created_at < ?');
+    params.push(o.to);
+  }
+  if (o.todo === 'open') sql.push('t.todo = 1 AND t.done_at IS NULL');
+  else if (o.todo === 'done') sql.push('t.done_at IS NOT NULL');
+  else if (o.todo === 'reminder') sql.push('t.todo = 1 AND t.done_at IS NULL AND t.remind_at IS NOT NULL');
+  else if (o.todo === 'pinned') sql.push('t.pinned IS NOT NULL');
+  return { sql: sql.map((x) => ` AND ${x}`).join(''), params };
+}
+
+const byDate = (sort: SearchOptions['sort']) => (sort === 'oldest' ? 'ASC' : 'DESC');
+
+export async function searchThoughts(db: Db, query: string, o: SearchOptions = {}): Promise<Thought[]> {
+  const limit = o.limit ?? 200;
+  const { sql: where, params } = searchClauses(o);
   const match = ftsQuery(query);
-  if (!match) return listThoughts(db, { kind, limit });
-  if (searchIndex) {
+  // No words: list what the filters allow, newest first unless asked otherwise.
+  if (!match) {
     return tidyAll(
       await db.all<Thought>(
-        `SELECT ${T_COLS} FROM thoughts_fts f JOIN thoughts t ON t.id = f.id
-         WHERE thoughts_fts MATCH ? AND ${LIVE} ${kind ? 'AND t.kind = ?' : ''}
-         ORDER BY bm25(thoughts_fts, 0.0, 4.0, 1.0) LIMIT ?`,
-        kind ? [match, kind, limit] : [match, limit],
+        `SELECT ${T_COLS}, ${EN} FROM thoughts t ${EN_JOIN} WHERE ${LIVE}${where} ORDER BY t.created_at ${byDate(o.sort)} LIMIT ?`,
+        [...params, limit],
       ),
     );
   }
-  // No index: every word must appear somewhere in the title, body or file name.
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
-  const where = words.map(() => "(lower(coalesce(title, '') || ' ' || coalesce(body, '') || ' ' || coalesce(file_name, '')) LIKE ?)");
-  return tidyAll(
-    await db.all<Thought>(
-      `SELECT ${COLS} FROM thoughts WHERE trashed_at IS NULL AND ${where.join(' AND ')} ${kind ? 'AND kind = ?' : ''} ORDER BY created_at DESC LIMIT ?`,
-      [...words.map((w) => `%${w.replace(/[%_]/g, '')}%`), ...(kind ? [kind] : []), limit],
-    ),
-  );
+  const order = o.sort === 'newest' || o.sort === 'oldest' ? `t.created_at ${byDate(o.sort)}` : null;
+  let rows: Thought[];
+  if (searchIndex) {
+    rows = tidyAll(
+      await db.all<Thought>(
+        `SELECT ${T_COLS} FROM thoughts_fts f JOIN thoughts t ON t.id = f.id
+         WHERE thoughts_fts MATCH ? AND ${LIVE}${where}
+         ORDER BY ${order ?? 'bm25(thoughts_fts, 0.0, 4.0, 1.0)'} LIMIT ?`,
+        [match, ...params, limit],
+      ),
+    );
+  } else {
+    // No index: every word must appear somewhere in the title, body or file name.
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+    const like = words.map(() => "(lower(coalesce(t.title, '') || ' ' || coalesce(t.body, '') || ' ' || coalesce(t.file_name, '')) LIKE ?)");
+    rows = tidyAll(
+      await db.all<Thought>(
+        `SELECT ${T_COLS} FROM thoughts t WHERE ${LIVE} AND ${like.join(' AND ')}${where} ORDER BY ${order ?? `t.created_at ${byDate('newest')}`} LIMIT ?`,
+        [...words.map((w) => `%${w.replace(/[%_]/g, '')}%`), ...params, limit],
+      ),
+    );
+  }
+  // A tag's name typed on its own finds the notes that carry it, even if the word is not in their text.
+  const name = query.trim().replace(/^#+/, '');
+  if (name && !o.tag && !/\s/.test(name)) {
+    const { sql: w2, params: p2 } = searchClauses({ ...o, tag: name });
+    const tagged = tidyAll(
+      await db.all<Thought>(
+        `SELECT ${T_COLS} FROM thoughts t WHERE ${LIVE}${w2} ORDER BY t.created_at ${byDate(o.sort)} LIMIT ?`,
+        [...p2, limit],
+      ),
+    );
+    const seen = new Set(rows.map((r) => r.id));
+    rows = [...rows, ...tagged.filter((r) => !seen.has(r.id))];
+    if (order) rows.sort((a, b) => (o.sort === 'oldest' ? a.created_at - b.created_at : b.created_at - a.created_at));
+    rows = rows.slice(0, limit);
+  }
+  return rows;
 }
 
 /** Saves a note's title and body. `body` is the plain words; `body_html` the formatted version, if any. */
@@ -477,6 +552,35 @@ export async function removeTag(db: Db, thoughtId: string, tagId: string): Promi
     await db.run('DELETE FROM tags WHERE id = ?', [tagId]);
     await mark(db, 'tags', tagId, true);
   }
+}
+
+/** Every plain tag (not an @person) on a live note, with how many notes carry it, most used first. */
+export function tagCounts(db: Db): Promise<{ name: string; n: number }[]> {
+  return db.all(
+    `SELECT g.name AS name, COUNT(*) AS n FROM thought_tags tt
+     JOIN tags g ON g.id = tt.tag_id JOIN thoughts t ON t.id = tt.thought_id
+     WHERE t.trashed_at IS NULL AND g.name NOT LIKE '@%'
+     GROUP BY g.id ORDER BY n DESC, lower(g.name)`,
+  );
+}
+
+/**
+ * Existing tags a note could take: those starting with what was typed first, then those containing it,
+ * most used first. With nothing typed, the most used. Never a tag the note has, and never an @person.
+ */
+export async function tagSuggestions(db: Db, thoughtId: string, typed: string, limit = 5): Promise<string[]> {
+  const mine = new Set((await tagsOf(db, thoughtId)).map((g) => g.name.toLowerCase()));
+  const t = typed.trim().replace(/^#+/, '').toLowerCase();
+  const rows = await tagCounts(db);
+  const starts: string[] = [];
+  const has: string[] = [];
+  for (const r of rows) {
+    const n = r.name.toLowerCase();
+    if (mine.has(n)) continue;
+    if (!t || n.startsWith(t)) starts.push(r.name);
+    else if (n.includes(t)) has.push(r.name);
+  }
+  return [...starts, ...has].slice(0, limit);
 }
 
 // ---------- this phone's own marks: pinned, trash, remember, parked, focus ----------
