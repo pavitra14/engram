@@ -12,6 +12,20 @@ mkdir -p "$OUT"
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 tap() { adb shell input tap "$1" "$2"; }
 open() { adb shell am start -W -a android.intent.action.VIEW -d "$1" "$PKG" >/dev/null; }
+# Taps the centre of the first element whose text or description is exactly $1, found with uiautomator.
+tap_label() {
+  local found="" i
+  for i in 1 2 3 4; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    found=$(adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 \
+      | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')
+    [ -n "$found" ] && break
+    sleep 2
+  done
+  if [ -z "$found" ]; then echo "not found: $1"; return 0; fi
+  read -r x1 y1 x2 y2 <<<"$found"
+  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+}
 launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 
 # The emulator's own launcher sometimes hangs and puts a "not responding" dialog over
@@ -91,7 +105,33 @@ done
 sleep 3; shot 14-meaning-done
 open "engram://search?q=garage"; sleep 5; shot 15-after-meaning
 adb shell input keyevent 4; sleep 1
-tap 500 650; sleep 4; shot 15b-garage-thought
+tap 500 800; sleep 4; shot 15b-garage-thought
+adb shell input keyevent 4; sleep 1
+
+# Tags (#19): add one to the newest note, tap it, and see the notes that carry it. The x removes it with Undo.
+open "engram://latest"; sleep 6
+tap_label "Add a tag"; sleep 1
+adb shell input text "smoketag"; sleep 1
+adb shell input keyevent 66; sleep 3; shot 15c-tag-added
+tap_label "smoketag"; sleep 4; shot 15d-tag-search
+adb shell input keyevent 4; sleep 2
+tap_label "Remove the tag smoketag"; sleep 2; shot 15e-tag-removed
+tap_label "Undo"; sleep 2; shot 15f-tag-back
+adb shell input keyevent 4; sleep 1
+
+# Search filters (#22): a filter without words lists notes; a chip removes it.
+open "engram://search"; sleep 4
+tap_label "To-do"; sleep 2; shot 15g-todo-menu
+tap_label "Open to-dos"; sleep 3; shot 15h-open-todos
+adb shell input keyevent 4; sleep 1
+
+# Several notes at once (#23): hold one, Select, Select all, Delete (one message), Undo.
+open "engram://search?q=sourdough"; sleep 5
+adb shell input swipe 500 800 500 800 700; sleep 2
+tap_label "Select"; sleep 2; shot 15i-select-one
+tap_label "Select all"; sleep 1; shot 15j-select-all
+tap_label "Delete"; sleep 3; shot 15k-select-deleted
+tap_label "Undo"; sleep 3; shot 15l-select-undone
 adb shell input keyevent 4; sleep 1
 
 open "engram://map"; sleep 6; shot 16-map
