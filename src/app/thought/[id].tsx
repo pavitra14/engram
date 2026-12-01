@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useDb } from '@/db/provider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -95,6 +95,14 @@ function AudioPlayer({ uri }: { uri: string }) {
       scheduleOnRN(letGo);
     },
   });
+  // A quick tap never moves far enough to start a drag, so it jumps by itself.
+  const tap = useTapGesture({
+    onDeactivate: (e) => {
+      'worklet';
+      scheduleOnRN(dropAt, e.x);
+    },
+  });
+  const barGesture = useSimultaneousGestures(pan, tap);
 
   return (
     <View style={[styles.playerBox, { backgroundColor: c.surface, borderColor: c.line }]}>
@@ -105,7 +113,7 @@ function AudioPlayer({ uri }: { uri: string }) {
           tone="solid"
           onPress={toggle}
         />
-        <GestureDetector gesture={pan}>
+        <GestureDetector gesture={barGesture}>
           <View
             accessible
             accessibilityRole="adjustable"
