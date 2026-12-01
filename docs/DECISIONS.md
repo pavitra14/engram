@@ -367,3 +367,12 @@ The owner decided Engram is for phones only and should support the oldest Androi
 ## D62. A repeat's end date is the phone's own (0.11)
 
 Issue #24 asked for `repeat_until` to be carried "everywhere the other to-do fields go", including the sync copy and a migration. It is a phone-only column (`LOCAL_THOUGHT_COLUMNS`), like pins and the parked list: it is written without `mark()`, travels in backups and conflict copies, and is not sent to Engram Cloud. Reasons: the cloud is switched off, `apply_sync_batch` would need a new migration applied to the live project for a field no one can use yet, and the cost is small (another device keeps repeating until it has its own end date). Revisit when the `cloud` flag is turned on.
+
+## D63. Meaning bars live in one file, keyed by model, set from a pair set (0.11)
+
+Issue #26. `src/lib/meaning.logic.ts` holds every similarity bar (linking, search, related, duplicate, tag vote, key points) in a map by `MODEL_ID`; `barsFor()` throws for a model with no entry, and `check.ts` fails if the current model has none. `scripts/fixtures/meaning-pairs.json` is 80 made-up pairs (duplicate, paraphrase, related, unrelated; English, Hindi, Hinglish, mixed, short). `engram://meaning-report` (debug builds only) embeds them and logs numbers only.
+
+First run, test emulator (1 Dec 2026; model load 308 ms, one short note 3 ms median, JS heap 12 MB): cosine p10 / p50 / p90 per kind: duplicate 0.95 / 0.99 / 1.00 (min 0.88, Hinglish lowest); paraphrase 0.28 / 0.63 / 0.86 (min 0.10, mixed Hindi-English lowest); related 0.19 / 0.34 / 0.46; unrelated 0.01 / 0.12 / 0.27 (max 0.34, Hinglish and mixed highest: Hindi in Latin letters scores unrelated pairs closer). So one bar cannot suit every language; the bars lean towards a miss for search and tags. Set: search 0.43, related 0.40, duplicate 0.88, tag vote 0.45, key points 0.20. These are **provisional**: #26 needs the same report on two real phones (S24 Ultra and a 4 GB phone), and stays open until then.
+
+The features that read meaning (search, "From earlier", the duplicate notice, suggested tags) are behind the `meaning_search` flag, off by default; development builds force it on. Word-based fallbacks and key points are not gated.
+

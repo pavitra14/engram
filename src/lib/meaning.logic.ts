@@ -31,17 +31,21 @@ export type Bars = {
   KEYPOINT_BAR: number;
 };
 
-/** The values the linker used before they moved here (measured on one emulator run), and first guesses for the rest. */
+/**
+ * The linker's values are those it used before they moved here. The rest were set on 1 Dec 2026 from the pair
+ * set on the test emulator (D63): unrelated pairs reach 0.34 (Hinglish highest), paraphrases run 0.10 to 0.88,
+ * duplicates never fall below 0.88. Provisional until the same report has run on two real phones (#26).
+ */
 export const BARS: Record<string, Bars> = {
   [MODEL_ID]: {
     LINK_FLOOR: 0.25,
     LINK_NEIGHBOURS: 3,
     LINK_SMALL_BAR: 0.25,
     LINK_STAND_OUT: 1.25,
-    SEARCH_BAR: 0.35,
-    RELATED_BAR: 0.35,
-    DUPLICATE_BAR: 0.8,
-    TAG_VOTE_BAR: 0.35,
+    SEARCH_BAR: 0.43,
+    RELATED_BAR: 0.4,
+    DUPLICATE_BAR: 0.88,
+    TAG_VOTE_BAR: 0.45,
     KEYPOINT_BAR: 0.2,
   },
 };
