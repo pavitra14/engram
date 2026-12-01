@@ -958,6 +958,14 @@ async function searchChecks(): Promise<void> {
     assert.deepEqual(await repo.tagSuggestions(db, 'e', 'work'), ['Work', 'workshop', 'Network'], label);
     assert.deepEqual(await repo.tagSuggestions(db, 'e', 'net'), ['Network'], label);
     assert.deepEqual(await repo.tagSuggestions(db, 'a', ''), ['Network', 'workshop'], `with nothing typed, popular tags the note lacks, ${label}`);
+    // Batch helpers act on a list of ids in one pass.
+    await repo.setPinnedMany(db, ['a', 'b'], true);
+    assert.deepEqual(await ids('', { todo: 'pinned' }), ['a', 'b', 'e'], `pin many, ${label}`);
+    await repo.setPinnedMany(db, ['a', 'b'], false);
+    await repo.addTagMany(db, ['d', 'e'], 'Batch');
+    assert.deepEqual(await ids('', { tag: 'batch' }), ['d', 'e'], `tag many, ${label}`);
+    assert.equal(await repo.addTodoMany(db, ['c', 'd', 'e']), 2, `to-do many skips a trashed note, ${label}`);
+    assert.equal(await repo.addTodoMany(db, ['c', 'd', 'e']), 0, `already on the list are left alone, ${label}`);
   }
   // Put the index back for the checks that follow.
   await repo.prepare(nodeDb());

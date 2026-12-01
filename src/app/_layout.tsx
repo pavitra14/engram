@@ -16,6 +16,7 @@ import { ACTION_DONE, ACTION_LATER, ACTION_TOMORROW, actionFrom, setDone, snooze
 import { startSmartLinking } from '@/lib/smart';
 import { CrashScreen } from '@/components/CrashScreen';
 import { LockGate } from '@/components/LockGate';
+import { SelectionBar } from '@/components/SelectionBar';
 import { ThoughtMenuProvider } from '@/components/ThoughtMenu';
 import { ToastHost } from '@/components/Toast';
 import { backupIfDue } from '@/lib/backup';
@@ -225,6 +226,7 @@ function Screens() {
         <Stack.Screen name="surprise" options={{ animation: 'none' }} />
       </Stack>
       </ThoughtMenuProvider>
+      <SelectionBar />
       <ToastHost />
       </LockGate>
     </GestureHandlerRootView>

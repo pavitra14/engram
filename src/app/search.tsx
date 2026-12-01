@@ -12,6 +12,7 @@ import { Pill, RoundButton } from '@/components/ui';
 import * as repo from '@/db/repo';
 import type { Thought, ThoughtKind } from '@/db/types';
 import { placement, useBrain } from '@/lib/brain';
+import { useSelectableList } from '@/lib/selection';
 import { pickDay } from '@/lib/reminders';
 import {
   dateLabel,
@@ -135,6 +136,7 @@ export default function SearchScreen() {
 
   const shown = (hits ?? []).filter((h) => !kind || h.kind === kind);
   const groups = q && brain ? brain.groups.filter((g) => g.name.toLowerCase().includes(q.toLowerCase())).slice(0, 2) : [];
+  useSelectableList(useMemo(() => shown.map((t) => t.id), [shown]));
   const dateName = dateLabel(filters.from, filters.to);
   const sortNow = effectiveSort(filters.sort, !!q);
 

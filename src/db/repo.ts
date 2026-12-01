@@ -583,6 +583,34 @@ export async function tagSuggestions(db: Db, thoughtId: string, typed: string, l
   return [...starts, ...has].slice(0, limit);
 }
 
+/** Pins or unpins many thoughts in one pass. */
+export async function setPinnedMany(db: Db, ids: string[], pinned: boolean): Promise<void> {
+  await db.tx(async (t) => {
+    for (const id of ids) await setPinned(t, id, pinned);
+  });
+}
+
+/** Gives the same tag to many thoughts in one pass. */
+export async function addTagMany(db: Db, ids: string[], name: string): Promise<void> {
+  await db.tx(async (t) => {
+    for (const id of ids) await addTag(t, id, name);
+  });
+}
+
+/** Puts many thoughts on the to-do list (those already on it are left alone). */
+export async function addTodoMany(db: Db, ids: string[]): Promise<number> {
+  let added = 0;
+  await db.tx(async (t) => {
+    for (const id of ids) {
+      const row = await t.first<{ todo: number | null }>('SELECT todo FROM thoughts WHERE id = ? AND trashed_at IS NULL', [id]);
+      if (!row || row.todo === 1) continue;
+      await setTodo(t, id, { remindAt: null, notifId: null });
+      added += 1;
+    }
+  });
+  return added;
+}
+
 // ---------- this phone's own marks: pinned, trash, remember, parked, focus ----------
 // None of these are sent to Engram Cloud, so they record nothing for sending.
 

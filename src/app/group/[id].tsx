@@ -1,3 +1,4 @@
+import { useSelectableList } from '@/lib/selection';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDb } from '@/db/provider';
 import { useEffect, useState } from 'react';
@@ -40,6 +41,7 @@ export default function GroupScreen() {
   const group = brain ? (id === 'largest' ? brain.groups[0] : brain.groupById.get(id)) : undefined;
   const ids = loose ? (brain?.loose ?? []) : (group?.members ?? []);
   const thoughts = ids.map((x) => brain?.byId.get(x)).filter((t): t is Thought => !!t);
+  useSelectableList(ids);
   const missing = brain !== null && !loose && !group;
   const [sheet, setSheet] = useState<'more' | 'merge' | null>(null);
   const [now] = useState(() => Date.now());

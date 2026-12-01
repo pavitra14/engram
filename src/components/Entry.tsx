@@ -2,6 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Thought } from '@/db/types';
+import { toggleSelected, useSelection } from '@/lib/selection';
 import { clock, dueLabel, fileSize, highlightRuns, hostOf, titleOf, when } from '@/lib/text';
 import { kindLabel, type, useTheme } from '@/theme';
 
@@ -41,22 +42,28 @@ export function Entry({
 }) {
   const { c } = useTheme();
   const openMenu = useThoughtMenu();
+  const { active, ids } = useSelection();
+  const selected = active && ids.includes(thought.id);
   const text = titleOf(thought);
   const runs = query ? highlightRuns(text, query) : [{ text, hit: false }];
   const host = hostOf(thought.url);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Hold for more actions"
-      onPress={onPress}
-      onLongPress={() => openMenu(thought)}
+      accessibilityHint={active ? undefined : 'Hold for more actions'}
+      accessibilityState={active ? { selected } : undefined}
+      accessibilityLabel={active ? `${selected ? 'Selected' : 'Not selected'}. ${titleOf(thought)}` : undefined}
+      onPress={active ? () => toggleSelected(thought.id) : onPress}
+      onLongPress={() => (active ? toggleSelected(thought.id) : openMenu(thought))}
       delayLongPress={350}
       style={({ pressed }) => [
         styles.entry,
         divider && { borderBottomWidth: 1, borderBottomColor: c.rule },
+        selected && { backgroundColor: c.surface },
         { opacity: pressed ? 0.6 : 1 },
       ]}>
       <View style={styles.meta}>
+        {active ? <Feather name={selected ? 'check-circle' : 'circle'} size={18} color={selected ? c.accent : c.faint} /> : null}
         <KindGlyph kind={thought.kind} />
         <Text style={[type.meta, { color: c.soft, flex: 1 }]} numberOfLines={1}>
           {entryMeta(thought)}

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { entryMeta } from '@/components/Entry';
@@ -21,6 +22,8 @@ export default function TrashScreen() {
   const version = useDataVersion();
   const [rows, setRows] = useState<Thought[] | null>(null);
   const [now] = useState(() => Date.now());
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const togglePick = (id: string) => setPicked((p) => (p ? (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]) : [id]));
 
   useEffect(() => {
     let live = true;
@@ -44,6 +47,24 @@ export default function TrashScreen() {
       },
     ]);
 
+  const chosen = (rows ?? []).filter((t) => picked?.includes(t.id));
+  const putBack = async () => {
+    for (const t of chosen) await restoreThought(db, t.id);
+    setPicked(null);
+  };
+  const eraseChosen = () =>
+    Alert.alert(`Delete ${chosen.length} for good?`, 'The thoughts, their links and any files are deleted. This cannot be undone.', [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          for (const t of chosen) await deleteForever(db, t);
+          setPicked(null);
+        },
+      },
+    ]);
+
   const n = rows?.length ?? 0;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -55,8 +76,20 @@ export default function TrashScreen() {
           <View style={{ gap: 16, paddingBottom: 8 }}>
             <Header title="Trash" back="Settings" sub={rows === null ? undefined : n === 0 ? 'Empty' : `${n} ${n === 1 ? 'thought' : 'thoughts'}, kept for ${TRASH_DAYS} days`} />
             {n > 0 ? (
-              <View style={styles.pad}>
-                <Button title="Empty the trash" tone="danger" onPress={empty} style={{ alignSelf: 'flex-start' }} />
+              <View style={[styles.pad, { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' }]}>
+                {picked ? (
+                  <>
+                    <Text accessibilityLiveRegion="polite" style={[type.labelStrong, { color: c.ink }]}>{chosen.length} selected</Text>
+                    <Button title="Put back" onPress={() => void putBack()} disabled={chosen.length === 0} />
+                    <Button title="Delete for good" tone="danger" onPress={eraseChosen} disabled={chosen.length === 0} />
+                    <Button title="Close" onPress={() => setPicked(null)} />
+                  </>
+                ) : (
+                  <>
+                    <Button title="Select" onPress={() => setPicked([])} />
+                    <Button title="Empty the trash" tone="danger" onPress={empty} />
+                  </>
+                )}
               </View>
             ) : rows !== null ? (
               <Text style={[type.body, styles.pad, { color: c.soft }]}>
@@ -68,7 +101,14 @@ export default function TrashScreen() {
         renderItem={({ item }) => {
           const left = Math.max(0, TRASH_DAYS - Math.floor((now - (item.trashed_at ?? now)) / 86_400_000));
           return (
-            <View style={[styles.row, { borderBottomColor: c.rule }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={picked ? { selected: picked.includes(item.id) } : undefined}
+              disabled={!picked}
+              onPress={() => togglePick(item.id)}
+              onLongPress={() => togglePick(item.id)}
+              style={[styles.row, { borderBottomColor: c.rule }, picked?.includes(item.id) && { backgroundColor: c.surface }]}>
+              {picked ? <Feather name={picked.includes(item.id) ? 'check-circle' : 'circle'} size={20} color={picked.includes(item.id) ? c.accent : c.faint} /> : null}
               <View style={{ flex: 1, gap: 4 }}>
                 <View style={styles.meta}>
                   <KindGlyph kind={item.kind} />
@@ -81,8 +121,8 @@ export default function TrashScreen() {
                 </Text>
                 <Text style={[type.meta, { color: c.soft }]}>{left <= 1 ? 'Removed for good tomorrow' : `Removed for good in ${left} days`}</Text>
               </View>
-              <Button title="Put back" onPress={() => void restoreThought(db, item.id)} />
-            </View>
+              {picked ? null : <Button title="Put back" onPress={() => void restoreThought(db, item.id)} />}
+            </Pressable>
           );
         }}
       />

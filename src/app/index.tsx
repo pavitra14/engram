@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useDb } from '@/db/provider';
+import { useSelectableList } from '@/lib/selection';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, SectionList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -148,6 +149,8 @@ export default function HomeScreen() {
     }
     return out;
   }, [brain]);
+
+  useSelectableList(useMemo(() => (brain?.thoughts ?? []).map((t) => t.id), [brain]));
 
   // One older thought a day, so things written weeks ago get a second look.
   const again = useMemo(() => {

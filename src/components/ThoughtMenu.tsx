@@ -12,6 +12,7 @@ import { removeThought } from '@/lib/capture';
 import { duplicateNote, shareMarkdown, shareNote } from '@/lib/share';
 import { showToast } from '@/lib/toast';
 import { addTodo, reminderPresets, removeTodo, setDone, setImportant } from '@/lib/reminders';
+import { startSelection } from '@/lib/selection';
 import { titleOf } from '@/lib/text';
 
 import { ActionSheet, type SheetOption } from './ActionSheet';
@@ -72,6 +73,7 @@ export function ThoughtMenuProvider({ children }: { children: ReactNode }) {
           { label: 'Remove from to-do', icon: 'x', onPress: () => void removeTodo(db, t) },
         ];
     return [
+      { label: 'Select', icon: 'check-circle', onPress: () => startSelection(t.id) },
       { label: 'Open', icon: 'arrow-up-right', onPress: () => router.push({ pathname: '/thought/[id]', params: { id: t.id } }) },
       ...todo,
       { label: t.pinned ? 'Unpin' : 'Pin to the top of Today', icon: 'bookmark', onPress: () => void setPinned(db, t, !t.pinned) },
