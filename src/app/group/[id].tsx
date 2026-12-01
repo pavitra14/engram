@@ -1,3 +1,4 @@
+import { GroupKeyPoints } from '@/components/KeyPoints';
 import { useSelectableList } from '@/lib/selection';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDb } from '@/db/provider';
@@ -42,6 +43,7 @@ export default function GroupScreen() {
   const ids = loose ? (brain?.loose ?? []) : (group?.members ?? []);
   const thoughts = ids.map((x) => brain?.byId.get(x)).filter((t): t is Thought => !!t);
   useSelectableList(ids);
+  const keyNotes = thoughts.map((t) => ({ id: t.id, text: `${t.title ?? ''}. ${t.body}` }));
   const missing = brain !== null && !loose && !group;
   const [sheet, setSheet] = useState<'more' | 'merge' | null>(null);
   const [now] = useState(() => Date.now());
@@ -145,6 +147,7 @@ export default function GroupScreen() {
                 Groups follow your links, so this one merged or split. Go back to the map to find its thoughts.
               </Text>
             ) : null}
+            {group && thoughts.length > 1 ? <GroupKeyPoints notes={keyNotes} /> : null}
             {group && thoughts.length > 0 ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.near}>
                 {assistants.map((a) => (

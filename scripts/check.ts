@@ -12,6 +12,7 @@ import { importLegacy, LEGACY_MIGRATIONS } from '../src/db/legacy';
 import * as repo from '../src/db/repo';
 import { plainDDL } from '../src/db/schema';
 import { type OpResult, type Remote, type RemoteRow, syncOnce } from '../src/cloud/sync';
+import { groupKeyPoints, keyPoints, splitSentences } from '../src/lib/keypoints.logic';
 import { addDismissed, parseDismissed, suggestTags } from '../src/lib/suggest.logic';
 import { likelyRepeat, longEnoughToRepeat, olderForRecent, olderRelated, pairKeys } from '../src/lib/resurface.logic';
 import { mergeResults } from '../src/lib/search.logic';
@@ -706,6 +707,46 @@ for (let i = 0; i < 300; i++) dis = addDismissed(dis, `note${i}`, 't');
 assert.equal(Object.keys(dis).length, 200, 'the list of refusals is capped');
 assert.deepEqual(parseDismissed('{"a":["x",3]}'), { a: ['x'] });
 assert.deepEqual(parseDismissed('nonsense'), {});
+
+// --- key points ---
+const longNote = [
+  'The garden project needs a plan before spring arrives and the soil warms.',
+  'Yesterday the bus was late again.',
+  'For the garden project the beds must be dug, the compost turned and the seeds ordered.',
+  'Lunch was fine.',
+  'The main garden project risk is frost, so the seedlings need cover until May.',
+  'Someone mentioned a film.',
+  'Budget for the garden project is small, so reuse old pots and share seeds with neighbours.',
+  'The train to the city was crowded and the coffee at the station tasted burnt this morning.',
+  'My cousin called about a wedding next year and asked what to wear to it.',
+  'The neighbour is repainting the fence a very bright shade of green again.',
+].join(' ');
+assert.deepEqual(splitSentences('One thing. Two things! Three? चार बातें। पाँच\nsix'), ['One thing.', 'Two things!', 'Three?', 'चार बातें।', 'पाँच', 'six'], 'splits at . ! ? the Hindi full stop and line breaks');
+const picked = keyPoints(longNote);
+assert.ok(picked.length >= 1 && picked.length <= 3, `up to three points, got ${picked.length}`);
+assert.ok(picked.every((p) => longNote.includes(p)), 'every point is the note\'s own words');
+assert.ok(picked.every((p) => /garden project/i.test(p)), 'the main-topic sentences are picked, not the asides');
+assert.deepEqual(picked.map((p) => longNote.indexOf(p)), [...picked.map((p) => longNote.indexOf(p))].sort((a, b) => a - b), 'in the order written');
+assert.deepEqual(keyPoints(longNote), picked, 'the same input always gives the same output');
+assert.deepEqual(keyPoints('Short note. Only two sentences here.'), [], 'a short note shows nothing');
+assert.deepEqual(keyPoints(Array.from({ length: 6 }, () => 'Tiny line.').join(' ')), [], 'enough sentences but under the length: nothing');
+const flat = Array.from({ length: 8 }, (_, i) => `Entirely different topic number ${'abcdefgh'[i]} about ${['bread', 'trains', 'lakes', 'chess', 'tea', 'rain', 'maps', 'jazz'][i]} and nothing else here today.`).join(' ');
+assert.deepEqual(keyPoints(flat), [], 'when nothing stands out, nothing');
+const hindi = 'आज बगीचे की योजना बनानी है और बीज मँगवाने हैं। बस देर से आई। बगीचे की योजना के लिए क्यारियाँ खोदनी हैं और खाद डालनी है। खाना ठीक था। बगीचे की योजना में सबसे बड़ा ख़तरा पाला है, इसलिए पौधों को ढकना होगा। किसी ने फ़िल्म की बात की। बगीचे की योजना का बजट छोटा है इसलिए पुराने गमले दोबारा इस्तेमाल करेंगे और बीज बाँट लेंगे।';
+assert.ok(splitSentences(hindi).length === 7, 'the Hindi full stop splits');
+const sv = (...x: number[]) => Float32Array.from(x.map((v) => v / Math.hypot(...x)));
+const asides = [sv(0, 1, 0), sv(0, 0, 1), sv(-1, 0, 0), sv(0, -1, 0), sv(0, 0, -1), sv(0, 1, 1)];
+let asideAt = 0;
+const sentVecs = splitSentences(longNote).map((_, i) => ([0, 2, 4, 6].includes(i) ? sv(1, 0.1, 0.1) : asides[asideAt++ % asides.length]));
+const withMeaning = keyPoints(longNote, { vecs: sentVecs });
+assert.ok(withMeaning.length >= 1 && withMeaning.every((p) => /garden project/i.test(p)), 'by meaning, sentences near the middle');
+const gk = groupKeyPoints([
+  { id: 'g1', text: 'The sourdough starter needs feeding every night. Bread rises slowly.' },
+  { id: 'g2', text: 'Sourdough starter feeding goes best at night with rye flour. Unrelated words follow here.' },
+  { id: 'g3', text: 'Feeding the starter nightly keeps the sourdough active for baking.' },
+]);
+assert.ok(gk.length >= 2 && new Set(gk.map((g) => g.id)).size === gk.length, 'a group gives sentences from different notes');
+assert.deepEqual(groupKeyPoints([{ id: 'only', text: 'One note alone cannot give a group summary at all.' }]), [], 'one note is not a group');
 
 // --- a voice note across pauses ---
 assert.equal(joinSections([], ' hello there '), 'hello there', 'one stretch reads as it did before');

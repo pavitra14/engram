@@ -12,6 +12,7 @@ import { Feather } from '@expo/vector-icons';
 
 import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { Entry, entryMeta } from '@/components/Entry';
+import { KeyPoints } from '@/components/KeyPoints';
 import { FormatBar, NoteEditor, type NoteEditorHandle, type NoteValue } from '@/components/NoteEditor';
 import { Button, KindGlyph, Pill, RoundButton } from '@/components/ui';
 import * as repo from '@/db/repo';
@@ -498,6 +499,8 @@ export default function ThoughtScreen() {
           onFocusBody={setInBody}
           onActive={setActive}
         />
+
+        {thought.kind === 'text' || thought.kind === 'voice' ? <KeyPoints text={body} /> : null}
 
         {thought.en_lang && (thought.en_title || thought.en_body) ? (
           <View style={{ gap: 6, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}>
