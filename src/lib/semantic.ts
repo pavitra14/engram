@@ -9,8 +9,9 @@
  */
 import { useSyncExternalStore } from 'react';
 
-/** Stored with every vector, so vectors from an older model are never compared with a newer one. */
-export const MODEL_ID = 'distiluse-base-multilingual-cased-v2';
+import { MODEL_ID } from './meaning.logic';
+
+export { MODEL_ID };
 export const MODEL_SIZE_NOTE = 'about 130 MB';
 
 export type SemanticState = {

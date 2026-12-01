@@ -19,8 +19,11 @@ import * as repo from '@/db/repo';
 import { cloudConfigured, select } from './api';
 
 /** Every flag the app knows. Add a name here and a row in the feature_flags table. */
-export const FLAGS = ['cloud', 'ask', 'metrics'] as const;
+export const FLAGS = ['cloud', 'ask', 'metrics', 'meaning_search'] as const;
 export type Flag = (typeof FLAGS)[number];
+
+/** Development builds always have the unfinished meaning features on, so they can be tried; a release build asks the server. */
+const DEV_ON: readonly Flag[] = __DEV__ ? ['meaning_search'] : [];
 
 let on = new Set<Flag>();
 const listeners = new Set<() => void>();
@@ -33,7 +36,7 @@ function set(next: Iterable<string>) {
 }
 
 export function flagOn(flag: Flag): boolean {
-  return on.has(flag);
+  return on.has(flag) || DEV_ON.includes(flag);
 }
 
 export function useFlag(flag: Flag): boolean {
@@ -42,7 +45,7 @@ export function useFlag(flag: Flag): boolean {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => on.has(flag),
+    () => on.has(flag) || DEV_ON.includes(flag),
   );
 }
 

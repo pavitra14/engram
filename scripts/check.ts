@@ -12,6 +12,7 @@ import { importLegacy, LEGACY_MIGRATIONS } from '../src/db/legacy';
 import * as repo from '../src/db/repo';
 import { plainDDL } from '../src/db/schema';
 import { type OpResult, type Remote, type RemoteRow, syncOnce } from '../src/cloud/sync';
+import { barsFor, BARS, MODEL_ID, nearest, pickBar, spread } from '../src/lib/meaning.logic';
 import { clampSeek, joinSections, joinWav, nextSpeed } from '../src/lib/voice.logic';
 import { dateLabel, dateRange, effectiveSort, hasAnyFilter, isSavedSearch, NO_FILTERS, parseRecent, parseSaved, pushRecent, savedLabel, toggleSaved } from '../src/lib/searchfilters.logic';
 import { duplicateOf, shareText, sharesFile } from '../src/lib/share.logic';
@@ -609,6 +610,22 @@ assert.deepEqual(pushRecent(['b', 'a'], ' A '), ['A', 'b']);
 assert.equal(pushRecent(Array.from({ length: 8 }, (_, i) => `q${i}`), 'new').length, 8);
 assert.deepEqual(pushRecent(['a'], '  '), ['a']);
 assert.deepEqual(parseRecent('["x",3,"y"]'), ['x', 'y']);
+
+// --- similarity bars ---
+for (const [model, b] of Object.entries(BARS)) {
+  for (const [k, v] of Object.entries(b)) assert.ok(typeof v === 'number' && Number.isFinite(v) && v > 0, `bar ${k} for ${model} is a number`);
+  assert.ok(b.SEARCH_BAR < b.DUPLICATE_BAR, 'a duplicate needs to be closer than a search match');
+}
+assert.doesNotThrow(() => barsFor(MODEL_ID), 'the current model has bars');
+assert.throws(() => barsFor('some-new-model'), /No similarity bars/, 'a new model cannot inherit the old numbers');
+assert.deepEqual(spread([0.5, 0.1, 0.3, 0.9, 0.7]), { n: 5, min: 0.1, p10: 0.1, p50: 0.5, p90: 0.9, max: 0.9 });
+assert.equal(pickBar([0.5, 0.6, 0.7], [0.1, 0.2, 0.3]), 0.5, 'a clean split picks the lowest bar that keeps all matches... ');
+assert.equal(pickBar([0.3, 0.6, 0.7], [0.1, 0.35, 0.4], 0.5), 0.6, 'preferring misses lifts the bar');
+assert.equal(pickBar([0.3, 0.6, 0.7], [0.1, 0.35, 0.4], 3), 0.3, 'preferring catches lowers it');
+const unitV = (...x: number[]) => Float32Array.from(x.map((v) => v / Math.hypot(...x)));
+const vs = new Map([['a', unitV(1, 0)], ['b', unitV(1, 1)], ['c', unitV(0, 1)]]);
+assert.deepEqual(nearest(unitV(1, 0), vs, 0.5).map((n) => n.id), ['a', 'b'], 'closest first, below the bar left out');
+assert.deepEqual(nearest(unitV(1, 0), vs, 0.5, 50, new Set(['a'])).map((n) => n.id), ['b'], 'skipped ids are left out');
 
 // --- a voice note across pauses ---
 assert.equal(joinSections([], ' hello there '), 'hello there', 'one stretch reads as it did before');

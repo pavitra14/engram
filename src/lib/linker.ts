@@ -9,6 +9,8 @@
  */
 import { hostOf } from './text';
 
+import { barsFor } from './meaning.logic';
+
 export type Doc = {
   id: string;
   text: string;
@@ -31,14 +33,15 @@ export const LINK_TOP_K = 4;
  * only when each is among the other's few nearest thoughts (mutual nearest
  * neighbours) and the pair stands out from that thought's usual similarity.
  */
-export const MEANING_NEIGHBOURS = 3;
-/** Measured on the test emulator with the model in semantic.ts: unrelated notes score about 0.08, the 90th percentile is 0.28, and a clear paraphrase 0.28 to 0.6. */
-export const MEANING_FLOOR = 0.25;
+const LINK_BARS = barsFor();
+export const MEANING_NEIGHBOURS = LINK_BARS.LINK_NEIGHBOURS;
+/** Measured on the test emulator with the model in semantic.ts: unrelated notes score about 0.08, the 90th percentile is 0.28, and a clear paraphrase 0.28 to 0.6. The numbers live in meaning.logic.ts. */
+export const MEANING_FLOOR = LINK_BARS.LINK_FLOOR;
 /** Below this many thoughts there is no "usual similarity" to compare with, so a fixed bar is used. */
 const MEANING_SMALL_CORPUS = 20;
-const MEANING_SMALL_BAR = 0.25;
+const MEANING_SMALL_BAR = LINK_BARS.LINK_SMALL_BAR;
 /** How many standard deviations above a thought's average similarity a neighbour must be. */
-const MEANING_STAND_OUT = 1.25;
+const MEANING_STAND_OUT = LINK_BARS.LINK_STAND_OUT;
 
 const STOP = new Set(
   (

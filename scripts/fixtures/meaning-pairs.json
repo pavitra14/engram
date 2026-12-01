@@ -1,0 +1,482 @@
+[
+ {
+  "label": "duplicate",
+  "lang": "en",
+  "a": "Call the dentist about the Tuesday appointment",
+  "b": "Call the dentist about Tuesday's appointment"
+ },
+ {
+  "label": "duplicate",
+  "lang": "en",
+  "a": "Buy milk, eggs and bread",
+  "b": "Buy milk eggs and bread"
+ },
+ {
+  "label": "duplicate",
+  "lang": "en",
+  "a": "Renew the car insurance before the end of the month",
+  "b": "Renew car insurance before month end"
+ },
+ {
+  "label": "duplicate",
+  "lang": "en",
+  "a": "Sourdough starter needs feeding tonight",
+  "b": "The sourdough starter needs feeding tonight"
+ },
+ {
+  "label": "duplicate",
+  "lang": "en",
+  "a": "Gym at 6 tomorrow",
+  "b": "Gym tomorrow at 6"
+ },
+ {
+  "label": "duplicate",
+  "lang": "en",
+  "a": "Book train tickets for the Hampi trip",
+  "b": "Book the train tickets for Hampi trip"
+ },
+ {
+  "label": "duplicate",
+  "lang": "hi",
+  "a": "कल बैंक जाना है और कार्ड बदलवाना है",
+  "b": "कल बैंक जाना है, कार्ड बदलवाना है"
+ },
+ {
+  "label": "duplicate",
+  "lang": "hi",
+  "a": "दूध और अंडे ख़रीदने हैं",
+  "b": "दूध और अंडे खरीदने हैं"
+ },
+ {
+  "label": "duplicate",
+  "lang": "hinglish",
+  "a": "kal bank jaana hai card badalwana hai",
+  "b": "kal bank jana hai, card badalwana hai"
+ },
+ {
+  "label": "duplicate",
+  "lang": "hinglish",
+  "a": "doodh aur ande kharidne hain",
+  "b": "doodh aur ande kharidne hai"
+ },
+ {
+  "label": "duplicate",
+  "lang": "mixed",
+  "a": "Meeting kal subah 10 baje with the design team",
+  "b": "Meeting kal subah 10 baje with design team"
+ },
+ {
+  "label": "duplicate",
+  "lang": "mixed",
+  "a": "Mummy ko call karna hai about the trip",
+  "b": "Mummy ko call karna hai, about the trip"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "The car is due for an oil change and new brake pads",
+  "b": "Book the vehicle in at the garage for maintenance"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "Took the Seltos for its service",
+  "b": "The car went to the garage for repairs"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "Need to lose a few kilos before the wedding",
+  "b": "Trying to drop some weight ahead of the marriage"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "Feed the starter at night and bake in the morning",
+  "b": "Sourdough: refresh the culture in the evening, bake at dawn"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "Voice notes should stay on the phone",
+  "b": "Spoken recordings must never leave the device"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "Ten minutes of reading before checking the phone",
+  "b": "Read for ten minutes first thing, before any screens"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "Dentist appointment moved to Friday",
+  "b": "The dental check-up is now on Friday"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "Pay the electricity bill this week",
+  "b": "The power bill needs paying in the next few days"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "Learn to cook dal properly",
+  "b": "Get good at making lentil curry"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "en",
+  "a": "Idea: let the graph find forgotten thoughts",
+  "b": "What if the map resurfaced old notes I had lost track of"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "short",
+  "a": "Gym tomorrow",
+  "b": "Workout tomorrow"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "short",
+  "a": "Buy groceries",
+  "b": "Get food shopping"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "short",
+  "a": "Call mum",
+  "b": "Phone mother"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "short",
+  "a": "Fix the tap",
+  "b": "Repair leaking faucet"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "hi",
+  "a": "कार को सर्विस के लिए गैराज ले जाना है",
+  "b": "गाड़ी की मरम्मत के लिए मैकेनिक के पास जाना है"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "hi",
+  "a": "शादी से पहले वज़न कम करना है",
+  "b": "विवाह से पहले कुछ किलो घटाने हैं"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "hi",
+  "a": "रात को स्टार्टर को खाना दो और सुबह ब्रेड बनाओ",
+  "b": "शाम को खमीर को ताज़ा करो, सुबह रोटी सेंको"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "hi",
+  "a": "बिजली का बिल इस हफ़्ते भरना है",
+  "b": "लाइट का बिल कुछ दिनों में चुकाना है"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "hinglish",
+  "a": "gaadi ko service ke liye garage le jaana hai",
+  "b": "car ki repair ke liye mechanic ke paas jaana hai"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "hinglish",
+  "a": "shaadi se pehle weight kam karna hai",
+  "b": "wedding se pehle kuch kilo ghatane hain"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "hinglish",
+  "a": "bijli ka bill is hafte bharna hai",
+  "b": "light bill agle kuch dino mein chukana hai"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "mixed",
+  "a": "Gaadi ka service karwana hai next week",
+  "b": "Need to get the car serviced soon"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "mixed",
+  "a": "Dal achhe se banana seekhna hai",
+  "b": "Learn to cook lentils properly"
+ },
+ {
+  "label": "paraphrase",
+  "lang": "mixed",
+  "a": "Doctor ke paas jaana hai checkup ke liye",
+  "b": "Book a health check-up with the doctor"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Sourdough starter needs feeding tonight",
+  "b": "Bought rye flour for the bread"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Book train tickets for the Hampi trip",
+  "b": "Pack a light bag and sunscreen for Hampi"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Car insurance renewal is due",
+  "b": "Find the insurance papers in the blue folder"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Thinking in Systems: stocks, flows and feedback loops",
+  "b": "Habits compound like a feedback loop"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Voice notes should be transcribed on the phone",
+  "b": "Speech recognition works offline on Android 13"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Gym at six tomorrow",
+  "b": "Protein targets for muscle building"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Dentist appointment on Friday",
+  "b": "Floss every night"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Plan the garden beds for spring",
+  "b": "Buy tomato and chilli seeds"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Quarterly budget review next week",
+  "b": "Cut the subscriptions nobody uses"
+ },
+ {
+  "label": "related",
+  "lang": "en",
+  "a": "Book club pick: a novel about a lighthouse",
+  "b": "Library card needs renewing"
+ },
+ {
+  "label": "related",
+  "lang": "short",
+  "a": "Garden shed roof",
+  "b": "Buy paint"
+ },
+ {
+  "label": "related",
+  "lang": "short",
+  "a": "Tax filing",
+  "b": "Collect salary slips"
+ },
+ {
+  "label": "related",
+  "lang": "hi",
+  "a": "कार का बीमा नवीनीकरण करना है",
+  "b": "बीमा के कागज़ात नीले फ़ोल्डर में हैं"
+ },
+ {
+  "label": "related",
+  "lang": "hi",
+  "a": "हम्पी की यात्रा के लिए टिकट बुक करने हैं",
+  "b": "हम्पी के लिए हल्का बैग और सनस्क्रीन रखना है"
+ },
+ {
+  "label": "related",
+  "lang": "hi",
+  "a": "बगीचे की क्यारियाँ बनानी हैं",
+  "b": "टमाटर और मिर्च के बीज लाने हैं"
+ },
+ {
+  "label": "related",
+  "lang": "hinglish",
+  "a": "car insurance renew karna hai",
+  "b": "insurance ke papers blue folder mein hain"
+ },
+ {
+  "label": "related",
+  "lang": "hinglish",
+  "a": "Hampi trip ke tickets book karne hain",
+  "b": "Hampi ke liye halka bag aur sunscreen rakhna hai"
+ },
+ {
+  "label": "related",
+  "lang": "hinglish",
+  "a": "bagiche ki kyariyan banani hain",
+  "b": "tamatar aur mirch ke beej laane hain"
+ },
+ {
+  "label": "related",
+  "lang": "mixed",
+  "a": "Hampi trip ke liye train tickets book karne hain",
+  "b": "Pack sunscreen aur ek halka bag"
+ },
+ {
+  "label": "related",
+  "lang": "mixed",
+  "a": "Budget review agle hafte hai",
+  "b": "Subscriptions ko cut karna hai"
+ },
+ {
+  "label": "unrelated",
+  "lang": "en",
+  "a": "Sourdough bread needs a long, slow rise in a warm kitchen",
+  "b": "The quarterly tax filing deadline is in March"
+ },
+ {
+  "label": "unrelated",
+  "lang": "en",
+  "a": "The car is due for an oil change",
+  "b": "A poem about the sea at night"
+ },
+ {
+  "label": "unrelated",
+  "lang": "en",
+  "a": "Book train tickets for the Hampi trip",
+  "b": "Fix the leaking tap in the bathroom"
+ },
+ {
+  "label": "unrelated",
+  "lang": "en",
+  "a": "Habits compound like interest",
+  "b": "Buy a birthday gift for Meera"
+ },
+ {
+  "label": "unrelated",
+  "lang": "en",
+  "a": "Dentist appointment on Friday",
+  "b": "Learn the basics of watercolour painting"
+ },
+ {
+  "label": "unrelated",
+  "lang": "en",
+  "a": "Renew the passport",
+  "b": "The best way to store basil"
+ },
+ {
+  "label": "unrelated",
+  "lang": "en",
+  "a": "Voice notes stay on the phone",
+  "b": "Tomatoes need staking in June"
+ },
+ {
+  "label": "unrelated",
+  "lang": "en",
+  "a": "Quarterly budget review",
+  "b": "Name ideas for the new puppy"
+ },
+ {
+  "label": "unrelated",
+  "lang": "short",
+  "a": "Gym tomorrow",
+  "b": "Tax filing"
+ },
+ {
+  "label": "unrelated",
+  "lang": "short",
+  "a": "Call mum",
+  "b": "Fix the roof"
+ },
+ {
+  "label": "unrelated",
+  "lang": "short",
+  "a": "Buy paint",
+  "b": "Learn guitar"
+ },
+ {
+  "label": "unrelated",
+  "lang": "short",
+  "a": "Dentist Friday",
+  "b": "Sourdough starter"
+ },
+ {
+  "label": "unrelated",
+  "lang": "hi",
+  "a": "कार को सर्विस के लिए ले जाना है",
+  "b": "कविता: रात में समुद्र"
+ },
+ {
+  "label": "unrelated",
+  "lang": "hi",
+  "a": "बिजली का बिल भरना है",
+  "b": "बच्चों के लिए जन्मदिन की पार्टी की सूची"
+ },
+ {
+  "label": "unrelated",
+  "lang": "hi",
+  "a": "बगीचे में टमाटर लगाने हैं",
+  "b": "पासपोर्ट का नवीनीकरण"
+ },
+ {
+  "label": "unrelated",
+  "lang": "hi",
+  "a": "दाल अच्छे से बनाना सीखना है",
+  "b": "अगली तिमाही का बजट"
+ },
+ {
+  "label": "unrelated",
+  "lang": "hinglish",
+  "a": "gaadi ki service karwani hai",
+  "b": "samundar ke upar ek kavita"
+ },
+ {
+  "label": "unrelated",
+  "lang": "hinglish",
+  "a": "bijli ka bill bharna hai",
+  "b": "bachche ke birthday ki party list"
+ },
+ {
+  "label": "unrelated",
+  "lang": "hinglish",
+  "a": "bagiche mein tamatar lagane hain",
+  "b": "passport renew karna hai"
+ },
+ {
+  "label": "unrelated",
+  "lang": "hinglish",
+  "a": "dal achhe se banana seekhna hai",
+  "b": "agli timahi ka budget"
+ },
+ {
+  "label": "unrelated",
+  "lang": "mixed",
+  "a": "Gaadi ka service karwana hai",
+  "b": "Meera ke liye birthday gift lena hai"
+ },
+ {
+  "label": "unrelated",
+  "lang": "mixed",
+  "a": "Hampi trip ke tickets book karne hain",
+  "b": "Tap leak ho raha hai, fix karna hai"
+ },
+ {
+  "label": "unrelated",
+  "lang": "mixed",
+  "a": "Doctor ke paas checkup ke liye jaana hai",
+  "b": "Learn watercolour painting basics"
+ },
+ {
+  "label": "unrelated",
+  "lang": "mixed",
+  "a": "Budget review agle hafte hai",
+  "b": "Puppy ke liye naam sochne hain"
+ }
+]

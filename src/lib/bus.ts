@@ -15,6 +15,9 @@ export function dataChanged(createdId?: string): void {
   listeners.forEach((l) => l());
 }
 
+/** The current data version, for code outside React that caches by it. */
+export const dataVersion = (): number => version;
+
 /** Returns the id of the newest thought once, so the graph can animate it in. */
 export function takeLastCreated(): string | null {
   const id = lastCreatedId;
