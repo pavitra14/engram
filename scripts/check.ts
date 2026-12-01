@@ -12,6 +12,7 @@ import { importLegacy, LEGACY_MIGRATIONS } from '../src/db/legacy';
 import * as repo from '../src/db/repo';
 import { plainDDL } from '../src/db/schema';
 import { type OpResult, type Remote, type RemoteRow, syncOnce } from '../src/cloud/sync';
+import { addDismissed, parseDismissed, suggestTags } from '../src/lib/suggest.logic';
 import { likelyRepeat, longEnoughToRepeat, olderForRecent, olderRelated, pairKeys } from '../src/lib/resurface.logic';
 import { mergeResults } from '../src/lib/search.logic';
 import { barsFor, BARS, MODEL_ID, nearest, pickBar, spread } from '../src/lib/meaning.logic';
@@ -228,6 +229,28 @@ const again = computeGroups(
 );
 assert.deepEqual(again.groups.map((g) => g.id), grouped.groups.map((g) => g.id), 'grouping does not depend on input order');
 assert.deepEqual(computeGroups([{ id: 'x', text: 'alone', created_at: 1 }], []).loose, ['x']);
+
+// A group named by a phrase: "Car service", not "Car" or "Service" alone; and a stable name.
+const carNotes = [
+  { id: 'c1', text: 'Car service due in March', created_at: 1 },
+  { id: 'c2', text: 'Booked the car service for Friday', created_at: 2 },
+  { id: 'c3', text: 'Car service invoice paid', created_at: 3 },
+  { id: 'c4', text: 'Wash the car on Sunday', created_at: 4 },
+  { id: 'c5', text: 'Service the bike chain', created_at: 5 },
+  { id: 'g1', text: 'Tomatoes need staking in June', created_at: 6 },
+  { id: 'g2', text: 'Basil and tomatoes by the window', created_at: 7 },
+];
+const carLinks = [['c1', 'c2'], ['c2', 'c3'], ['c1', 'c3'], ['g1', 'g2']].map(([a, b]) => ({ a, b, weight: 1 }));
+const carGroups = computeGroups(carNotes, carLinks);
+assert.equal(carGroups.groups.find((g) => g.members.includes('c1'))!.name, 'Car service', 'a phrase beats a word that appears in other notes');
+assert.equal(carGroups.groups.find((g) => g.members.includes('g1'))!.name, 'Tomatoes', 'a single word stays when it is the better name');
+assert.deepEqual(computeGroups([...carNotes].reverse(), [...carLinks].reverse()).groups.map((g) => g.name), carGroups.groups.map((g) => g.name), 'names do not depend on input order');
+// Nothing shared: the note nearest the middle names the group, only when vectors are at hand.
+const loneNotes = [{ id: 'p', text: 'alpha one', created_at: 1 }, { id: 'q', text: 'Beta thought here\nsecond line', created_at: 2 }, { id: 'r', text: 'gamma end', created_at: 3 }];
+const loneLinks = [['p', 'q'], ['q', 'r']].map(([a, b]) => ({ a, b, weight: 1 }));
+const lv = new Map([['p', Float32Array.from([1, 0])], ['q', Float32Array.from([0.7071, 0.7071])], ['r', Float32Array.from([0, 1])]]);
+assert.equal(computeGroups(loneNotes, loneLinks).groups[0].name, '3 linked thoughts', 'without vectors, as before');
+assert.equal(computeGroups(loneNotes, loneLinks, lv).groups[0].name, 'Beta thought here', 'with vectors, the middle note\'s first line');
 
 // --- dates and highlights ---
 const noon = new Date(2026, 10, 16, 12).getTime();
@@ -661,6 +684,28 @@ assert.equal(olderForRecent(notes3, vecs3, nowT, 0.4, dotf)?.id, 'older', 'an ol
 assert.equal(olderForRecent(notes3, vecs3, nowT, 0.999, dotf), null, 'nothing close enough: nothing');
 assert.equal(olderForRecent(notes3, new Map(), nowT, 0.4, dotf), null, 'no vectors: nothing');
 assert.equal(olderForRecent(notes3, vecs3, nowT, 0.4, dotf)?.id, olderForRecent([...notes3].reverse(), vecs3, nowT, 0.4, dotf)?.id, 'the same data gives the same pick whatever the order');
+
+// --- suggested tags ---
+const tg = new Map<string, string[]>([['n1', ['garden', 'plants']], ['n2', ['garden']], ['n3', ['garden', '@Meera']], ['n4', ['work']], ['n5', ['plants']], ['n6', ['@Asha']]]);
+const base = { tagsOf: tg, own: [] as string[], words: 'dig the beds', dismissed: [] as string[], taggedNotes: 20, bar: 0.4 };
+const near = [{ id: 'n1', score: 0.8 }, { id: 'n2', score: 0.7 }, { id: 'n3', score: 0.6 }, { id: 'n4', score: 0.5 }, { id: 'n5', score: 0.45 }, { id: 'n6', score: 0.41 }];
+assert.deepEqual(suggestTags({ ...base, neighbours: near }), ['garden', 'plants'], 'tags voted for by two notes or more, strongest first; @people left out');
+assert.deepEqual(suggestTags({ ...base, neighbours: near, own: ['Garden'] }), ['plants'], 'a tag the note has is not suggested, whatever its capitals');
+assert.deepEqual(suggestTags({ ...base, neighbours: near, dismissed: ['plants'] }), ['garden'], 'a refused tag stays away');
+assert.deepEqual(suggestTags({ ...base, neighbours: [{ id: 'n3', score: 0.9 }], words: 'dig beds with meera' }), ['@Meera', 'garden'], 'an @person whose name is in the note may be suggested');
+assert.deepEqual(suggestTags({ ...base, neighbours: [{ id: 'n3', score: 0.9 }] }), ['garden'], 'and is not when the name is not there');
+assert.deepEqual(suggestTags({ ...base, neighbours: [{ id: 'n4', score: 0.5 }] }), [], 'one ordinary neighbour is not enough');
+assert.deepEqual(suggestTags({ ...base, neighbours: [{ id: 'n4', score: 0.9 }] }), ['work'], 'one very close neighbour is');
+assert.deepEqual(suggestTags({ ...base, neighbours: near, bar: 0.9 }), [], 'neighbours under the bar do not vote');
+assert.deepEqual(suggestTags({ ...base, neighbours: near, taggedNotes: 9 }), [], 'too few tagged notes to learn from: nothing');
+assert.equal(suggestTags({ ...base, neighbours: Array.from({ length: 10 }, (_, i) => ({ id: 'n1', score: 0.9 - i * 0.01 })) }).length <= 3, true, 'at most three');
+let dis = addDismissed({}, 'a', 'x');
+dis = addDismissed(dis, 'a', 'y');
+assert.deepEqual(dis, { a: ['x', 'y'] });
+for (let i = 0; i < 300; i++) dis = addDismissed(dis, `note${i}`, 't');
+assert.equal(Object.keys(dis).length, 200, 'the list of refusals is capped');
+assert.deepEqual(parseDismissed('{"a":["x",3]}'), { a: ['x'] });
+assert.deepEqual(parseDismissed('nonsense'), {});
 
 // --- a voice note across pauses ---
 assert.equal(joinSections([], ' hello there '), 'hello there', 'one stretch reads as it did before');

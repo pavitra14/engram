@@ -95,7 +95,47 @@ function titleCase(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-function nameGroups(buckets: string[][], textOf: Map<string, string>, total: number): string[] {
+/** The first line of a note, trimmed, as a group name when no word or phrase describes it. */
+function headline(text: string): string {
+  const line = text.trim().split('\n')[0].replace(/\s+/g, ' ').trim();
+  return line.length > 40 ? `${line.slice(0, 39).trimEnd()}…` : line;
+}
+
+const dotProduct = (a: Float32Array, b: Float32Array) => {
+  let d = 0;
+  for (let i = 0; i < a.length && i < b.length; i++) d += a[i] * b[i];
+  return d;
+};
+
+/** The member closest to the group's middle (the average of its vectors), if enough of them have one. */
+function middleOf(members: string[], vectors: Map<string, Float32Array>): string | null {
+  const have = members.filter((m) => vectors.has(m));
+  if (have.length < 2) return null;
+  const dim = (vectors.get(have[0]) as Float32Array).length;
+  const mid = new Float32Array(dim);
+  for (const m of have) (vectors.get(m) as Float32Array).forEach((x, i) => (mid[i] += x));
+  let best: { id: string; cos: number } | null = null;
+  for (const m of [...have].sort()) {
+    const cos = dotProduct(vectors.get(m) as Float32Array, mid);
+    if (!best || cos > best.cos) best = { id: m, cos };
+  }
+  return best?.id ?? null;
+}
+
+function nameGroups(buckets: string[][], textOf: Map<string, string>, total: number, vectors?: Map<string, Float32Array>): string[] {
+  // Two words next to each other, as they appear in each note.
+  const pairs = new Map<string, Map<string, string>>(); // thought id -> "stemA stemB" -> "worda wordb"
+  const pairDf = new Map<string, number>();
+  for (const [id, text] of textOf) {
+    const seq = surfaceTokens(text).filter((t) => t.stem.length >= 3 && !/^\d+$/.test(t.stem) && !BLAND.has(t.stem));
+    const map = new Map<string, string>();
+    for (let i = 0; i + 1 < seq.length; i++) {
+      const key = `${seq[i].stem} ${seq[i + 1].stem}`;
+      if (!map.has(key)) map.set(key, `${seq[i].surface} ${seq[i + 1].surface}`);
+    }
+    pairs.set(id, map);
+    for (const k of map.keys()) pairDf.set(k, (pairDf.get(k) ?? 0) + 1);
+  }
   const tokens = new Map<string, Map<string, string>>(); // thought id -> stem -> surface
   const df = new Map<string, number>();
   for (const [id, text] of textOf) {
@@ -127,14 +167,44 @@ function nameGroups(buckets: string[][], textOf: Map<string, string>, total: num
       })
       .sort((x, y) => y.score - x.score || (x.stem < y.stem ? -1 : 1));
     const pick = ranked.find((r) => !used.has(r.stem));
-    if (!pick) return `${members.length} linked thoughts`;
+
+    // A two-word phrase wins when it covers as many of the notes as the best word and is clearly stronger.
+    const inPairs = new Map<string, { n: number; shown: Map<string, number> }>();
+    for (const id of members) {
+      for (const [key, shown] of pairs.get(id) ?? []) {
+        const e = inPairs.get(key) ?? { n: 0, shown: new Map<string, number>() };
+        e.n += 1;
+        e.shown.set(shown, (e.shown.get(shown) ?? 0) + 1);
+        inPairs.set(key, e);
+      }
+    }
+    const bestPair = [...inPairs]
+      .filter(([key, e]) => e.n >= 2 && !used.has(key))
+      .map(([key, e]) => {
+        const df = pairDf.get(key) ?? e.n;
+        return { key, e, score: (e.n / members.length) * (Math.log((total + 1) / df) + 0.3) * (0.5 + e.n / df) };
+      })
+      .sort((x, y) => y.score - x.score || (x.key < y.key ? -1 : 1))[0];
+    const pickN = pick ? (inGroup.get(pick.stem) ?? 0) : 0;
+    if (bestPair && (!pick || (bestPair.e.n >= pickN && bestPair.score >= pick.score))) {
+      used.add(bestPair.key);
+      const shown = [...bestPair.e.shown].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))[0][0];
+      return titleCase(shown);
+    }
+
+    if (!pick) {
+      // Nothing describes the group: the note nearest its middle, if meaning vectors are at hand.
+      const mid = vectors ? middleOf(members, vectors) : null;
+      const head = mid ? headline(textOf.get(mid) ?? '') : '';
+      return head || `${members.length} linked thoughts`;
+    }
     used.add(pick.stem);
     const forms = [...(surface.get(pick.stem) ?? [])].sort((x, y) => y[1] - x[1] || x[0].length - y[0].length);
     return titleCase(forms[0]?.[0] ?? pick.stem);
   });
 }
 
-export function computeGroups(thoughts: GroupThought[], links: GroupLink[]): Grouping {
+export function computeGroups(thoughts: GroupThought[], links: GroupLink[], vectors?: Map<string, Float32Array>): Grouping {
   const known = new Set(thoughts.map((t) => t.id));
   const usable = links.filter((l) => known.has(l.a) && known.has(l.b) && l.a !== l.b);
   const label = propagate([...known], usable);
@@ -154,7 +224,7 @@ export function computeGroups(thoughts: GroupThought[], links: GroupLink[]): Gro
     .sort((x, y) => y.length - x.length || ([...x].sort()[0] < [...y].sort()[0] ? -1 : 1));
 
   const textOf = new Map(thoughts.map((t) => [t.id, t.text]));
-  const names = nameGroups(buckets, textOf, thoughts.length);
+  const names = nameGroups(buckets, textOf, thoughts.length, vectors);
 
   const groupOf = new Map<string, string>();
   const groups: Group[] = buckets.map((members, i) => {

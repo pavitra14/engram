@@ -30,6 +30,7 @@ import { addTodo, pickDateTime, reminderPresets, removeTodo, setDone, setImporta
 import { languageName } from '@/lib/translate';
 import { useFlag } from '@/cloud/flags';
 import { fromEarlier } from '@/lib/resurface';
+import { dismissSuggestion, suggestFor } from '@/lib/suggest';
 import { duplicateNote, shareMarkdown, shareNote } from '@/lib/share';
 import { showToast } from '@/lib/toast';
 import { clampSeek, nextSpeed, speedLabel } from '@/lib/voice.logic';
@@ -238,8 +239,24 @@ export default function ThoughtScreen() {
     };
   }, [db, id, linking, linkQuery, neighbours]);
 
-  // Older notes that mean much the same, not yet linked: "From earlier".
   const meaningOn = useFlag('meaning_search');
+
+  // Tags borrowed from the notes it is closest to, worked out when the note opens.
+  const [suggested, setSuggested] = useState<string[]>([]);
+  useEffect(() => {
+    if (!brain || !thought) return;
+    let live = true;
+    void suggestFor(db, brain.thoughts, thought, tags.map((t) => t.name), meaningOn).then((r) => {
+      if (live) setSuggested(r);
+    });
+    return () => {
+      live = false;
+    };
+    // Only when the note, its tags or the data change, not on every keystroke in the editor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, brain, thought?.id, tags, meaningOn]);
+
+  // Older notes that mean much the same, not yet linked: "From earlier".
   const [fromBefore, setFromBefore] = useState<Thought[]>([]);
   useEffect(() => {
     if (!brain || !thought) return;
@@ -605,6 +622,22 @@ export default function ThoughtScreen() {
                 onPress={() => void dropTag(g)}
                 style={styles.tagX}>
                 <Feather name="x" size={14} color={c.soft} />
+              </Pressable>
+            </View>
+          ))}
+          {suggested.map((name) => (
+            <View key={`s:${name}`} style={styles.tagPair}>
+              <Pill label={name} icon="plus" onPress={() => void pickTag(name)} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Do not suggest ${name}`}
+                hitSlop={4}
+                onPress={() => {
+                  setSuggested((s) => s.filter((x) => x !== name));
+                  void dismissSuggestion(db, id, name);
+                }}
+                style={styles.tagX}>
+                <Feather name="x" size={14} color={c.faint} />
               </Pressable>
             </View>
           ))}

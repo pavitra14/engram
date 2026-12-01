@@ -5,6 +5,8 @@ import * as repo from '@/db/repo';
 import type { Link, Project, Thought } from '@/db/types';
 
 import { useDataVersion } from './bus';
+import { flagOn } from '@/cloud/flags';
+import { vectors } from './vectors';
 import { computeGroups, type Group, type Grouping } from './groups';
 import { matchProjects } from './projects';
 
@@ -21,13 +23,14 @@ export type Brain = Grouping & {
 let cache: { version: number; brain: Promise<Brain> } | null = null;
 
 /** Groups, names and counts for a set of thoughts and the links among them. Links to anything else are ignored. */
-export function assemble(thoughts: Thought[], allLinks: Link[], projects: Project[]): Brain {
+export function assemble(thoughts: Thought[], allLinks: Link[], projects: Project[], vectors?: Map<string, Float32Array>): Brain {
   const byId = new Map(thoughts.map((t) => [t.id, t]));
   // A thought in the trash keeps its links for if it comes back; until then they count for nothing.
   const links = allLinks.filter((l) => byId.has(l.a_id) && byId.has(l.b_id));
   const grouping = computeGroups(
     thoughts.map((t) => ({ id: t.id, text: `${t.title ?? ''} ${t.body}`, created_at: t.created_at })),
     links.map((l) => ({ a: l.a_id, b: l.b_id, weight: l.kind === 'manual' ? 1 : l.weight })),
+    vectors,
   );
   // A name the person chose wins over the one worked out from shared words.
   const carried = matchProjects(grouping.groups, projects);
@@ -48,7 +51,9 @@ export function assemble(thoughts: Thought[], allLinks: Link[], projects: Projec
 
 async function build(db: Db): Promise<Brain> {
   const [thoughts, links, projects] = await Promise.all([repo.listThoughts(db, { limit: 5000 }), repo.listLinks(db), repo.listProjects(db)]);
-  return assemble(thoughts, links, projects);
+  // Meaning vectors only help name a group no word describes, and only when that feature is on.
+  const vecs = flagOn('meaning_search') ? await vectors(db) : undefined;
+  return assemble(thoughts, links, projects, vecs);
 }
 
 /** The brain as it was at a moment in the past: only what had been written by then. Used to play the map growing. */
