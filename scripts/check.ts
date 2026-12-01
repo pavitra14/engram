@@ -12,6 +12,7 @@ import { importLegacy, LEGACY_MIGRATIONS } from '../src/db/legacy';
 import * as repo from '../src/db/repo';
 import { plainDDL } from '../src/db/schema';
 import { type OpResult, type Remote, type RemoteRow, syncOnce } from '../src/cloud/sync';
+import { clampSeek, joinSections, joinWav, nextSpeed } from '../src/lib/voice.logic';
 import { dateLabel, dateRange, effectiveSort, hasAnyFilter, isSavedSearch, NO_FILTERS, parseRecent, parseSaved, pushRecent, savedLabel, toggleSaved } from '../src/lib/searchfilters.logic';
 import { duplicateOf, shareText, sharesFile } from '../src/lib/share.logic';
 import { askPrompt, citedNumbers, cleanAnswer, questionTerms } from '../src/lib/ask.logic';
@@ -608,6 +609,40 @@ assert.deepEqual(pushRecent(['b', 'a'], ' A '), ['A', 'b']);
 assert.equal(pushRecent(Array.from({ length: 8 }, (_, i) => `q${i}`), 'new').length, 8);
 assert.deepEqual(pushRecent(['a'], '  '), ['a']);
 assert.deepEqual(parseRecent('["x",3,"y"]'), ['x', 'y']);
+
+// --- a voice note across pauses ---
+assert.equal(joinSections([], ' hello there '), 'hello there', 'one stretch reads as it did before');
+assert.equal(joinSections(['first part', '  '], 'second part'), 'first part\n\nsecond part', 'a pause starts a new paragraph, empty parts dropped');
+assert.equal(joinSections(['only before'], ''), 'only before');
+const wav = (samples: number[], rate = 16000): Uint8Array => {
+  const out = new Uint8Array(44 + samples.length * 2);
+  const v = new DataView(out.buffer);
+  [...'RIFF'].forEach((ch, i) => (out[i] = ch.charCodeAt(0)));
+  v.setUint32(4, 36 + samples.length * 2, true);
+  [...'WAVEfmt '].forEach((ch, i) => (out[8 + i] = ch.charCodeAt(0)));
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  [...'data'].forEach((ch, i) => (out[36 + i] = ch.charCodeAt(0)));
+  v.setUint32(40, samples.length * 2, true);
+  samples.forEach((s, i) => v.setInt16(44 + i * 2, s, true));
+  return out;
+};
+const joined = joinWav([wav([1, 2, 3]), wav([4, 5])])!;
+const jv = new DataView(joined.buffer);
+assert.equal(joined.length, 44 + 10, 'one header, all the sound');
+assert.equal(jv.getUint32(40, true), 10);
+assert.equal(jv.getUint32(4, true), joined.length - 8);
+assert.deepEqual([0, 1, 2, 3, 4].map((i) => jv.getInt16(44 + i * 2, true)), [1, 2, 3, 4, 5], 'the pieces play in order');
+assert.equal(joinWav([wav([1], 16000), wav([2], 44100)]), null, 'pieces recorded differently are not joined');
+assert.equal(joinWav([wav([1]), new Uint8Array([1, 2, 3])]), null, 'something that is not a WAV is not joined');
+assert.equal(joinWav([]), null);
+const cut = wav([1, 2, 3, 4]).subarray(0, 44 + 6);
+new DataView(cut.buffer, cut.byteOffset).setUint32(40, 8, true); // claims 8 bytes, has 6
+assert.equal(joinWav([cut])!.length, 44 + 6, 'a file cut off while writing keeps what is there');
+assert.equal(clampSeek(-3, 60), 0);
+assert.equal(clampSeek(75, 60), 60);
+assert.equal(clampSeek(12, 60), 12);
+assert.equal(clampSeek(12, 0), 0);
+assert.deepEqual([1, 1.25, 1.5, 2].map(nextSpeed), [1.25, 1.5, 2, 1]);
 
 // --- check boxes inside notes ---
 const boxes = '<html><h2>Before we go</h2><ul data-type="checkbox"><li checked>Book <b>train</b></li><li>Rent a scooter</li><li></li></ul><ul><li>not a box</li></ul><ul data-type="checkbox"><li>Offline maps</li></ul></html>';

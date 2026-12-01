@@ -12,14 +12,15 @@ import { count, M } from '@/lib/usage';
 
 const BARS = 24;
 
-function Timer({ since }: { since: number }) {
+function Timer({ since, held }: { since: number; held: number | null }) {
   const { c } = useTheme();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, []);
-  return <Text style={[type.label, { color: c.soft, fontVariant: ['tabular-nums'] }]}>{since ? clock(now - since) : '0:00'}</Text>;
+  const shown = held != null ? clock(held) : since ? clock(now - since) : '0:00';
+  return <Text style={[type.label, { color: c.soft, fontVariant: ['tabular-nums'] }]}>{shown}</Text>;
 }
 
 /** Full-screen voice capture: your words appear as you speak, with one big button to save. */
@@ -62,6 +63,8 @@ export default function VoiceScreen() {
   }, [phase, level]);
 
   const saving = phase === 'saving';
+  const paused = phase === 'paused';
+  const live = phase === 'listening' || paused;
   const transcribing = voice.mode === 'transcribe';
 
   return (
@@ -70,10 +73,10 @@ export default function VoiceScreen() {
         <View style={styles.status}>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: phase === 'listening' ? c.accent : c.faint }} />
           <Text style={[type.label, { color: c.ink }]}>
-            {saving ? 'Saving' : phase === 'idle' ? 'Getting ready' : transcribing ? 'Listening' : 'Recording audio'}
+            {saving ? 'Saving' : paused ? 'Paused' : phase === 'idle' ? 'Getting ready' : transcribing ? 'Listening' : 'Recording audio'}
           </Text>
         </View>
-        <Timer since={phase === 'listening' ? voice.startedAt : 0} />
+        <Timer since={phase === 'listening' ? voice.startedAt : 0} held={paused ? voice.heldMs : null} />
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.words}>
@@ -85,27 +88,36 @@ export default function VoiceScreen() {
       <View style={styles.bottom}>
         <Notice text={notice} />
         <View style={styles.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {levels.map((l, i) => (
+          {levels.map((lv, i) => {
+            const l = paused ? 0 : lv; // the bars rest while paused
+            return (
             <View key={i} style={{ width: 6, borderRadius: 3, height: 8 + Math.round(l * 52), backgroundColor: c.accent, opacity: 0.35 + l * 0.65 }} />
-          ))}
+            );
+          })}
         </View>
         <Text style={[type.small, { color: c.soft, textAlign: 'center' }]}>
           {transcribing ? 'Transcribed on this phone. Audio never leaves it.' : 'Recorded on this phone. Audio never leaves it.'}
         </Text>
         <View style={styles.actions}>
-          <Button title="Discard" onPress={voice.cancel} disabled={phase !== 'listening'} style={styles.side} />
+          <Button title="Discard" onPress={voice.cancel} disabled={!live} style={styles.side} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Save voice note"
-            disabled={phase !== 'listening'}
+            disabled={!live}
             onPress={voice.stop}
             style={({ pressed }) => [
               styles.save,
-              { backgroundColor: c.accent, opacity: phase !== 'listening' ? 0.4 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] },
+              { backgroundColor: c.accent, opacity: !live ? 0.4 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] },
             ]}>
             <Feather name="check" size={38} color={c.onAccent} />
           </Pressable>
-          <View style={styles.side} />
+          <Button
+            title={paused ? 'Resume' : 'Pause'}
+            icon={paused ? 'mic' : 'pause'}
+            onPress={paused ? () => void voice.resume() : () => voice.pause()}
+            disabled={!live}
+            style={styles.side}
+          />
         </View>
       </View>
     </View>

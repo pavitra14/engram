@@ -4,7 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useDb } from '@/db/provider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Feather } from '@expo/vector-icons';
 
@@ -28,6 +30,7 @@ import { addTodo, pickDateTime, reminderPresets, removeTodo, setDone, setImporta
 import { languageName } from '@/lib/translate';
 import { duplicateNote, shareMarkdown, shareNote } from '@/lib/share';
 import { showToast } from '@/lib/toast';
+import { clampSeek, nextSpeed, speedLabel } from '@/lib/voice.logic';
 import { clock, dueLabel, endOfDay, fileSize, hostOf, repeatLabel, repeatSummary, when } from '@/lib/text';
 import { font, kindLabel, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
@@ -43,7 +46,12 @@ function AudioPlayer({ uri }: { uri: string }) {
   const player = useAudioPlayer(uri);
   const status = useAudioPlayerStatus(player);
   const duration = status.duration || 0;
-  const progress = duration > 0 ? Math.min(1, status.currentTime / duration) : 0;
+  const [rate, setRate] = useState(1);
+  const [barWidth, setBarWidth] = useState(0);
+  // While a finger is on the bar the position follows it instead of the player.
+  const [dragTo, setDragTo] = useState<number | null>(null);
+  const shown = dragTo ?? status.currentTime;
+  const progress = duration > 0 ? Math.min(1, shown / duration) : 0;
 
   const toggle = () => {
     if (status.playing) {
@@ -53,21 +61,83 @@ function AudioPlayer({ uri }: { uri: string }) {
     if (duration > 0 && status.currentTime >= duration - 0.05) void player.seekTo(0);
     player.play();
   };
+  const seek = (s: number) => void player.seekTo(clampSeek(s, duration));
+  const skip = (by: number) => seek(status.currentTime + by);
+  const faster = () => {
+    const next = nextSpeed(rate);
+    setRate(next);
+    player.setPlaybackRate(next, 'high'); // pitch stays natural
+  };
+  const at = (x: number) => (barWidth > 0 ? clampSeek((x / barWidth) * duration, duration) : 0);
+  // Drag or tap the bar to jump.
+  const dragAt = (x: number) => setDragTo(at(x));
+  const dropAt = (x: number) => {
+    seek(at(x));
+    setDragTo(null);
+  };
+  const letGo = () => setDragTo(null);
+  const pan = usePanGesture({
+    minDistance: 0,
+    onBegin: (e) => {
+      'worklet';
+      scheduleOnRN(dragAt, e.x);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      scheduleOnRN(dragAt, e.x);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      scheduleOnRN(dropAt, e.x);
+    },
+    onFinalize: () => {
+      'worklet';
+      scheduleOnRN(letGo);
+    },
+  });
 
   return (
-    <View style={[styles.player, { backgroundColor: c.surface, borderColor: c.line }]}>
-      <RoundButton
-        icon={status.playing ? 'pause' : 'play'}
-        label={status.playing ? 'Pause voice note' : 'Play voice note'}
-        tone="solid"
-        onPress={toggle}
-      />
-      <View style={[styles.track, { backgroundColor: c.rule }]}>
-        <View style={{ height: 4, borderRadius: 2, width: `${progress * 100}%`, backgroundColor: c.accent }} />
+    <View style={[styles.playerBox, { backgroundColor: c.surface, borderColor: c.line }]}>
+      <View style={styles.player}>
+        <RoundButton
+          icon={status.playing ? 'pause' : 'play'}
+          label={status.playing ? 'Pause voice note' : 'Play voice note'}
+          tone="solid"
+          onPress={toggle}
+        />
+        <GestureDetector gesture={pan}>
+          <View
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel="Position in the voice note"
+            accessibilityValue={{ text: `${clock(shown * 1000)} of ${clock(duration * 1000)}` }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(e) => skip(e.nativeEvent.actionName === 'increment' ? 10 : -10)}
+            onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+            style={styles.trackHit}>
+            <View style={[styles.track, { backgroundColor: c.rule }]}>
+              <View style={{ height: 4, borderRadius: 2, width: `${progress * 100}%`, backgroundColor: c.accent }} />
+            </View>
+            <View style={{ position: 'absolute', left: `${progress * 100}%`, marginLeft: -8, width: 16, height: 16, borderRadius: 8, backgroundColor: c.accent }} />
+          </View>
+        </GestureDetector>
+        <Text style={[type.meta, { color: c.soft, fontVariant: ['tabular-nums'] }]}>
+          {clock(shown * 1000)} / {clock(duration * 1000)}
+        </Text>
       </View>
-      <Text style={[type.meta, { color: c.soft, fontVariant: ['tabular-nums'] }]}>
-        {clock(status.currentTime * 1000)} / {clock(duration * 1000)}
-      </Text>
+      <View style={styles.playerRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back 10 seconds" onPress={() => skip(-10)} style={styles.skip}>
+          <Feather name="rotate-ccw" size={18} color={c.ink} />
+          <Text style={[type.meta, { color: c.ink }]}>10 s</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Playback speed ${speedLabel(rate)}. Tap to change.`} onPress={faster} style={[styles.skip, styles.speed, { borderColor: c.line }]}>
+          <Text style={[type.smallStrong, { color: c.ink }]}>{speedLabel(rate)}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Forward 10 seconds" onPress={() => skip(10)} style={styles.skip}>
+          <Text style={[type.meta, { color: c.ink }]}>10 s</Text>
+          <Feather name="rotate-cw" size={18} color={c.ink} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -632,8 +702,13 @@ const styles = StyleSheet.create({
   link: { padding: 16, gap: 4, borderRadius: 20, borderWidth: 1 },
   file: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 20, borderWidth: 1 },
   fileIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  player: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 8, paddingRight: 18, borderRadius: 32, borderWidth: 1 },
-  track: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden' },
+  playerBox: { borderRadius: 32, borderWidth: 1, paddingBottom: 6 },
+  player: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 8, paddingRight: 18 },
+  playerRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingHorizontal: 12 },
+  skip: { minHeight: 48, minWidth: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10 },
+  speed: { borderWidth: 1, borderRadius: 24 },
+  trackHit: { flex: 1, height: 48, justifyContent: 'center' },
+  track: { height: 4, borderRadius: 2, overflow: 'hidden' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tagPair: { flexDirection: 'row', alignItems: 'center' },
   tagX: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
