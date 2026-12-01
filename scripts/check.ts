@@ -12,6 +12,7 @@ import { importLegacy, LEGACY_MIGRATIONS } from '../src/db/legacy';
 import * as repo from '../src/db/repo';
 import { plainDDL } from '../src/db/schema';
 import { type OpResult, type Remote, type RemoteRow, syncOnce } from '../src/cloud/sync';
+import { mergeResults } from '../src/lib/search.logic';
 import { barsFor, BARS, MODEL_ID, nearest, pickBar, spread } from '../src/lib/meaning.logic';
 import { clampSeek, joinSections, joinWav, nextSpeed } from '../src/lib/voice.logic';
 import { dateLabel, dateRange, effectiveSort, hasAnyFilter, isSavedSearch, NO_FILTERS, parseRecent, parseSaved, pushRecent, savedLabel, toggleSaved } from '../src/lib/searchfilters.logic';
@@ -627,6 +628,16 @@ const vs = new Map([['a', unitV(1, 0)], ['b', unitV(1, 1)], ['c', unitV(0, 1)]])
 assert.deepEqual(nearest(unitV(1, 0), vs, 0.5).map((n) => n.id), ['a', 'b'], 'closest first, below the bar left out');
 assert.deepEqual(nearest(unitV(1, 0), vs, 0.5, 50, new Set(['a'])).map((n) => n.id), ['b'], 'skipped ids are left out');
 
+// --- search by meaning: merging the two lists ---
+const nt = (id: string) => ({ id });
+const merged = mergeResults([nt('k1'), nt('k2'), nt('k3')], [{ item: nt('m1'), cos: 0.9 }, { item: nt('k3'), cos: 0.8 }, { item: nt('m2'), cos: 0.5 }, { item: nt('m3'), cos: 0.2 }], 0.4);
+assert.deepEqual(merged.rows.map((r) => r.id), ['k3', 'k1', 'k2', 'm1', 'm2'], 'keyword hits first, one that meaning also found moves up, meaning-only follow, closest first');
+assert.deepEqual([...merged.byMeaning].sort(), ['m1', 'm2'], 'only meaning-only notes are labelled');
+assert.equal(merged.rows.some((r) => r.id === 'm3'), false, 'a meaning hit under the bar is dropped');
+assert.equal(new Set(merged.rows.map((r) => r.id)).size, merged.rows.length, 'a note in both lists appears once');
+assert.deepEqual(mergeResults([nt('a'), nt('b')], [], 0.4).rows.map((r) => r.id), ['a', 'b'], 'no meaning hits: the keyword results as they were');
+assert.deepEqual(mergeResults([], [{ item: nt('x'), cos: 0.9 }], 0.4).rows.map((r) => r.id), ['x'], 'meaning alone can fill the results');
+
 // --- a voice note across pauses ---
 assert.equal(joinSections([], ' hello there '), 'hello there', 'one stretch reads as it did before');
 assert.equal(joinSections(['first part', '  '], 'second part'), 'first part\n\nsecond part', 'a pause starts a new paragraph, empty parts dropped');
@@ -1010,6 +1021,11 @@ async function searchChecks(): Promise<void> {
     assert.deepEqual(await repo.tagSuggestions(db, 'e', 'work'), ['Work', 'workshop', 'Network'], label);
     assert.deepEqual(await repo.tagSuggestions(db, 'e', 'net'), ['Network'], label);
     assert.deepEqual(await repo.tagSuggestions(db, 'a', ''), ['Network', 'workshop'], `with nothing typed, popular tags the note lacks, ${label}`);
+    // Notes found by meaning go through the same filters and never include the trash.
+    assert.deepEqual((await repo.thoughtsByIds(db, ['a', 'b', 'c', 'zzz'], { tag: 'work' })).map((t) => t.id).sort(), ['a', 'b'], `thoughtsByIds applies filters and skips unknown ids, ${label}`);
+    assert.deepEqual((await repo.thoughtsByIds(db, ['a', 'd'], { kind: 'voice' })).map((t) => t.id), ['d'], label);
+    assert.deepEqual(await repo.thoughtsByIds(db, []), [], label);
+
     // Batch helpers act on a list of ids in one pass.
     await repo.setPinnedMany(db, ['a', 'b'], true);
     assert.deepEqual(await ids('', { todo: 'pinned' }), ['a', 'b', 'e'], `pin many, ${label}`);

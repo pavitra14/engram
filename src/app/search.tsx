@@ -8,6 +8,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { Entry } from '@/components/Entry';
 import { useFlag } from '@/cloud/flags';
+import { barsFor, nearest } from '@/lib/meaning.logic';
+import { mergeResults, type Merged } from '@/lib/search.logic';
+import { embedText, loadModel, modelReady, useSemanticState } from '@/lib/semantic';
+import { vectors } from '@/lib/vectors';
 import { Pill, RoundButton } from '@/components/ui';
 import * as repo from '@/db/repo';
 import type { Thought, ThoughtKind } from '@/db/types';
@@ -72,6 +76,10 @@ export default function SearchScreen() {
   const browsing = !q && hasAnyFilter({ ...filters, kind: null });
   const active = !!q || hasAnyFilter(filters);
   const askOn = useFlag('ask');
+  const meaningOn = useFlag('meaning_search');
+  const semantic = useSemanticState();
+  const [smartOn, setSmartOn] = useState(false);
+  const [merged, setMerged] = useState<Merged<Thought> | null>(null);
   const [saved, setSaved] = useState<SavedSearch[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [people, setPeople] = useState<string[]>([]);
@@ -115,6 +123,19 @@ export default function SearchScreen() {
     void repo.setMeta(db, 'recent_searches', '[]');
   };
 
+  // With "Understand meaning" on, the model is made ready as soon as search opens; typing never waits for it.
+  useEffect(() => {
+    let live = true;
+    void repo.getMeta(db, 'semantic').then((v) => {
+      if (!live) return;
+      setSmartOn(v === 'on');
+      if (v === 'on' && meaningOn && !modelReady()) void loadModel().catch(() => {});
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, meaningOn]);
+
   const opts = useMemo(() => toOptions(filters), [filters]);
   useEffect(() => {
     let live = true;
@@ -128,13 +149,41 @@ export default function SearchScreen() {
     };
   }, [db, q, opts, browsing, brain]);
 
+  // Then, after a pause in typing, notes that mean the same join the list below the word matches.
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(async () => {
+      if (!meaningOn || !smartOn || !q || hits === null || !modelReady()) {
+        if (live) setMerged(null);
+        return;
+      }
+      try {
+        const qv = await embedText(q);
+        if (!qv || !live) return;
+        const bar = barsFor().SEARCH_BAR;
+        const near = nearest(qv, await vectors(db), bar, 30);
+        const rows = await repo.thoughtsByIds(db, near.map((n) => n.id), opts);
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        const meaning = near.filter((n) => byId.has(n.id)).map((n) => ({ item: byId.get(n.id) as Thought, cos: n.cos }));
+        if (live) setMerged(mergeResults(hits, meaning, bar));
+      } catch {
+        if (live) setMerged(null);
+      }
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [db, q, hits, opts, meaningOn, smartOn, semantic.status]);
+
+  const all = useMemo(() => (q && merged ? merged.rows : hits) ?? [], [q, merged, hits]);
   const counts = useMemo(() => {
     const m = new Map<ThoughtKind, number>();
-    for (const h of hits ?? []) m.set(h.kind, (m.get(h.kind) ?? 0) + 1);
+    for (const h of all) m.set(h.kind, (m.get(h.kind) ?? 0) + 1);
     return m;
-  }, [hits]);
+  }, [all]);
 
-  const shown = (hits ?? []).filter((h) => !kind || h.kind === kind);
+  const shown = all.filter((h) => !kind || h.kind === kind);
   const groups = q && brain ? brain.groups.filter((g) => g.name.toLowerCase().includes(q.toLowerCase())).slice(0, 2) : [];
   useSelectableList(useMemo(() => shown.map((t) => t.id), [shown]));
   const dateName = dateLabel(filters.from, filters.to);
@@ -209,7 +258,7 @@ export default function SearchScreen() {
         <View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.kinds}>
             <Pill label={isSaved ? 'Saved' : 'Save this search'} icon="bookmark" selected={isSaved} onPress={toggleSave} />
-            <Pill label={`All, ${hits?.length ?? 0}`} selected={kind === null} onPress={() => set({ kind: null })} />
+            <Pill label={`All, ${all.length}`} selected={kind === null} onPress={() => set({ kind: null })} />
             {KINDS.map((k) => (
               <Pill key={k} label={`${PLURAL[k]}, ${counts.get(k) ?? 0}`} selected={kind === k} onPress={() => set({ kind: kind === k ? null : k })} />
             ))}
@@ -296,7 +345,7 @@ export default function SearchScreen() {
             thought={item}
             size="small"
             query={q}
-            sub={brain ? placement(brain, item) : undefined}
+            sub={merged?.byMeaning.has(item.id) ? `Similar meaning. ${brain ? placement(brain, item) : ''}`.trim() : brain ? placement(brain, item) : undefined}
             divider={index < shown.length - 1}
             onPress={() => {
               remember();
@@ -311,6 +360,11 @@ export default function SearchScreen() {
               : hits === null
                 ? ''
                 : 'Nothing matches. Try fewer words or another filter.'}
+            {active && hits !== null && hits.length === 0 && meaningOn && !smartOn ? (
+              <Text style={{ color: c.accent }} onPress={() => router.push('/settings')}>
+                {'\n\nTurn on Understand meaning to also find notes by idea.'}
+              </Text>
+            ) : null}
           </Text>
         }
       />

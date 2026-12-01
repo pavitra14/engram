@@ -275,6 +275,21 @@ export async function searchThoughts(db: Db, query: string, o: SearchOptions = {
   return rows;
 }
 
+/** Live notes by id that also pass the search filters (kind, tag, dates, to-do). Order is not promised. */
+export async function thoughtsByIds(db: Db, ids: string[], o: SearchOptions = {}): Promise<Thought[]> {
+  const { sql: where, params } = searchClauses(o);
+  const out: Thought[] = [];
+  for (let i = 0; i < ids.length; i += 400) {
+    const chunk = ids.slice(i, i + 400);
+    out.push(
+      ...tidyAll(
+        await db.all<Thought>(`SELECT ${T_COLS} FROM thoughts t WHERE ${LIVE} AND t.id IN (${chunk.map(() => '?').join(', ')})${where}`, [...chunk, ...params]),
+      ),
+    );
+  }
+  return out;
+}
+
 /** Saves a note's title and body. `body` is the plain words; `body_html` the formatted version, if any. */
 export async function updateThought(
   db: Db,
