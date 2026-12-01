@@ -363,3 +363,7 @@ Issue #12. Play treated a portrait screen and Wi-Fi as required: the first is im
 ## D61. Phones only; support the oldest Android possible (27 Nov 2026)
 
 The owner decided Engram is for phones only and should support the oldest Android version possible. Big screens (tablets, Chromebooks, desktop windowing) are out of scope: no tablet layouts, width caps or keyboard work, and non-phone form factors are to be opted out of in the Play Console. `minSdkVersion` stays at 24 (Android 7.0), which is React Native 0.88's own floor; do not raise it. The remaining way to reach older phones is 32-bit ARM, which `react-native-executorch` blocks (64-bit only); the plan is in #18.
+
+## D62. A repeat's end date is the phone's own (0.11)
+
+Issue #24 asked for `repeat_until` to be carried "everywhere the other to-do fields go", including the sync copy and a migration. It is a phone-only column (`LOCAL_THOUGHT_COLUMNS`), like pins and the parked list: it is written without `mark()`, travels in backups and conflict copies, and is not sent to Engram Cloud. Reasons: the cloud is switched off, `apply_sync_batch` would need a new migration applied to the live project for a field no one can use yet, and the cost is small (another device keeps repeating until it has its own end date). Revisit when the `cloud` flag is turned on.
