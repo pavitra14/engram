@@ -13,6 +13,10 @@ import { TodoRow } from '@/components/TodoRow';
 import { Button, Header, Pill, RoundButton } from '@/components/ui';
 import * as repo from '@/db/repo';
 import type { Thought } from '@/db/types';
+import { useFlag } from '@/cloud/flags';
+import { barsFor, dot } from '@/lib/meaning.logic';
+import { olderForRecent } from '@/lib/resurface.logic';
+import { vectors } from '@/lib/vectors';
 import { placement, useBrain } from '@/lib/brain';
 import { answerSuggestion, removeThought, type Suggestion, suggestLinks } from '@/lib/capture';
 import { askLater, keepRemembering, stopRemembering } from '@/lib/actions';
@@ -153,10 +157,24 @@ export default function HomeScreen() {
   useSelectableList(useMemo(() => (brain?.thoughts ?? []).map((t) => t.id), [brain]));
 
   // One older thought a day, so things written weeks ago get a second look.
+  const meaningOn = useFlag('meaning_search');
+  const [close, setClose] = useState<Thought | null>(null);
+  // With meaning on, prefer an older note close to what was written in the last two days.
+  useEffect(() => {
+    if (!meaningOn || !brain || brain.thoughts.length === 0) return;
+    let live = true;
+    void vectors(db).then((v) => {
+      if (live) setClose(olderForRecent(brain.thoughts.filter((t) => !t.todo), v, now, barsFor().RELATED_BAR, dot));
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, brain, now, meaningOn]);
   const again = useMemo(() => {
+    if (meaningOn && close) return close;
     const old = (brain?.thoughts ?? []).filter((t) => daysAgo(t.created_at) >= 7 && !t.todo);
     return old.length ? old[Math.floor(now / 86_400_000) % old.length] : null;
-  }, [brain, now]);
+  }, [brain, now, meaningOn, close]);
 
   const pinned = useMemo(() => (brain?.thoughts ?? []).filter((t) => t.pinned).sort((a, b) => (b.pinned ?? 0) - (a.pinned ?? 0)), [brain]);
   // Something that asked to come back today takes the place of "Worth another look".

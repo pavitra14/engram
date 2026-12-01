@@ -12,7 +12,11 @@ import { readPictureLater } from './ocr';
 import { addTodo, cancelReminder, reconcileReminders, removeTodo } from './reminders';
 import { translateLater } from './translate';
 import { type Doc, nearMisses, relateAll, related } from './linker';
+import { flagOn } from '@/cloud/flags';
+import { barsFor, nearest } from './meaning.logic';
+import { likelyRepeat, longEnoughToRepeat } from './resurface.logic';
 import { embedText, MODEL_ID, modelReady } from './semantic';
+import { vectors } from './vectors';
 import { dueLabel, firstUrl, htmlToText, nearDuplicate, peopleIn, renameWikiLink, textToHtml, titleOf, wikiLinks } from './text';
 import { showToast } from './toast';
 import { parseWhen } from './when';
@@ -89,6 +93,24 @@ async function readMarks(db: Db, id: string, title: string | null, body: string)
 /** Says so, once, when a new note repeats an older one nearly word for word. */
 async function noticeRepeat(db: Db, t: Thought): Promise<void> {
   if (t.kind !== 'text' && t.kind !== 'voice') return;
+  // By meaning, when it is switched on and this note has a vector: a close copy, however it was worded.
+  if (flagOn('meaning_search') && modelReady()) {
+    if (!longEnoughToRepeat(`${t.title ?? ''} ${t.body}`)) return;
+    const all = await vectors(db);
+    const mine = all.get(t.id);
+    if (mine) {
+      const bar = barsFor().DUPLICATE_BAR;
+      const twinId = likelyRepeat(nearest(mine, all, bar, 5), bar, t.id);
+      const twin = twinId ? await repo.getThought(db, twinId) : null;
+      if (twin && !twin.trashed_at) {
+        showToast(`Looks like '${titleOf(twin).slice(0, 40)}'`, 'Open', () => {
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          (require('expo-router') as typeof import('expo-router')).router.push({ pathname: '/thought/[id]', params: { id: twin.id } });
+        });
+        return;
+      }
+    }
+  }
   const others = (await repo.listThoughts(db, { limit: 600 })).filter((o) => o.id !== t.id).map((o) => ({ id: o.id, text: `${o.title ?? ''} ${o.body}` }));
   const twin = nearDuplicate(`${t.title ?? ''} ${t.body}`, others);
   if (!twin) return;

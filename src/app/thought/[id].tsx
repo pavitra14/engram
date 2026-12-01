@@ -28,6 +28,8 @@ import { openFile } from '@/lib/open';
 import { type Assistant, chatWith, installedAssistants, planPrompt } from '@/lib/assistants';
 import { addTodo, pickDateTime, reminderPresets, removeTodo, setDone, setImportant } from '@/lib/reminders';
 import { languageName } from '@/lib/translate';
+import { useFlag } from '@/cloud/flags';
+import { fromEarlier } from '@/lib/resurface';
 import { duplicateNote, shareMarkdown, shareNote } from '@/lib/share';
 import { showToast } from '@/lib/toast';
 import { clampSeek, nextSpeed, speedLabel } from '@/lib/voice.logic';
@@ -235,6 +237,20 @@ export default function ThoughtScreen() {
       clearTimeout(timer);
     };
   }, [db, id, linking, linkQuery, neighbours]);
+
+  // Older notes that mean much the same, not yet linked: "From earlier".
+  const meaningOn = useFlag('meaning_search');
+  const [fromBefore, setFromBefore] = useState<Thought[]>([]);
+  useEffect(() => {
+    if (!brain || !thought) return;
+    let live = true;
+    void fromEarlier(db, brain.thoughts, thought, neighbours.map((n) => n.id), meaningOn).then((r) => {
+      if (live) setFromBefore(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, brain, thought, neighbours, meaningOn]);
 
   // Tags already in use that match what is typed, most used first; five of the most used when nothing is typed.
   useEffect(() => {
@@ -689,6 +705,35 @@ export default function ThoughtScreen() {
               />
             </View>
           ))}
+
+          {fromBefore.length > 0 ? (
+            <View style={{ gap: 4, paddingTop: 16 }}>
+              <Text style={[type.labelStrong, { color: c.ink }]}>From earlier</Text>
+              {fromBefore.map((o) => (
+                <View key={o.id} style={[styles.neighbour, { borderTopColor: c.rule }]}>
+                  <View style={{ flex: 1, marginHorizontal: -24 }}>
+                    <Entry
+                      thought={o}
+                      size="small"
+                      divider={false}
+                      sub={when(o.created_at)}
+                      onPress={() => router.push({ pathname: '/thought/[id]', params: { id: o.id } })}
+                    />
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Not related"
+                    onPress={async () => {
+                      await repo.dismissPair(db, id, o.id);
+                      setFromBefore((list) => list.filter((x) => x.id !== o.id));
+                    }}
+                    style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}>
+                    <Text style={[type.small, { color: c.soft }]}>Not related</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
       </ScrollView>
       {inBody ? <FormatBar active={active} onFormat={(k) => editor.current?.format(k)} /> : null}

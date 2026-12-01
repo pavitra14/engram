@@ -12,6 +12,7 @@ import { importLegacy, LEGACY_MIGRATIONS } from '../src/db/legacy';
 import * as repo from '../src/db/repo';
 import { plainDDL } from '../src/db/schema';
 import { type OpResult, type Remote, type RemoteRow, syncOnce } from '../src/cloud/sync';
+import { likelyRepeat, longEnoughToRepeat, olderForRecent, olderRelated, pairKeys } from '../src/lib/resurface.logic';
 import { mergeResults } from '../src/lib/search.logic';
 import { barsFor, BARS, MODEL_ID, nearest, pickBar, spread } from '../src/lib/meaning.logic';
 import { clampSeek, joinSections, joinWav, nextSpeed } from '../src/lib/voice.logic';
@@ -637,6 +638,29 @@ assert.equal(merged.rows.some((r) => r.id === 'm3'), false, 'a meaning hit under
 assert.equal(new Set(merged.rows.map((r) => r.id)).size, merged.rows.length, 'a note in both lists appears once');
 assert.deepEqual(mergeResults([nt('a'), nt('b')], [], 0.4).rows.map((r) => r.id), ['a', 'b'], 'no meaning hits: the keyword results as they were');
 assert.deepEqual(mergeResults([], [{ item: nt('x'), cos: 0.9 }], 0.4).rows.map((r) => r.id), ['x'], 'meaning alone can fill the results');
+
+// --- bringing old notes back ---
+const DAYMS = 86_400_000;
+const nn = (id: string, ageDays: number) => ({ id, created_at: 1_800_000_000_000 - ageDays * DAYMS });
+const me2 = nn('me', 0);
+const cands = [nn('old1', 100), nn('old2', 45), nn('recent', 5), nn('exact30', 30), nn('linked', 200), nn('gone', 90), nn('me', 0)];
+const scores = [0.5, 0.9, 0.99, 0.7, 0.95, 0.8, 1].map((score, i) => ({ item: cands[i], score }));
+assert.deepEqual(olderRelated(me2, scores, new Set(['linked', 'gone'])).map((n) => n.id), ['old2', 'exact30', 'old1'], 'at least 30 days older, closest first, linked and dismissed left out, never itself');
+assert.deepEqual(olderRelated(me2, scores, new Set(), 30, 2).map((n) => n.id), ['linked', 'old2'], 'at most the number asked for');
+assert.deepEqual([...pairKeys('b', ['a', 'c'])].sort(), ['a:b', 'b:c'], 'pair keys put the smaller id first');
+assert.equal(longEnoughToRepeat('Buy milk now'), false);
+assert.equal(longEnoughToRepeat('Buy milk and eggs'), true);
+assert.equal(likelyRepeat([{ id: 'x', cos: 0.95 }, { id: 'y', cos: 0.7 }, { id: 'me', cos: 1 }], 0.88, 'me'), 'x', 'closest at or above the bar, not itself');
+assert.equal(likelyRepeat([{ id: 'y', cos: 0.7 }], 0.88, 'me'), null, 'an unrelated note shows nothing');
+const uv = (...x: number[]) => Float32Array.from(x.map((v) => v / Math.hypot(...x)));
+const nowT = 1_800_000_000_000;
+const notes3 = [nn('new', 1), nn('older', 40), nn('other', 60), nn('week', 3)];
+const vecs3 = new Map([['new', uv(1, 0)], ['older', uv(1, 0.1)], ['other', uv(0, 1)], ['week', uv(1, 0)]]);
+const dotf = (a: Float32Array, b: Float32Array) => a.reduce((s, x, i) => s + x * b[i], 0);
+assert.equal(olderForRecent(notes3, vecs3, nowT, 0.4, dotf)?.id, 'older', 'an old note close to something just written; a 3-day-old one is not old enough');
+assert.equal(olderForRecent(notes3, vecs3, nowT, 0.999, dotf), null, 'nothing close enough: nothing');
+assert.equal(olderForRecent(notes3, new Map(), nowT, 0.4, dotf), null, 'no vectors: nothing');
+assert.equal(olderForRecent(notes3, vecs3, nowT, 0.4, dotf)?.id, olderForRecent([...notes3].reverse(), vecs3, nowT, 0.4, dotf)?.id, 'the same data gives the same pick whatever the order');
 
 // --- a voice note across pauses ---
 assert.equal(joinSections([], ' hello there '), 'hello there', 'one stretch reads as it did before');
