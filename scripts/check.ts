@@ -12,6 +12,7 @@ import { importLegacy, LEGACY_MIGRATIONS } from '../src/db/legacy';
 import * as repo from '../src/db/repo';
 import { plainDDL } from '../src/db/schema';
 import { type OpResult, type Remote, type RemoteRow, syncOnce } from '../src/cloud/sync';
+import { dateLabel, dateRange, effectiveSort, hasAnyFilter, isSavedSearch, NO_FILTERS, parseRecent, parseSaved, pushRecent, savedLabel, toggleSaved } from '../src/lib/searchfilters.logic';
 import { duplicateOf, shareText, sharesFile } from '../src/lib/share.logic';
 import { askPrompt, citedNumbers, cleanAnswer, questionTerms } from '../src/lib/ask.logic';
 import { makeBackup, mediaKey, mediaKeys, parseBackup, restoreBackup } from '../src/lib/backup.logic';
@@ -576,6 +577,37 @@ for (const k of ['todo', 'remind_at', 'repeat', 'repeat_until', 'priority', 'don
   assert.equal((copy as Record<string, unknown>)[k], undefined, `a copy does not carry ${k}`);
 }
 assert.deepEqual([copy.body, copy.body_html, copy.kind, copy.mime_type, copy.file_name], [sample.body, sample.body_html, 'image', 'image/png', 'a.png']);
+
+// --- what a search remembers ---
+const sNow = new Date(2026, 10, 16, 12, 0).getTime(); // Monday 16 November 2026
+assert.deepEqual(dateRange('today', sNow), { from: new Date(2026, 10, 16).getTime(), to: new Date(2026, 10, 17).getTime() });
+assert.deepEqual(dateRange('week', sNow), { from: new Date(2026, 10, 10).getTime(), to: null });
+assert.deepEqual(dateRange('old', sNow), { from: null, to: new Date(2026, 4, 16).getTime() });
+assert.equal(dateLabel(null, null, sNow), null);
+assert.equal(dateLabel(dateRange('month', sNow).from, null, sNow), 'This month');
+assert.equal(dateLabel(new Date(2026, 2, 3).getTime(), new Date(2026, 2, 10).getTime(), sNow), '3 Mar to 9 Mar');
+assert.equal(effectiveSort(null, true), 'match');
+assert.equal(effectiveSort(null, false), 'newest');
+assert.equal(effectiveSort('oldest', true), 'oldest');
+assert.equal(hasAnyFilter(NO_FILTERS), false);
+assert.equal(hasAnyFilter({ ...NO_FILTERS, tag: 'x' }), true);
+// Old saved searches were plain strings and must still load.
+assert.deepEqual(parseSaved('["sourdough"," ","trip"]'), [{ q: 'sourdough' }, { q: 'trip' }]);
+const withFilters = { q: 'garden', kind: null, tag: 'work', from: 5, to: null, todo: 'open' as const, sort: 'newest' as const };
+assert.deepEqual(parseSaved(JSON.stringify([withFilters, 'old'])), [withFilters, { q: 'old' }], 'a saved search restores its filters');
+assert.deepEqual(parseSaved('not json'), []);
+assert.deepEqual(parseSaved('{"q":1}'), []);
+let savedList = toggleSaved([], withFilters);
+assert.equal(isSavedSearch(savedList, { ...withFilters, q: 'GARDEN', tag: 'Work' }), true, 'the same search whatever its capitals');
+assert.equal(isSavedSearch(savedList, { ...withFilters, todo: 'done' }), false, 'a different filter is a different search');
+assert.deepEqual(toggleSaved(savedList, withFilters), [], 'saving again removes it');
+for (let i = 0; i < 20; i++) savedList = toggleSaved(savedList, { q: `q${i}` });
+assert.equal(savedList.length, 12);
+assert.equal(savedLabel({ q: 'garden', tag: 'work', todo: 'open' }, sNow), 'garden · #work · Open to-dos');
+assert.deepEqual(pushRecent(['b', 'a'], ' A '), ['A', 'b']);
+assert.equal(pushRecent(Array.from({ length: 8 }, (_, i) => `q${i}`), 'new').length, 8);
+assert.deepEqual(pushRecent(['a'], '  '), ['a']);
+assert.deepEqual(parseRecent('["x",3,"y"]'), ['x', 'y']);
 
 // --- check boxes inside notes ---
 const boxes = '<html><h2>Before we go</h2><ul data-type="checkbox"><li checked>Book <b>train</b></li><li>Rent a scooter</li><li></li></ul><ul><li>not a box</li></ul><ul data-type="checkbox"><li>Offline maps</li></ul></html>';

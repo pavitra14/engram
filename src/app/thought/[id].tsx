@@ -27,6 +27,7 @@ import { type Assistant, chatWith, installedAssistants, planPrompt } from '@/lib
 import { addTodo, pickDateTime, reminderPresets, removeTodo, setDone, setImportant } from '@/lib/reminders';
 import { languageName } from '@/lib/translate';
 import { duplicateNote, shareMarkdown, shareNote } from '@/lib/share';
+import { showToast } from '@/lib/toast';
 import { clock, dueLabel, endOfDay, fileSize, hostOf, repeatLabel, repeatSummary, when } from '@/lib/text';
 import { font, kindLabel, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
@@ -85,6 +86,7 @@ export default function ThoughtScreen() {
   const [tags, setTags] = useState<Tag[]>([]);
   const [neighbours, setNeighbours] = useState<repo.Neighbour[]>([]);
   const [tagDraft, setTagDraft] = useState<string | null>(null);
+  const [tagIdeas, setTagIdeas] = useState<string[]>([]);
   const [linking, setLinking] = useState(false);
   const [linkQuery, setLinkQuery] = useState('');
   const [candidates, setCandidates] = useState<Thought[]>([]);
@@ -156,6 +158,18 @@ export default function ThoughtScreen() {
     };
   }, [db, id, linking, linkQuery, neighbours]);
 
+  // Tags already in use that match what is typed, most used first; five of the most used when nothing is typed.
+  useEffect(() => {
+    if (tagDraft === null) return;
+    let live = true;
+    void repo.tagSuggestions(db, id, tagDraft).then((r) => {
+      if (live) setTagIdeas(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, id, tagDraft, tags]);
+
   if (thought === undefined) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
 
   if (thought === null) {
@@ -179,19 +193,21 @@ export default function ThoughtScreen() {
     dataChanged();
   };
 
-  const dropTag = (tag: Tag) => {
-    Alert.alert(`Remove the tag ${tag.name}?`, undefined, [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          await repo.removeTag(db, id, tag.id);
-          await relink(db, id);
-          dataChanged();
-        },
-      },
-    ]);
+  // One deliberate tap on the x, and the message that follows offers Undo.
+  const dropTag = async (tag: Tag) => {
+    await repo.removeTag(db, id, tag.id);
+    await relink(db, id);
+    dataChanged();
+    showToast(`Removed the tag ${tag.name}`, 'Undo', () => {
+      void repo.addTag(db, id, tag.name).then(() => relink(db, id)).then(() => dataChanged());
+    });
+  };
+
+  const pickTag = async (name: string) => {
+    setTagDraft(null);
+    await repo.addTag(db, id, name);
+    await relink(db, id);
+    dataChanged();
   };
 
   // Deleting moves the note to the trash; the message that follows offers Undo.
@@ -486,7 +502,17 @@ export default function ThoughtScreen() {
             <Pill tone={group.tone} label={`In ${group.name}`} onPress={() => router.push({ pathname: '/group/[id]', params: { id: group.id } })} />
           ) : null}
           {tags.map((g) => (
-            <Pill key={g.id} label={g.name} icon="hash" onPress={() => dropTag(g)} />
+            <View key={g.id} style={styles.tagPair}>
+              <Pill label={g.name} icon="hash" onPress={() => router.push({ pathname: '/search', params: { tag: g.name } })} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove the tag ${g.name}`}
+                hitSlop={4}
+                onPress={() => void dropTag(g)}
+                style={styles.tagX}>
+                <Feather name="x" size={14} color={c.soft} />
+              </Pressable>
+            </View>
           ))}
           {tagDraft === null ? (
             <Pill label="Add a tag" icon="plus" onPress={() => setTagDraft('')} />
@@ -506,6 +532,9 @@ export default function ThoughtScreen() {
               selectionColor={c.accent}
             />
           )}
+          {tagDraft !== null
+            ? tagIdeas.map((name) => <Pill key={name} label={name} icon="hash" onPress={() => void pickTag(name)} />)
+            : null}
         </View>
 
         <View>
@@ -606,6 +635,8 @@ const styles = StyleSheet.create({
   player: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 8, paddingRight: 18, borderRadius: 32, borderWidth: 1 },
   track: { flex: 1, height: 4, borderRadius: 2, overflow: 'hidden' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tagPair: { flexDirection: 'row', alignItems: 'center' },
+  tagX: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   tagInput: { height: 48, minWidth: 140, borderRadius: 24, borderWidth: 2, paddingHorizontal: 16, fontFamily: font.medium, fontSize: 14 },
   linksHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
   linkAnother: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 },

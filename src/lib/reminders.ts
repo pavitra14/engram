@@ -180,6 +180,22 @@ export function pickDateTime(initial: number = Date.now() + 3_600_000): Promise<
   });
 }
 
+/** Android's date picker alone, for any day (past included). Resolves to the start of that day, or null if dismissed. */
+export function pickDay(initial: number = Date.now()): Promise<number | null> {
+  return new Promise((resolve) => {
+    DateTimePickerAndroid.open({
+      value: new Date(initial),
+      mode: 'date',
+      onChange: (event, date) => {
+        if (event.type !== 'set' || !date) return resolve(null);
+        const d = new Date(date);
+        d.setHours(0, 0, 0, 0);
+        resolve(d.getTime());
+      },
+    });
+  });
+}
+
 /** Which button on a reminder was pressed: "done", "later", or null for a plain tap. */
 export function actionFrom(response: Notifications.NotificationResponse | null | undefined): string | null {
   const a = response?.actionIdentifier;
