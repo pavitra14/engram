@@ -26,6 +26,7 @@ import { openFile } from '@/lib/open';
 import { type Assistant, chatWith, installedAssistants, planPrompt } from '@/lib/assistants';
 import { addTodo, pickDateTime, reminderPresets, removeTodo, setDone, setImportant } from '@/lib/reminders';
 import { languageName } from '@/lib/translate';
+import { duplicateNote, shareMarkdown, shareNote } from '@/lib/share';
 import { clock, dueLabel, endOfDay, fileSize, hostOf, repeatLabel, repeatSummary, when } from '@/lib/text';
 import { font, kindLabel, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
@@ -277,7 +278,10 @@ export default function ThoughtScreen() {
         void chatWith(a, planPrompt(null, [thought, ...linked])).catch(() => setNote(`${a.name} could not be opened. The message is on your clipboard.`));
       },
     })),
-    { label: 'Copy text', icon: 'copy', onPress: () => void Clipboard.setStringAsync([latest.current.title, latest.current.text].filter(Boolean).join('\n\n') || thought.url || thought.file_name || '') },
+    { label: 'Share', icon: 'share-2', onPress: () => void shareNote(thought).catch(() => setNote('This could not be shared.')) },
+    { label: 'Share as a Markdown file', icon: 'file-text', onPress: () => void shareMarkdown(db, thought).catch(() => setNote('This could not be shared.')) },
+    { label: 'Duplicate', icon: 'copy', onPress: () => void duplicateNote(db, thought).catch(() => setNote('This could not be duplicated.')) },
+    { label: 'Copy text', icon: 'clipboard', onPress: () => void Clipboard.setStringAsync([latest.current.title, latest.current.text].filter(Boolean).join('\n\n') || thought.url || thought.file_name || '') },
     { label: 'Delete', icon: 'trash-2', danger: true, onPress: () => void confirmDelete() },
   ];
 

@@ -12,6 +12,7 @@ import { importLegacy, LEGACY_MIGRATIONS } from '../src/db/legacy';
 import * as repo from '../src/db/repo';
 import { plainDDL } from '../src/db/schema';
 import { type OpResult, type Remote, type RemoteRow, syncOnce } from '../src/cloud/sync';
+import { duplicateOf, shareText, sharesFile } from '../src/lib/share.logic';
 import { askPrompt, citedNumbers, cleanAnswer, questionTerms } from '../src/lib/ask.logic';
 import { makeBackup, mediaKey, mediaKeys, parseBackup, restoreBackup } from '../src/lib/backup.logic';
 import { splitQuick } from '../src/lib/capture.logic';
@@ -558,6 +559,23 @@ assert.equal(whenIs('aaj'), null);
 assert.equal(whenIs('aaj ka din'), null);
 assert.equal(whenIs('subah uthna'), null);
 assert.equal(whenIs('kal'), null);
+
+// --- sharing and duplicating a note ---
+const sample: Thought = { id: 'n1', kind: 'image', title: 'Receipt', body: 'milk and eggs', body_html: '<html><p>milk</p></html>', url: null, source: 'share', media_path: 'file:///m/a.png', duration_ms: null, file_name: 'a.png', mime_type: 'image/png', file_size: 10, todo: 1, remind_at: 5, repeat: 'daily', priority: 1, done_at: null, notif_id: 'x', event_id: null, event_title: null, event_at: null, created_at: 1, updated_at: 2, pinned: 9, trashed_at: null, recall_step: 1, recall_at: 3, list: 'someday', focus_min: 5, repeat_until: 7 };
+assert.equal(shareText(sample), 'Receipt\n\nmilk and eggs');
+assert.equal(shareText({ title: 'Read', body: '', url: 'https://example.com/a', file_name: null }), 'Read\n\nhttps://example.com/a', 'a link note shares its address');
+assert.equal(shareText({ title: null, body: '', url: null, file_name: 'plan.pdf' }), 'plan.pdf');
+assert.equal(sharesFile(sample), true, 'a picture shares its file');
+assert.equal(sharesFile({ kind: 'voice', media_path: 'file:///v.m4a', body: 'transcript' }), false, 'a voice note with words shares the words');
+assert.equal(sharesFile({ kind: 'voice', media_path: 'file:///v.m4a', body: '' }), true);
+assert.equal(sharesFile({ kind: 'text', media_path: null, body: 'x' }), false);
+const copy = duplicateOf(sample, 'file:///m/b.png');
+assert.equal(copy.title, 'Receipt copy');
+assert.equal(copy.media_path, 'file:///m/b.png', 'a copy gets its own file path');
+for (const k of ['todo', 'remind_at', 'repeat', 'repeat_until', 'priority', 'done_at', 'pinned', 'trashed_at', 'recall_step', 'recall_at', 'list', 'focus_min', 'id'] as const) {
+  assert.equal((copy as Record<string, unknown>)[k], undefined, `a copy does not carry ${k}`);
+}
+assert.deepEqual([copy.body, copy.body_html, copy.kind, copy.mime_type, copy.file_name], [sample.body, sample.body_html, 'image', 'image/png', 'a.png']);
 
 // --- check boxes inside notes ---
 const boxes = '<html><h2>Before we go</h2><ul data-type="checkbox"><li checked>Book <b>train</b></li><li>Rent a scooter</li><li></li></ul><ul><li>not a box</li></ul><ul data-type="checkbox"><li>Offline maps</li></ul></html>';

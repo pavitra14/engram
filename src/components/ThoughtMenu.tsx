@@ -9,6 +9,8 @@ import { park, setPinned, setRemember } from '@/lib/actions';
 import { addToCalendar } from '@/lib/calendar';
 import { startFocus } from '@/lib/focus';
 import { removeThought } from '@/lib/capture';
+import { duplicateNote, shareMarkdown, shareNote } from '@/lib/share';
+import { showToast } from '@/lib/toast';
 import { addTodo, reminderPresets, removeTodo, setDone, setImportant } from '@/lib/reminders';
 import { titleOf } from '@/lib/text';
 
@@ -82,9 +84,12 @@ export function ThoughtMenuProvider({ children }: { children: ReactNode }) {
         icon: 'message-circle' as const,
         onPress: () => void chatWith(a, planPrompt(null, [t])).catch(() => {}),
       })),
+      { label: 'Share', icon: 'share-2', onPress: () => void shareNote(t).catch(() => showToast('This could not be shared.')) },
+      { label: 'Share as a Markdown file', icon: 'file-text', onPress: () => void shareMarkdown(db, t).catch(() => showToast('This could not be shared.')) },
+      { label: 'Duplicate', icon: 'copy', onPress: () => void duplicateNote(db, t).catch(() => showToast('This could not be duplicated.')) },
       {
         label: 'Copy text',
-        icon: 'copy',
+        icon: 'clipboard',
         onPress: () => void Clipboard.setStringAsync([t.title, t.body].filter(Boolean).join('\n\n') || t.url || t.file_name || ''),
       },
       // No confirmation: it goes to the trash, and the message that follows offers Undo.
