@@ -127,6 +127,10 @@ Opt-in usage counts, designed with the owner in chat (D53, `docs/METRICS.md`). T
 - Settings, Privacy: switch on and off; What's sent.
 - With the flag on and counts on: the previous day's row appears in `usage.daily`.
 
+## Uploading to Google Play from CI (6 Dec 2026, after 0.12)
+
+Release runs now upload the signed AAB to Play's closed testing track (`alpha`, or the `PLAY_TRACK` variable) with the notes in `docs/whatsnew.txt` (`<en-US>` blocks, 500 characters each), through `scripts/play.mjs` and the `PLAY_SERVICE_ACCOUNT_JSON` secret. The job is separate from the GitHub release and cannot fail it. **Not verified:** never run against Play; the owner asked not to test it yet. The first release after 0.12 is the test. Check the closed test's track name in Play Console (Testing, Closed testing) and set `PLAY_TRACK` if it is not `alpha`. Details: `docs/PLAY.md`, "Uploading from CI".
+
 ## Preparing for Google Play (17 Nov 2026)
 
 F-Droid is dropped (D52). In the repo: release-signing plugin, AAB in the release job, target SDK 36, About links in Settings, `SYSTEM_ALERT_WINDOW` blocked. **Not yet done, owner's:** make the keystore and add the four secrets, create the Play Console account and app, run the 14-day closed test, add governing law to the policy and terms. Full list: `docs/PLAY.md`. None of this has been through a CI run yet; the first run will also print the merged permissions and the Firebase count, which need reading.

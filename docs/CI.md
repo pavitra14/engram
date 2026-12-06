@@ -46,3 +46,5 @@ The emulator job stays on GitHub's runners unless you change its `runs-on` too; 
 ## Releasing
 
 Push a branch named `release/vX.Y.Z-beta.N` from a commit on `main`. Betas are ordinary releases; `-alpha` and `-rc` names, and any release whose `docs/release-notes.md` starts with `<!-- prerelease -->`, are published as pre-releases. See "Releasing" in `AGENTS.md`. **Push the release branch before main has that commit, or with a commit main lacks.** A new branch at a commit main already has shows no changed paths, so `paths-ignore` skips the run (this happened with `release/v0.8.0-beta.3` and `release/v0.11.0-beta.6`). Start it by hand with `gh workflow run android.yml --ref release/vX.Y.Z-beta.N`: a manual run on a `release/v*` branch builds the phone APK and publishes the release, so no extra commit is needed.
+
+A release run also uploads the AAB to Google Play's closed testing track with the notes in `docs/whatsnew.txt` (`docs/PLAY.md`, "Uploading from CI"). Update that file with the release notes. Its job runs beside the GitHub release and cannot fail it.

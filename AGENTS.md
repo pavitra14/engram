@@ -180,10 +180,10 @@ These caught the first build out. The installed versions behave this way:
 ## Releasing
 
 1. Bump `expo.version` and `expo.android.versionCode` in `app.json`.
-2. Update `docs/release-notes.md` (it becomes the GitHub release body) and `docs/STATUS.md`.
+2. Update `docs/release-notes.md` (it becomes the GitHub release body), `docs/whatsnew.txt` (Play's "What's new", `<en-US>` … `</en-US>`, 500 characters at most) and `docs/STATUS.md`.
 3. Merge to `main` and wait for CI to pass.
 4. Push a branch named `release/vX.Y.Z-beta.N` (if main already has the commit, the paths filter skips the run; see `docs/CI.md`), or a tag of the same name if your environment allows pushing tags (Claude Code cloud sessions cannot). From 0.7 a beta is published as an ordinary release; `-alpha` and `-rc` names are marked pre-release, and so is any release whose `docs/release-notes.md` starts with the line `<!-- prerelease -->` (the owner promotes it by hand once tested; remove the line for the next release). The phone APK is only built for these refs.
-5. CI builds, runs the emulator test, and publishes the release with `engram-vX.Y.Z.apk` (arm64) attached.
+5. CI builds, runs the emulator test, and publishes the release with `engram-vX.Y.Z.apk` (arm64) attached. A separate job uploads the signed AAB to Google Play's closed testing track (`scripts/play.mjs`, `docs/PLAY.md`); its failure does not stop the GitHub release. Never run the Play check or an upload without the owner's say-so.
 
 Release builds are signed with the owner's keystore when the `ENGRAM_KEYSTORE_BASE64`, `ENGRAM_KEYSTORE_PASSWORD`, `ENGRAM_KEY_ALIAS` and `ENGRAM_KEY_PASSWORD` secrets exist (`plugins/withReleaseSigning.js`); without them the build falls back to the template debug key. The release job also builds an AAB for Google Play and attaches it to the GitHub release (`engram-vX.Y.Z.aab`) only when the real key signed it; a debug-signed bundle is useless to Play and is left off with a warning. See `docs/PLAY.md`. Never commit a keystore or print a secret.
 

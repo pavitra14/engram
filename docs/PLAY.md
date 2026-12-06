@@ -25,15 +25,16 @@ _Written 17 Nov 2026. F-Droid was considered and dropped (D52): the code is all 
 5. Add the **governing law** to the Privacy Policy and Terms (here and in `engram-web`).
 6. **Register the package and signing fingerprint** in the Android Developer Console, which also covers Google's developer verification of sideloaded apps (enforced from 30 Sep 2026 in Brazil, Indonesia, Singapore and Thailand; global in 2027).
 
-## What's new text for Play (v0.10.0-beta.5, under 500 characters)
+## Uploading from CI (6 Dec 2026)
 
-```
-• Tap a picture in a note to see it full screen, and pinch to zoom
-• All the text read from a picture is shown, in proper paragraphs
-• Long screenshots are read whole, small print included
-• Optional: hear when a new version is out and update through Play
-• Engram can now be installed on tablets and more devices
-```
+Every release run (`release/v*` branch or `v*` tag) now ends with a **Upload to Google Play closed testing** job, after the build and the emulator test, beside the GitHub release job.
+
+- **Key:** the repository secret `PLAY_SERVICE_ACCOUNT_JSON`, a Google Cloud service account JSON key (not an API key). The account has no Cloud IAM roles; its rights come from Play Console, Users and permissions, for Engram only: view app information and release to testing tracks.
+- **Track:** `alpha`, Play's built-in closed testing track, unless the repository variable `PLAY_TRACK` names another (a custom closed track has its own name). The job stops with the list of tracks if the name is wrong.
+- **What's new:** `docs/whatsnew.txt`, in the form Play Console takes pasted notes: `<en-US>` … `</en-US>`, one block per language, each at most 500 characters. **Update it with `docs/release-notes.md` for every release.** The build job checks its form and length, so a bad file fails the build before anything is uploaded.
+- **Script:** `scripts/play.mjs` (Node, no packages). `node scripts/play.mjs notes` prints the notes and their lengths. `check` signs in, lists the tracks and their version codes, and throws the edit away; the **Play check** workflow runs it, only when started by hand. `upload` sends the bundle, refuses a version code already on a track, puts the release on the track with the notes and commits. If Play only takes drafts (an app not yet reviewed) the release is saved as a draft; if Play wants changes sent for review by hand, it says so in a warning.
+- **Failure never touches the GitHub release.** The Play job is separate and `continue-on-error`. Without the secret, or with a debug-signed bundle, it uploads nothing and leaves a warning. If it fails, upload `engram-vX.Y.Z.aab` from the GitHub release by hand.
+- **Not yet run.** Neither the check nor an upload has been run against Play (the owner chose not to on 6 Dec). The first release after 0.12 is the first real test; read the Play job's log. versionCode 12 (0.12.0) was uploaded by hand.
 
 ## Console checklist
 

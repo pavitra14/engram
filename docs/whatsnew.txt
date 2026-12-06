@@ -1,0 +1,11 @@
+<en-US>
+New in 0.12:
+• Six themes: Light, Sepia, High contrast, Dark, Black and Midnight, or follow your phone
+• Notebooks: keep notes in places like Work or Recipes, and filter Today by one
+• Choose your note font: Inter, Source Sans 3, IBM Plex Sans, Newsreader or your phone's own
+• An optional evening nudge with a small idea prompt
+• A clearer Settings screen
+• Your newest note is easy to find on Today
+• Sharing from Instagram is more reliable
+• Works in landscape
+</en-US>

@@ -1,0 +1,24 @@
+name: Play check
+
+# Signs in to Google Play with the PLAY_SERVICE_ACCOUNT_JSON secret, lists the tracks and their
+# version codes, then throws the edit away. It publishes nothing. It only runs when started by
+# hand (Actions, Play check, Run workflow).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the Play key and list tracks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/play.mjs check
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
