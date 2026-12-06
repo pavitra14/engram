@@ -56,7 +56,7 @@ Contrast (WCAG): `ink` on `bg` 16:1 light, 17:1 black. `soft` 5.8:1 light, 8.7:1
 | Body, buttons, labels | Inter Regular / Medium / SemiBold | 16, 15, 14 |
 | Metadata | Inter Regular | 13 / 18 |
 
-Newsreader is for the person's own words and for titles. Inter is for everything the app says. Sentence case everywhere; no all-caps labels. Both faces must scale with the system text-size setting.
+Newsreader is for the person's own words and for titles. Inter is for everything the app says. Since 0.12 the person can set their notes in Calm (Inter) instead, in Settings, Appearance, "Note font" (D65): list rows, to-do rows, the note editor and the share sheet card follow `useTheme().note`; screen and sheet titles, Today's question and the tour stay in Newsreader. Sentence case everywhere; no all-caps labels. Both faces must scale with the system text-size setting.
 
 ## Shape and space
 
