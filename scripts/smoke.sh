@@ -108,7 +108,8 @@ done
 sleep 3; shot 14-meaning-done
 open "engram://search?q=garage"; sleep 5; shot 15-after-meaning
 adb shell input keyevent 4; sleep 1
-tap 500 800; sleep 4; shot 15b-garage-thought
+# The group match card sits above the notes since 0.11; tap the note row below it.
+tap 500 960; sleep 4; shot 15b-garage-thought
 adb shell input keyevent 4; sleep 1
 
 # Tags (#19): add one to the newest note, tap it, and see the notes that carry it. The x removes it with Undo.

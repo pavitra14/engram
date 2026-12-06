@@ -153,7 +153,7 @@ jobs:
           path: smoke
           if-no-files-found: warn
       - name: Publish screenshots to the smoke-shots branch
-        if: always() && github.event_name == 'push'
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           REF_NAME: ${{ github.ref_name }}
           PKG_NAME: dev.pavitra.engram
