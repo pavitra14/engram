@@ -1,0 +1,13 @@
+      Package: dev.pavitra.engram  UID: 10192
+        Calls: 0
+        Last known FG: 549661
+        Last reset: [1796559140164] 2026-12-06 12:12:20
+
+        PackageInfo:
+          IsShadow: false (installed)
+          Version: 12
+          Backup Allowed: true
+          Last package update time: 1796559169972
+
+        Shortcuts:
+          ShortcutInfo {id=voice, flags=0x1a4 [ImManIc-rStr]
