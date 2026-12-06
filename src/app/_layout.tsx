@@ -1,5 +1,10 @@
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { Newsreader_400Regular, Newsreader_500Medium, useFonts } from '@expo-google-fonts/newsreader';
+// Each weight from its own folder, so the APK carries only the weights used, not the whole family.
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Newsreader_400Regular } from '@expo-google-fonts/newsreader/400Regular';
+import { Newsreader_500Medium } from '@expo-google-fonts/newsreader/500Medium';
+import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { type ErrorBoundaryProps, router, Stack, usePathname } from 'expo-router';
 import { getSharedPayloads } from 'expo-sharing';

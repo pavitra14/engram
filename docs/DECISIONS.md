@@ -381,9 +381,9 @@ The features that read meaning (search, "From earlier", the duplicate notice, su
 
 Issue #49. Play warned that Android 16 ignores orientation and resizability limits on large screens, so a portrait lock no longer guarantees a portrait window. The owner chose (6 Dec 2026) to remove the lock and keep the app designed for phones: screens work in landscape and in wide windows by centring at a 640 dp maximum (`src/lib/layout.ts`), not with tablet layouts or two panes. This relaxes D61's "no width caps"; D61's phones-only scope and Play Console form-factor opt-out still stand. The map and the full-screen picture use the whole window.
 
-## D65. Note font is a setting; the default waits for the owner (0.12)
+## D65. Notes in Inter by default, with a font picker (0.12)
 
-Issue #46. A tester compared Engram to Notion and Google Keep, which set notes in a plain sans. Notes (not headings) can now be set in Calm (Inter, already bundled, so no size cost) or Serif (Newsreader). Serif stays the default until the owner has compared the candidates (a web comparison was shared on 6 Dec 2026) and picks one; switching the Calm font or the default is a change to `noteTypes` in `src/theme.tsx`.
+Issue #46. A tester compared Engram to Notion and Google Keep, which set notes in a plain sans. After a side-by-side comparison (6 Dec 2026) the owner chose Inter for notes, with a picker in Settings offering Inter, Source Sans 3, IBM Plex Sans, the phone's own font and Newsreader, built so more fonts can be added easily. The fonts live in one list (`src/lib/noteFonts.ts`); each is bundled, never downloaded, and only two weights of each ship. Headings (screen titles, Today's question, the tour, the wordmark) stay in Newsreader, which keeps Engram's character.
 
 ## D66. A failed share is kept for a retry, and one bad item does not sink the rest (0.12)
 

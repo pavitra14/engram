@@ -4,6 +4,7 @@ import { Appearance, AppState } from 'react-native';
 
 import * as repo from '@/db/repo';
 import type { ThoughtKind } from '@/db/types';
+import { DEFAULT_NOTE_FONT, loadNoteFont, noteFont as fontById, noteFontReady, type NoteFontId, type NoteType } from '@/lib/noteFonts';
 
 /**
  * Two themes share one set of token names. Light is cool paper with ink and a
@@ -113,47 +114,6 @@ export const type = {
   meta: { fontFamily: font.regular, fontSize: 13, lineHeight: 18 },
 } as const;
 
-/**
- * How the person's notes are set: Serif (Newsreader, the original look) or Calm
- * (Inter, a plain sans with a little more line height so notes read as notes and
- * not as controls). Only notes follow this: list rows, the note screen, the editor
- * and search. Display headings (Today, the tour, the recap) stay in the serif.
- */
-export type NoteFont = 'serif' | 'calm';
-export const NOTE_FONTS: { value: NoteFont; label: string }[] = [
-  { value: 'calm', label: 'Calm' },
-  { value: 'serif', label: 'Serif' },
-];
-
-type NoteText = { fontFamily: string; fontSize: number; lineHeight: number; letterSpacing: number };
-export type NoteType = {
-  thought: NoteText;
-  thoughtSmall: NoteText;
-  thoughtLarge: NoteText;
-  /** The title field of the note editor. */
-  editorTitle: NoteText;
-  /** The body of the note editor. */
-  editorBody: { fontFamily: string; fontSize: number };
-};
-
-const noteTypes: Record<NoteFont, NoteType> = {
-  serif: {
-    thought: type.thought,
-    thoughtSmall: type.thoughtSmall,
-    thoughtLarge: type.thoughtLarge,
-    editorTitle: { fontFamily: font.serifMedium, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
-    editorBody: { fontFamily: font.serif, fontSize: 19 },
-  },
-  // The serif's slightly negative letter-spacing is reset: a sans looks cramped with it.
-  calm: {
-    thought: { fontFamily: font.regular, fontSize: 19, lineHeight: 28, letterSpacing: 0 },
-    thoughtSmall: { fontFamily: font.regular, fontSize: 17, lineHeight: 25, letterSpacing: 0 },
-    thoughtLarge: { fontFamily: font.regular, fontSize: 23, lineHeight: 34, letterSpacing: 0 },
-    editorTitle: { fontFamily: font.semibold, fontSize: 25, lineHeight: 32, letterSpacing: -0.2 },
-    editorBody: { fontFamily: font.regular, fontSize: 18 },
-  },
-};
-
 export const space = { xs: 6, sm: 8, md: 16, lg: 24, xl: 36 } as const;
 
 export const kindLabel: Record<ThoughtKind, string> = {
@@ -177,8 +137,8 @@ type ThemeValue = {
   setAccent: (a: AccentName) => void;
   /** Type styles for the person's notes, in the font they chose. */
   note: NoteType;
-  noteFont: NoteFont;
-  setNoteFont: (f: NoteFont) => void;
+  noteFont: NoteFontId;
+  setNoteFont: (f: NoteFontId) => void;
 };
 
 const ThemeContext = createContext<ThemeValue>({
@@ -188,8 +148,8 @@ const ThemeContext = createContext<ThemeValue>({
   setAppearance: () => {},
   accent: 'cobalt',
   setAccent: () => {},
-  note: noteTypes.serif,
-  noteFont: 'serif',
+  note: fontById(DEFAULT_NOTE_FONT).type,
+  noteFont: DEFAULT_NOTE_FONT,
   setNoteFont: () => {},
 });
 
@@ -211,7 +171,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [system, setSystem] = useState<'light' | 'dark'>(readSystemScheme);
   const [appearance, setState] = useState<AppearanceSetting>('system');
   const [accent, setAccentState] = useState<AccentName>('cobalt');
-  const [noteFont, setNoteFontState] = useState<NoteFont>('serif');
+  const [noteFont, setNoteFontState] = useState<NoteFontId>(DEFAULT_NOTE_FONT);
+  // The font notes are drawn in right now: the chosen one once its files are loaded.
+  const [drawn, setDrawn] = useState<NoteFontId>(DEFAULT_NOTE_FONT);
 
   useEffect(() => {
     const scheme = Appearance.addChangeListener((p) => setSystem(p.colorScheme === 'dark' ? 'dark' : 'light'));
@@ -232,7 +194,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (v && v in ACCENTS) setAccentState(v as AccentName);
     });
     repo.getMeta(db, 'note_font').then((v) => {
-      if (v === 'calm' || v === 'serif') setNoteFontState(v);
+      if (v) setNoteFontState(fontById(v).id);
     });
   }, [db]);
 
@@ -244,8 +206,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [db],
   );
 
+  // A font not bundled with the first screen is loaded before notes switch to it,
+  // so they never flash in the phone's fallback font.
+  useEffect(() => {
+    const f = fontById(noteFont);
+    let live = true;
+    void loadNoteFont(f).then((ok) => {
+      if (live) setDrawn(ok && noteFontReady(f) ? f.id : DEFAULT_NOTE_FONT);
+    });
+    return () => {
+      live = false;
+    };
+  }, [noteFont]);
+
   const setNoteFont = useCallback(
-    (f: NoteFont) => {
+    (f: NoteFontId) => {
       setNoteFontState(f);
       repo.setMeta(db, 'note_font', f).catch(() => {});
     },
@@ -271,11 +246,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setAppearance,
       accent,
       setAccent,
-      note: noteTypes[noteFont],
+      note: fontById(drawn).type,
       noteFont,
       setNoteFont,
     };
-  }, [appearance, system, setAppearance, accent, setAccent, noteFont, setNoteFont]);
+  }, [appearance, system, setAppearance, accent, setAccent, noteFont, setNoteFont, drawn]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

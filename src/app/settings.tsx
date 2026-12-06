@@ -25,7 +25,8 @@ import { loadSamples } from '@/lib/samples';
 import { MODEL_SIZE_NOTE, useSemanticState } from '@/lib/semantic';
 import { disableSmartLinking, enableSmartLinking } from '@/lib/smart';
 import { canTranscribeOnDevice, SPEECH_LANGS, speechLang } from '@/lib/useVoice';
-import { ACCENT_NAMES, ACCENTS, type AppearanceSetting, NOTE_FONTS, type, useTheme } from '@/theme';
+import { ACCENT_NAMES, ACCENTS, type AppearanceSetting, type, useTheme } from '@/theme';
+import { NoteFontPicker } from '@/components/NoteFontPicker';
 import { count as countUse, M, previewUsage, readUsageAnswer, setUsage, type UsageAnswer } from '@/lib/usage';
 import { describe } from '@/lib/usage.logic';
 import { checkForUpdate, lastChecked, readUpdatesAnswer, setUpdates, startUpdate, type UpdatesAnswer, updateChannel, useAvailableUpdate } from '@/lib/updates';
@@ -84,7 +85,7 @@ const APPEARANCES: { value: AppearanceSetting; label: string }[] = [
 
 export default function SettingsScreen() {
   const db = useDb();
-  const { c, appearance, setAppearance, accent, setAccent, noteFont, setNoteFont } = useTheme();
+  const { c, appearance, setAppearance, accent, setAccent } = useTheme();
   const insets = useSafeAreaInsets();
   const version = useDataVersion();
   const [lang, setLang] = useState<string | null>(null);
@@ -407,15 +408,10 @@ export default function SettingsScreen() {
                 </Extra>
                 <Extra><Text style={[type.meta, { color: c.soft }]}>The colour of buttons and links. Widgets and the app icon stay cobalt.</Text></Extra>
               </Section>
-              <Section title="Note font" terms="font typeface serif sans calm text notes reading">
+              <Section title="Note font" terms="font typeface serif sans inter source plex roboto newsreader text notes reading">
                 <Extra>
-                  <Segments options={NOTE_FONTS} value={noteFont} onChange={setNoteFont} />
+                  <NoteFontPicker />
                 </Extra>
-                <Extra><Text style={[type.meta, { color: c.soft }]}>
-                  {noteFont === 'calm'
-                    ? 'Notes in a plain sans, like most note apps. Headings keep the serif.'
-                    : 'Notes in Newsreader, a book serif. The original Engram look.'}
-                </Text></Extra>
               </Section>
               <Section title="Home screen" terms="layout map list split today view">
                 <Extra>
