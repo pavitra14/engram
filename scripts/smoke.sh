@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs the APK on a running emulator, walks through the app and fails if it
 # crashed. Screenshots and the log go to ./smoke.
-# Tap coordinates assume a 1080x2400 screen at 2.625 density (Pixel 6 profile).
+# Tap coordinates assume a 1080x2400 screen at 2.625 density (Pixel 6 profile), held upright.
+# The app also rotates since 0.12 (D64); these coordinates are for the portrait phone run only.
 set -uo pipefail
 
 APK="${1:?path to apk}"

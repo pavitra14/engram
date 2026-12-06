@@ -2,8 +2,9 @@ import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useDb } from '@/db/provider';
 import { useSelectableList } from '@/lib/selection';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, SectionList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CAPTURE_BAR_SPACE, CaptureBar } from '@/components/CaptureBar';
@@ -25,7 +26,9 @@ import { DECISION_STEP, dueRecalls, milestone, onThisDay, surprise } from '@/lib
 import { showToast } from '@/lib/toast';
 import { loadSamples } from '@/lib/samples';
 import { questionFor, streak, weekOf } from '@/lib/habits';
-import { dayLabel, daysAgo, longDate, timeOfDay, titleOf, when } from '@/lib/text';
+import { useContentWidth } from '@/lib/layout';
+import { daySections, inTodayOrder, latestNote, parseTodayOrder, type TodayOrder } from '@/lib/today.logic';
+import { daysAgo, longDate, timeOfDay, titleOf, when } from '@/lib/text';
 import { font, type, useTheme } from '@/theme';
 import { UpdateNotice } from '@/components/UpdateNotice';
 import { UpdateQuestion } from '@/components/UpdateQuestion';
@@ -43,13 +46,14 @@ const SUGGESTIONS_PER_SITTING = 3;
  */
 export default function HomeScreen() {
   const db = useDb();
-  const { c } = useTheme();
+  const { c, note } = useTheme();
   const insets = useSafeAreaInsets();
   const brain = useBrain(db);
   const [now] = useState(() => Date.now());
   const [todos, setTodos] = useState<Thought[]>([]);
   const [events, setEvents] = useState<DayEvent[]>([]);
   const [view, setView] = useState<HomeView>('list');
+  const [order, setOrder] = useState<TodayOrder>('newest');
   const [toured, setToured] = useState(false);
   const [question, setQuestion] = useState<'show' | 'hide'>('hide');
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
@@ -109,7 +113,8 @@ export default function HomeScreen() {
       live = false;
     };
   }, [db]);
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  const width = useContentWidth();
 
   // `brain` changes whenever the data does, which is the reload signal here.
   useEffect(() => {
@@ -133,6 +138,8 @@ export default function HomeScreen() {
         if (live) setQuestion(off || hidden ? 'hide' : 'show');
         const v = await repo.getMeta(db, 'home_view');
         if (live) setView(v === 'split' || v === 'map' ? v : 'list');
+        const o = parseTodayOrder(await repo.getMeta(db, 'today_order'));
+        if (live) setOrder(o);
         const on = (await repo.getMeta(db, 'calendar')) === 'on';
         const rows = on ? await eventsToday().catch(() => []) : [];
         if (live) setEvents(rows);
@@ -143,16 +150,18 @@ export default function HomeScreen() {
     }, [db]),
   );
 
-  const sections = useMemo(() => {
-    const out: { title: string; data: Thought[] }[] = [];
-    for (const t of brain?.thoughts ?? []) {
-      const title = dayLabel(t.created_at);
-      const last = out[out.length - 1];
-      if (last && last.title === title) last.data.push(t);
-      else out.push({ title, data: [t] });
-    }
-    return out;
-  }, [brain]);
+  const sections = useMemo(() => daySections(brain?.thoughts ?? [], order), [brain, order]);
+  const latest = useMemo(() => latestNote(brain?.thoughts ?? [], order), [brain, order]);
+
+  // When a new note becomes the latest (just written, or just edited with "Last edited first"),
+  // go back to the top so it is on the first screen.
+  const list = useRef<SectionList<Thought>>(null);
+  const lastLatest = useRef<string | null>(null);
+  useEffect(() => {
+    if (!latest) return;
+    if (lastLatest.current && lastLatest.current !== latest.id) list.current?.getScrollResponder()?.scrollTo({ y: 0, animated: true });
+    lastLatest.current = latest.id;
+  }, [latest]);
 
   useSelectableList(useMemo(() => (brain?.thoughts ?? []).map((t) => t.id), [brain]));
 
@@ -352,7 +361,7 @@ export default function HomeScreen() {
           <Text style={[type.meta, { color: c.soft }]}>These two seem related</Text>
           {[suggestion.a, suggestion.b].map((t) => (
             <Pressable key={t.id} accessibilityRole="button" accessibilityHint="Opens this note" onPress={() => openThought(t.id)} style={styles.pair}>
-              <Text style={[type.thoughtSmall, { color: c.ink }]} numberOfLines={2}>
+              <Text style={[note.thoughtSmall, { color: c.ink }]} numberOfLines={2}>
                 {titleOf(t)}
               </Text>
             </Pressable>
@@ -381,6 +390,24 @@ export default function HomeScreen() {
     </>
   );
 
+  // Cards above the list can push the newest note below the first screen, so it is repeated
+  // at the top under "Latest" whenever any of them is showing.
+  const cardsShowing =
+    pinned.length > 0 || (question === 'show' && !answered) || events.length > 0 || todos.length > 0 || !!due || !!thisDay || !!again || !!suggestion;
+  const latestRow = (always: boolean) =>
+    latest && (always || cardsShowing) && !latest.pinned ? (
+      <Animated.View key={latest.id} entering={FadeIn.duration(240)}>
+        <Text style={[type.labelStrong, styles.heading, { color: c.ink }]}>{order === 'edited' ? 'Last edited' : 'Latest'}</Text>
+        <Entry
+          thought={latest}
+          size="small"
+          sub={brain ? placement(brain, latest) : undefined}
+          divider={false}
+          onPress={() => openThought(latest.id)}
+        />
+      </Animated.View>
+    ) : null;
+
   const emptyState = empty ? (
     <View style={styles.empty}>
       <Text style={[type.title, { color: c.ink }]}>Nothing here yet</Text>
@@ -402,13 +429,14 @@ export default function HomeScreen() {
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 20, paddingBottom: bottom, gap: 24 }}>
           {header}
+          {latestRow(true)}
           {map}
           {emptyState}
           {agenda}
           {brain && brain.thoughts.length > 0 ? (
             <View>
-              <Text style={[type.labelStrong, styles.heading, { color: c.ink }]}>Latest</Text>
-              {brain.thoughts.slice(0, 5).map((t, i) => (
+              <Text style={[type.labelStrong, styles.heading, { color: c.ink }]}>{order === 'edited' ? 'Last edited' : 'Latest'}</Text>
+              {inTodayOrder(brain.thoughts, order).slice(0, 5).map((t, i) => (
                 <Entry
                   key={t.id}
                   thought={t}
@@ -445,6 +473,7 @@ export default function HomeScreen() {
         </View>
       ) : null}
       <SectionList
+        ref={list}
         sections={sections}
         keyExtractor={(t) => t.id}
         stickySectionHeadersEnabled={false}
@@ -454,6 +483,7 @@ export default function HomeScreen() {
           <View style={{ gap: 20, paddingBottom: 8 }}>
             {split ? null : header}
             {split ? null : groupPills}
+            {latestRow(false)}
             {agenda}
           </View>
         }

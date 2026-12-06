@@ -21,14 +21,21 @@ import { loadBrain, placement } from '@/lib/brain';
 import type { Db } from '@/db/db';
 import * as repo from '@/db/repo';
 import { captureFile, captureText, mergeInto } from '@/lib/capture';
+import { copySources, shareFailureReason, sharedFileWord } from '@/lib/share.logic';
 import { firstUrl, titleOf } from '@/lib/text';
 import { font, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
+import { centred } from '@/lib/layout';
 
 type State =
   | { phase: 'saving' }
-  | { phase: 'saved'; first: Thought; all: Thought[]; count: number; where: string; into?: boolean }
-  | { phase: 'failed'; message: string };
+  | { phase: 'saved'; first: Thought; all: Thought[]; count: number; where: string; into?: boolean; missed?: Missed }
+  | { phase: 'failed'; message: string; details?: string; retry?: boolean };
+
+/** A shared file that could not be kept while other parts of the same share were. */
+type Missed = { word: string; reason: string };
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The brain as it is this moment, not a cached one. */
 const freshBrain = (db: Db) => loadBrain(db, Date.now());
@@ -64,7 +71,18 @@ async function savePayload(
     if (kind === 'file' && /^https?:\/\//i.test(value)) return captureText(db, value, 'share');
     const mimeType = resolved?.contentMimeType ?? p.mimeType ?? undefined;
     const name = resolved?.originalName && resolved.originalName !== 'unknown' ? resolved.originalName : undefined;
-    return captureFile(db, cachedCopy(resolved) ?? value, { mimeType, name, source: 'share' });
+    // Try the share library's cache copy first, then the other app's own address: some apps
+    // (Instagram among them) refuse one read and allow the other.
+    let last: unknown = new Error('No address to copy the file from.');
+    for (const uri of copySources(cachedCopy(resolved), value)) {
+      try {
+        return await captureFile(db, uri, { mimeType, name, source: 'share' });
+      } catch (e) {
+        last = e;
+        console.log('engram: share copy failed', uri.split(':')[0], errorText(e));
+      }
+    }
+    throw last;
   }
   return firstUrl(value) ? captureText(db, value, 'share') : null;
 }
@@ -75,7 +93,7 @@ async function savePayload(
  */
 export default function HandleShareScreen() {
   const db = useDb();
-  const { c } = useTheme();
+  const { c, note } = useTheme();
   const insets = useSafeAreaInsets();
   // Read once, directly. The library's hook also "resolves" every share, which for a shared
   // web address means fetching it. Engram never goes online with what you share.
@@ -83,6 +101,75 @@ export default function HandleShareScreen() {
   const [state, setState] = useState<State>({ phase: 'saving' });
   const [stay, setStay] = useState(false);
   const handled = useRef(false);
+
+  /**
+   * Saves every item in the share (the caller sets `saving` first). One item that fails does not stop the others.
+   * The share is cleared only once something is kept or the person dismisses it,
+   * so "Try again" can retry without going back to the other app.
+   */
+  const run = async () => {
+    try {
+      // Files are copied into Engram's cache by the share library; that step is local.
+      // It is skipped when the share is words or a web address, because there it would go online.
+      let resolved: ResolvedSharePayload[] = [];
+      if (!sharedPayloads.some(isWords)) {
+        resolved = await getResolvedSharedPayloadsAsync().catch((e) => {
+          console.log('engram: share resolve failed', errorText(e));
+          return [];
+        });
+      }
+      const saved: Thought[] = [];
+      const failed: { type: string; error: string }[] = [];
+      for (const p of sharedPayloads) {
+        try {
+          const t = await savePayload(db, p, resolved.find((r) => r.value === p.value));
+          if (t) saved.push(t);
+        } catch (e) {
+          failed.push({ type: p.shareType, error: errorText(e) });
+        }
+      }
+      if (saved.length === 0 && failed.length > 0) {
+        saving = false;
+        console.log('engram: share failed', failed.map((f) => f.error).join(' | '));
+        setState({
+          phase: 'failed',
+          message: `${shareFailureReason(failed[0].error)} Try again, or share it once more from the other app.`,
+          details: failed.map((f) => f.error).join('\n'),
+          retry: true,
+        });
+        return;
+      }
+      clearSharedPayloads();
+      saving = false;
+      if (saved.length === 0) {
+        setState({ phase: 'failed', message: 'There was nothing in that share that Engram could save.' });
+        return;
+      }
+      const missed = failed[0] ? { word: sharedFileWord(failed[0].type), reason: shareFailureReason(failed[0].error) } : undefined;
+      const brain = await loadBrain(db, Date.now());
+      setState({ phase: 'saved', first: saved[0], all: saved, count: saved.length, where: placement(brain, saved[0]), missed });
+    } catch (e) {
+      saving = false;
+      console.log('engram: share failed', errorText(e));
+      setState({ phase: 'failed', message: 'Engram could not save that share. Try again.', details: errorText(e), retry: true });
+    }
+  };
+
+  /** "Try again": saves the same share once more, unless a save is already running. */
+  const retry = () => {
+    if (saving) return;
+    saving = true;
+    setState({ phase: 'saving' });
+    void run();
+  };
+
+  /** Lets go of a share that could not be saved, so it is not offered again. */
+  const dismiss = () => {
+    try {
+      clearSharedPayloads();
+    } catch {}
+    router.replace('/');
+  };
 
   useEffect(() => {
     if (handled.current) return;
@@ -99,37 +186,10 @@ export default function HandleShareScreen() {
       return;
     }
     saving = true;
-    (async () => {
-      try {
-        // Files are copied into Engram's cache by the share library; that step is local.
-        // It is skipped when the share is words or a web address, because there it would go online.
-        let resolved: ResolvedSharePayload[] = [];
-        if (!sharedPayloads.some(isWords)) {
-          resolved = await getResolvedSharedPayloadsAsync().catch(() => []);
-        }
-        const saved: Thought[] = [];
-        for (const p of sharedPayloads) {
-          const t = await savePayload(db, p, resolved.find((r) => r.value === p.value));
-          if (t) saved.push(t);
-        }
-        clearSharedPayloads();
-        saving = false;
-        if (saved.length === 0) {
-          setState({ phase: 'failed', message: 'There was nothing in that share that Engram could save.' });
-          return;
-        }
-        const brain = await loadBrain(db, Date.now());
-        setState({ phase: 'saved', first: saved[0], all: saved, count: saved.length, where: placement(brain, saved[0]) });
-      } catch (e) {
-        saving = false;
-        // Not offered again each time the app opens; the message asks for the share to be repeated.
-        try {
-          clearSharedPayloads();
-        } catch {}
-        console.log('engram: share failed', e instanceof Error ? e.message : String(e));
-        setState({ phase: 'failed', message: 'The item could not be copied into Engram. Try sharing it again.' });
-      }
-    })();
+    // Started from a promise so its state changes land after this effect, never inside it.
+    void Promise.resolve().then(run);
+    // run() reads only db and the payloads, which never change for this screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, sharedPayloads]);
 
   // "Add to another note": pick from the latest notes, or search for one.
@@ -173,7 +233,7 @@ export default function HandleShareScreen() {
 
   return (
     <Animated.View entering={FadeIn.duration(160)} style={[styles.screen, { backgroundColor: c.scrim }]}>
-      <Pressable style={{ flex: 1 }} accessibilityLabel="Close" onPress={leave} />
+      <Pressable style={{ flex: 1 }} accessibilityLabel="Close" onPress={state.phase === 'failed' ? dismiss : leave} />
       <Animated.View
         entering={SlideInDown.duration(260)}
         accessibilityLiveRegion="polite"
@@ -194,7 +254,7 @@ export default function HandleShareScreen() {
             <View>
               {notes.map((n) => (
                 <Pressable key={n.id} accessibilityRole="button" onPress={() => void addTo(n)} style={({ pressed }) => [styles.pick, { borderBottomColor: c.rule, opacity: pressed ? 0.6 : 1 }]}>
-                  <Text style={[type.thoughtSmall, { color: c.ink }]} numberOfLines={1}>
+                  <Text style={[note.thoughtSmall, { color: c.ink }]} numberOfLines={1}>
                     {titleOf(n)}
                   </Text>
                 </Pressable>
@@ -216,11 +276,16 @@ export default function HandleShareScreen() {
                 <KindGlyph kind={state.first.kind} />
                 <Text style={[type.meta, { color: c.soft }]}>{entryMeta(state.first)}</Text>
               </View>
-              <Text style={[type.thought, { color: c.ink }]} numberOfLines={3}>
+              <Text style={[note.thought, { color: c.ink }]} numberOfLines={3}>
                 {titleOf(state.first)}
               </Text>
               <Text style={[type.small, { color: c.soft }]}>{state.where}</Text>
             </View>
+            {state.missed ? (
+              <Text style={[type.small, { color: c.soft }]}>
+                {`The ${state.missed.word} itself was not saved. ${state.missed.reason}`}
+              </Text>
+            ) : null}
             <View style={styles.buttons}>
               <Button
                 title="Add a note"
@@ -249,7 +314,22 @@ export default function HandleShareScreen() {
           <>
             <Text style={[type.title, { color: c.ink }]}>Not saved</Text>
             <Text style={[type.body, { color: c.soft }]}>{state.message}</Text>
-            <Button title="Open Engram" onPress={() => router.replace('/')} />
+            {state.details ? (
+              <Text selectable style={[type.meta, { color: c.faint }]} numberOfLines={4}>
+                {`Details: ${state.details}`}
+              </Text>
+            ) : null}
+            <View style={styles.buttons}>
+              <Button title={state.retry ? 'Dismiss' : 'Open Engram'} style={{ flex: 1 }} onPress={dismiss} />
+              {state.retry ? (
+                <Button
+                  title="Try again"
+                  tone="solid"
+                  style={{ flex: 1 }}
+                  onPress={retry}
+                />
+              ) : null}
+            </View>
           </>
         ) : (
           <Text style={[type.title, { color: c.soft }]}>Saving</Text>
@@ -261,7 +341,7 @@ export default function HandleShareScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, paddingHorizontal: 24, paddingTop: 12, gap: 18 },
+  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, paddingHorizontal: 24, paddingTop: 12, gap: 18, ...centred },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   tick: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

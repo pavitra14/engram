@@ -24,7 +24,7 @@ import { count, M } from '@/lib/usage';
 /** The to-do list: add one in a line, see what is overdue and what is coming, and tick things off. */
 export default function TodoScreen() {
   const db = useDb();
-  const { c } = useTheme();
+  const { c, note: noteType } = useTheme();
   const insets = useSafeAreaInsets();
   const version = useDataVersion();
   const [open, setOpen] = useState<Thought[] | null>(null);
@@ -193,7 +193,7 @@ export default function TodoScreen() {
                     onPress={() => void tick(note, item.index)}
                     style={({ pressed }) => [styles.box, { opacity: pressed ? 0.6 : 1 }]}>
                     <View style={[styles.square, { borderColor: c.soft }]} />
-                    <Text style={[type.thoughtSmall, { color: c.ink, flex: 1 }]} numberOfLines={2}>
+                    <Text style={[noteType.thoughtSmall, { color: c.ink, flex: 1 }]} numberOfLines={2}>
                       {item.text}
                     </Text>
                   </Pressable>
@@ -247,7 +247,7 @@ export default function TodoScreen() {
                 <View style={[styles.round, { borderColor: did ? c.accent : c.soft, backgroundColor: did ? c.accent : 'transparent' }]}>
                   {did ? <Feather name="check" size={16} color={c.onAccent} /> : null}
                 </View>
-                <Text style={[type.thoughtSmall, { color: c.ink, flex: 1 }]} numberOfLines={1}>
+                <Text style={[noteType.thoughtSmall, { color: c.ink, flex: 1 }]} numberOfLines={1}>
                   {h.name}
                 </Text>
                 <Text style={[type.meta, { color: c.soft }]}>{run === 0 ? 'Not yet' : run === 1 ? '1 day' : `${run} days in a row`}</Text>

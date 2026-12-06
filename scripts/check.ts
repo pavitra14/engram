@@ -19,7 +19,7 @@ import { mergeResults } from '../src/lib/search.logic';
 import { barsFor, BARS, MODEL_ID, nearest, pickBar, spread } from '../src/lib/meaning.logic';
 import { clampSeek, joinSections, joinWav, nextSpeed } from '../src/lib/voice.logic';
 import { dateLabel, dateRange, effectiveSort, hasAnyFilter, isSavedSearch, NO_FILTERS, parseRecent, parseSaved, pushRecent, savedLabel, toggleSaved } from '../src/lib/searchfilters.logic';
-import { duplicateOf, shareText, sharesFile } from '../src/lib/share.logic';
+import { copySources, duplicateOf, shareFailureReason, sharedFileWord, shareText, sharesFile } from '../src/lib/share.logic';
 import { askPrompt, citedNumbers, cleanAnswer, questionTerms } from '../src/lib/ask.logic';
 import { makeBackup, mediaKey, mediaKeys, parseBackup, restoreBackup } from '../src/lib/backup.logic';
 import { splitQuick } from '../src/lib/capture.logic';
@@ -33,6 +33,7 @@ import { joinParagraphs, MAX_TEXT, type OcrLine, paragraphsFromBlocks, paragraph
 import { runSummary, translateArgs } from '../src/lib/translate';
 import { channelFor, checkDue, CHECK_EVERY_MS, compareVersions, newerRelease, parseVersion, plainNotes } from '../src/lib/updates.logic';
 import { parseWhen } from '../src/lib/when';
+import { daySections, inTodayOrder, latestNote, parseTodayOrder, touchedAt } from '../src/lib/today.logic';
 import { activeBucket, ageBucket, buildMessage, CAP, daysActiveIn, describe, localDay, notesBucket, plan, rememberDay } from '../src/lib/usage.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
 import { dayLabel, daysAgo, dueBucket, dueLabel, fileSize, firstUrl, ftsQuery, highlightRuns, hostOf, htmlToText, isFormatted, looksEnglish, nearDuplicate, nextRepeat, nextRepeatUntil, endOfDay, repeatSummary, peopleIn, renameWikiLink, textToHtml, titleOf, wikiLinks } from '../src/lib/text';
@@ -1185,7 +1186,40 @@ async function usageChecks(): Promise<void> {
   assert.match(localDay(Date.now()), /^\d{4}-\d{2}-\d{2}$/);
 }
 
+function todayChecks(): void {
+  const day = 86_400_000;
+  const now = new Date(2026, 11, 6, 12).getTime();
+  const a = { id: 'a', created_at: now - 3 * day, updated_at: now - 60_000 }; // old note, edited a minute ago
+  const b = { id: 'b', created_at: now - 3_600_000, updated_at: now - 3_600_000 }; // made an hour ago
+  const c = { id: 'c', created_at: now - day, updated_at: 0 }; // never edited
+  const newest = [b, c, a];
+  assert.equal(parseTodayOrder('edited'), 'edited');
+  assert.equal(parseTodayOrder(null), 'newest');
+  assert.equal(touchedAt(c), c.created_at);
+  assert.equal(inTodayOrder(newest, 'newest'), newest);
+  assert.deepEqual(inTodayOrder(newest, 'edited').map((t) => t.id), ['a', 'b', 'c']);
+  assert.equal(latestNote(newest, 'newest')?.id, 'b');
+  assert.equal(latestNote(newest, 'edited')?.id, 'a');
+  assert.equal(latestNote([], 'edited'), null);
+  assert.deepEqual(daySections(newest, 'newest', now).map((s) => [s.title, s.data.map((t) => t.id).join('')]), [['Today', 'b'], ['Yesterday', 'c'], [daySections([a], 'newest', now)[0].title, 'a']]);
+  assert.deepEqual(daySections(newest, 'edited', now).map((s) => [s.title, s.data.map((t) => t.id).join('')]), [['Today', 'ab'], ['Yesterday', 'c']]);
+}
+
+function shareInChecks(): void {
+  assert.equal(shareFailureReason('java.lang.SecurityException: Permission Denial: opening provider'), 'The other app did not allow Engram to read the file.');
+  assert.equal(shareFailureReason('ENOSPC: no space left on device'), 'Your phone is out of space, so the file could not be copied.');
+  assert.equal(shareFailureReason('java.io.FileNotFoundException: No such file'), 'The file was gone before Engram could copy it.');
+  assert.equal(shareFailureReason('something odd'), 'The file could not be copied into Engram.');
+  assert.equal(sharedFileWord('image'), 'picture');
+  assert.equal(sharedFileWord('file'), 'file');
+  assert.deepEqual(copySources('file:///cache/a.jpg', 'content://ig/a'), ['file:///cache/a.jpg', 'content://ig/a']);
+  assert.deepEqual(copySources(null, 'content://ig/a'), ['content://ig/a']);
+  assert.deepEqual(copySources('content://ig/a', 'content://ig/a'), ['content://ig/a']);
+}
+
 databaseChecks()
+  .then(shareInChecks)
+  .then(todayChecks)
   .then(cloudChecks)
   .then(localChecks)
   .then(backupChecks)

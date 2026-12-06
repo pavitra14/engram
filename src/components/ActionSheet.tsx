@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type, useTheme } from '@/theme';
 
 import type { IconName } from './ui';
+import { centred } from '@/lib/layout';
 
 export type SheetOption = { label: string; icon?: IconName; danger?: boolean; onPress: () => void };
 
@@ -89,7 +90,7 @@ export function ActionSheet({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, paddingTop: 12 },
+  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, borderTopWidth: 1, paddingTop: 12, ...centred },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginBottom: 8 },
   title: { paddingHorizontal: 24, paddingVertical: 10 },
   message: { paddingHorizontal: 24, paddingBottom: 12 },

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { EnrichedTextInput, type EnrichedTextInputInstance, type OnChangeStateEvent } from 'react-native-enriched-html';
 
 import { htmlToText, isFormatted, textToHtml } from '@/lib/text';
-import { font, type, useTheme } from '@/theme';
+import { type, useTheme } from '@/theme';
 
 import type { IconName } from './ui';
 
@@ -48,7 +48,7 @@ export function NoteEditor({
   onFocusBody?: (focused: boolean) => void;
   onActive?: (a: Active) => void;
 }) {
-  const { c } = useTheme();
+  const { c, note } = useTheme();
   const body = useRef<EnrichedTextInputInstance | null>(null);
   const [title, setTitle] = useState(initialTitle ?? '');
   const now = useRef<NoteValue>({
@@ -122,7 +122,7 @@ export function NoteEditor({
         submitBehavior="submit"
         multiline
         scrollEnabled={false}
-        style={[styles.title, { color: c.ink }]}
+        style={[styles.title, note.editorTitle, { color: c.ink }]}
         selectionColor={c.accent}
       />
       <EnrichedTextInput
@@ -151,7 +151,7 @@ export function NoteEditor({
           ol: { markerColor: c.soft, marginLeft: 20, gapWidth: 12 },
           ulCheckbox: { boxColor: c.accent, boxSize: 22, marginLeft: 20, gapWidth: 12 },
         }}
-        style={{ ...styles.body, minHeight, color: c.ink }}
+        style={{ ...styles.body, ...note.editorBody, minHeight, color: c.ink }}
       />
     </View>
   );
@@ -205,8 +205,8 @@ export function FormatBar({ active, onFormat }: { active: Active; onFormat: (kin
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: font.serifMedium, fontSize: 28, lineHeight: 34, letterSpacing: -0.4, padding: 0 },
-  body: { fontFamily: font.serif, fontSize: 19, padding: 0 },
+  title: { padding: 0 },
+  body: { padding: 0 },
   bar: { borderTopWidth: 1 },
   tools: { paddingHorizontal: 8, paddingVertical: 4, gap: 2 },
   tool: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },

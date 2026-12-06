@@ -25,6 +25,7 @@ import { emptyOldTrash, relink } from '@/lib/capture';
 import { endFocus, FOCUS_DONE, FOCUS_MORE, settleFocus, startFocus } from '@/lib/focus';
 import { readOldPictures } from '@/lib/ocr';
 import { ThemeProvider, useTheme } from '@/theme';
+import { centred } from '@/lib/layout';
 import { dataChanged, useDataVersion } from '@/lib/bus';
 import { refreshWidgets } from '@/widgets/snapshot';
 import { startCloud } from '@/cloud/cloud';
@@ -203,18 +204,18 @@ function Screens() {
       */}
       <LockGate>
       <ThoughtMenuProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'ios_from_right', animationDuration: 220 }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg, ...centred }, animation: 'ios_from_right', animationDuration: 220 }}>
         <Stack.Screen name="index" options={{ animation: 'fade', animationDuration: 140 }} />
         <Stack.Screen name="thought/[id]" options={{ animation: 'ios_from_right', animationDuration: 220 }} />
-        <Stack.Screen name="picture/[id]" options={{ animation: 'fade', animationDuration: 160 }} />
+        <Stack.Screen name="picture/[id]" options={{ contentStyle: { backgroundColor: c.bg }, animation: 'fade', animationDuration: 160 }} />
         <Stack.Screen name="group/[id]" options={{ animation: 'ios_from_right', animationDuration: 220 }} />
-        <Stack.Screen name="map" options={{ animation: 'fade', animationDuration: 160 }} />
+        <Stack.Screen name="map" options={{ contentStyle: { backgroundColor: c.bg }, animation: 'fade', animationDuration: 160 }} />
         <Stack.Screen name="todo" options={{ animation: 'fade_from_bottom', animationDuration: 180 }} />
         <Stack.Screen name="settings" options={{ animation: 'fade_from_bottom', animationDuration: 180 }} />
         <Stack.Screen name="search" options={{ animation: 'fade', animationDuration: 120 }} />
         <Stack.Screen name="compose" options={{ animation: 'slide_from_bottom', animationDuration: 240, gestureDirection: 'vertical' }} />
         <Stack.Screen name="voice" options={{ animation: 'slide_from_bottom', animationDuration: 240, gestureEnabled: false }} />
-        <Stack.Screen name="handle-share" options={{ animation: 'slide_from_bottom', animationDuration: 200 }} />
+        <Stack.Screen name="handle-share" options={{ contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_bottom', animationDuration: 200 }} />
         <Stack.Screen name="samples" options={{ animation: 'none' }} />
         <Stack.Screen name="latest" options={{ animation: 'none' }} />
         <Stack.Screen name="review" options={{ animation: 'fade_from_bottom', animationDuration: 180 }} />

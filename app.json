@@ -3,7 +3,6 @@
     "name": "Engram",
     "slug": "engram",
     "version": "0.11.0",
-    "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "engram",
     "userInterfaceStyle": "automatic",

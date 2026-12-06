@@ -17,7 +17,7 @@ import { type, useTheme } from '@/theme';
 /** What has been deleted in the last 30 days. Put a thing back, or empty the lot. */
 export default function TrashScreen() {
   const db = useDb();
-  const { c } = useTheme();
+  const { c, note } = useTheme();
   const insets = useSafeAreaInsets();
   const version = useDataVersion();
   const [rows, setRows] = useState<Thought[] | null>(null);
@@ -116,7 +116,7 @@ export default function TrashScreen() {
                     {entryMeta(item)}
                   </Text>
                 </View>
-                <Text style={[type.thoughtSmall, { color: c.ink }]} numberOfLines={2} onPress={() => router.push({ pathname: '/thought/[id]', params: { id: item.id } })}>
+                <Text style={[note.thoughtSmall, { color: c.ink }]} numberOfLines={2} onPress={() => router.push({ pathname: '/thought/[id]', params: { id: item.id } })}>
                   {titleOf(item)}
                 </Text>
                 <Text style={[type.meta, { color: c.soft }]}>{left <= 1 ? 'Removed for good tomorrow' : `Removed for good in ${left} days`}</Text>

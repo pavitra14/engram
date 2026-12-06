@@ -1,7 +1,8 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useContentWidth } from '@/lib/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFlag } from '@/cloud/flags';
@@ -26,7 +27,7 @@ export default function TourScreen() {
   const db = useDb();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [page, setPage] = useState(0);
   const cloudOn = useFlag('cloud');

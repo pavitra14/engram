@@ -122,7 +122,7 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
         setNotice('Camera access is off. Turn it on in system settings to scan paper.');
         return;
       }
-      const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.9 });
+      const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.9 });
       if (shot.canceled || !shot.assets[0]) return;
       const a = shot.assets[0];
       const saved = await captureFile(db, a.uri, { mimeType: a.mimeType ?? 'image/jpeg', name: a.fileName, source: 'scan' });

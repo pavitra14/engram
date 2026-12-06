@@ -113,6 +113,47 @@ export const type = {
   meta: { fontFamily: font.regular, fontSize: 13, lineHeight: 18 },
 } as const;
 
+/**
+ * How the person's notes are set: Serif (Newsreader, the original look) or Calm
+ * (Inter, a plain sans with a little more line height so notes read as notes and
+ * not as controls). Only notes follow this: list rows, the note screen, the editor
+ * and search. Display headings (Today, the tour, the recap) stay in the serif.
+ */
+export type NoteFont = 'serif' | 'calm';
+export const NOTE_FONTS: { value: NoteFont; label: string }[] = [
+  { value: 'calm', label: 'Calm' },
+  { value: 'serif', label: 'Serif' },
+];
+
+type NoteText = { fontFamily: string; fontSize: number; lineHeight: number; letterSpacing: number };
+export type NoteType = {
+  thought: NoteText;
+  thoughtSmall: NoteText;
+  thoughtLarge: NoteText;
+  /** The title field of the note editor. */
+  editorTitle: NoteText;
+  /** The body of the note editor. */
+  editorBody: { fontFamily: string; fontSize: number };
+};
+
+const noteTypes: Record<NoteFont, NoteType> = {
+  serif: {
+    thought: type.thought,
+    thoughtSmall: type.thoughtSmall,
+    thoughtLarge: type.thoughtLarge,
+    editorTitle: { fontFamily: font.serifMedium, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
+    editorBody: { fontFamily: font.serif, fontSize: 19 },
+  },
+  // The serif's slightly negative letter-spacing is reset: a sans looks cramped with it.
+  calm: {
+    thought: { fontFamily: font.regular, fontSize: 19, lineHeight: 28, letterSpacing: 0 },
+    thoughtSmall: { fontFamily: font.regular, fontSize: 17, lineHeight: 25, letterSpacing: 0 },
+    thoughtLarge: { fontFamily: font.regular, fontSize: 23, lineHeight: 34, letterSpacing: 0 },
+    editorTitle: { fontFamily: font.semibold, fontSize: 25, lineHeight: 32, letterSpacing: -0.2 },
+    editorBody: { fontFamily: font.regular, fontSize: 18 },
+  },
+};
+
 export const space = { xs: 6, sm: 8, md: 16, lg: 24, xl: 36 } as const;
 
 export const kindLabel: Record<ThoughtKind, string> = {
@@ -134,9 +175,23 @@ type ThemeValue = {
   setAppearance: (a: AppearanceSetting) => void;
   accent: AccentName;
   setAccent: (a: AccentName) => void;
+  /** Type styles for the person's notes, in the font they chose. */
+  note: NoteType;
+  noteFont: NoteFont;
+  setNoteFont: (f: NoteFont) => void;
 };
 
-const ThemeContext = createContext<ThemeValue>({ c: light, dark: false, appearance: 'system', setAppearance: () => {}, accent: 'cobalt', setAccent: () => {} });
+const ThemeContext = createContext<ThemeValue>({
+  c: light,
+  dark: false,
+  appearance: 'system',
+  setAppearance: () => {},
+  accent: 'cobalt',
+  setAccent: () => {},
+  note: noteTypes.serif,
+  noteFont: 'serif',
+  setNoteFont: () => {},
+});
 
 /**
  * The phone's light/dark setting, read fresh.
@@ -156,6 +211,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [system, setSystem] = useState<'light' | 'dark'>(readSystemScheme);
   const [appearance, setState] = useState<AppearanceSetting>('system');
   const [accent, setAccentState] = useState<AccentName>('cobalt');
+  const [noteFont, setNoteFontState] = useState<NoteFont>('serif');
 
   useEffect(() => {
     const scheme = Appearance.addChangeListener((p) => setSystem(p.colorScheme === 'dark' ? 'dark' : 'light'));
@@ -175,12 +231,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     repo.getMeta(db, 'accent').then((v) => {
       if (v && v in ACCENTS) setAccentState(v as AccentName);
     });
+    repo.getMeta(db, 'note_font').then((v) => {
+      if (v === 'calm' || v === 'serif') setNoteFontState(v);
+    });
   }, [db]);
 
   const setAccent = useCallback(
     (a: AccentName) => {
       setAccentState(a);
       repo.setMeta(db, 'accent', a).catch(() => {});
+    },
+    [db],
+  );
+
+  const setNoteFont = useCallback(
+    (f: NoteFont) => {
+      setNoteFontState(f);
+      repo.setMeta(db, 'note_font', f).catch(() => {});
     },
     [db],
   );
@@ -197,8 +264,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const dark = appearance === 'black' || (appearance === 'system' && system === 'dark');
     const base = dark ? black : light;
     const [main, highlight] = ACCENTS[accent][dark ? 'black' : 'light'];
-    return { c: accent === 'cobalt' ? base : { ...base, accent: main, highlight }, dark, appearance, setAppearance, accent, setAccent };
-  }, [appearance, system, setAppearance, accent, setAccent]);
+    return {
+      c: accent === 'cobalt' ? base : { ...base, accent: main, highlight },
+      dark,
+      appearance,
+      setAppearance,
+      accent,
+      setAccent,
+      note: noteTypes[noteFont],
+      noteFont,
+      setNoteFont,
+    };
+  }, [appearance, system, setAppearance, accent, setAccent, noteFont, setNoteFont]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

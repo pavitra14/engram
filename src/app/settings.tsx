@@ -25,11 +25,12 @@ import { loadSamples } from '@/lib/samples';
 import { MODEL_SIZE_NOTE, useSemanticState } from '@/lib/semantic';
 import { disableSmartLinking, enableSmartLinking } from '@/lib/smart';
 import { canTranscribeOnDevice, SPEECH_LANGS, speechLang } from '@/lib/useVoice';
-import { ACCENT_NAMES, ACCENTS, type AppearanceSetting, type, useTheme } from '@/theme';
+import { ACCENT_NAMES, ACCENTS, type AppearanceSetting, NOTE_FONTS, type, useTheme } from '@/theme';
 import { count as countUse, M, previewUsage, readUsageAnswer, setUsage, type UsageAnswer } from '@/lib/usage';
 import { describe } from '@/lib/usage.logic';
 import { checkForUpdate, lastChecked, readUpdatesAnswer, setUpdates, startUpdate, type UpdatesAnswer, updateChannel, useAvailableUpdate } from '@/lib/updates';
 import { relativeTime } from '@/lib/text';
+import { parseTodayOrder, type TodayOrder } from '@/lib/today.logic';
 import { showToast } from '@/lib/toast';
 
 function Segments<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
@@ -54,6 +55,10 @@ function Segments<T extends string>({ options, value, onChange }: { options: { v
 }
 
 type HomeView = 'list' | 'split' | 'map';
+const TODAY_ORDERS: { value: TodayOrder; label: string }[] = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'edited', label: 'Last edited first' },
+];
 const HOME_VIEWS: { value: HomeView; label: string }[] = [
   { value: 'list', label: 'List' },
   { value: 'split', label: 'Map and list' },
@@ -79,7 +84,7 @@ const APPEARANCES: { value: AppearanceSetting; label: string }[] = [
 
 export default function SettingsScreen() {
   const db = useDb();
-  const { c, appearance, setAppearance, accent, setAccent } = useTheme();
+  const { c, appearance, setAppearance, accent, setAccent, noteFont, setNoteFont } = useTheme();
   const insets = useSafeAreaInsets();
   const version = useDataVersion();
   const [lang, setLang] = useState<string | null>(null);
@@ -110,6 +115,10 @@ export default function SettingsScreen() {
     repo.getMeta(db, 'translate').then((v) => setTranslate(v === 'on'));
   }, [db]);
   const [homeView, setHomeView] = useState<HomeView>('list');
+  const [todayOrder, setTodayOrder] = useState<TodayOrder>('newest');
+  useEffect(() => {
+    repo.getMeta(db, 'today_order').then((v) => setTodayOrder(parseTodayOrder(v)));
+  }, [db]);
   const [plainReminders, setPlainReminders] = useState(true);
   const [shake, setShake] = useState(false);
   const [tileOpens, setTileOpens] = useState<'voice' | 'note'>('voice');
@@ -398,6 +407,16 @@ export default function SettingsScreen() {
                 </Extra>
                 <Extra><Text style={[type.meta, { color: c.soft }]}>The colour of buttons and links. Widgets and the app icon stay cobalt.</Text></Extra>
               </Section>
+              <Section title="Note font" terms="font typeface serif sans calm text notes reading">
+                <Extra>
+                  <Segments options={NOTE_FONTS} value={noteFont} onChange={setNoteFont} />
+                </Extra>
+                <Extra><Text style={[type.meta, { color: c.soft }]}>
+                  {noteFont === 'calm'
+                    ? 'Notes in a plain sans, like most note apps. Headings keep the serif.'
+                    : 'Notes in Newsreader, a book serif. The original Engram look.'}
+                </Text></Extra>
+              </Section>
               <Section title="Home screen" terms="layout map list split today view">
                 <Extra>
                   <Segments
@@ -415,6 +434,23 @@ export default function SettingsScreen() {
                     : homeView === 'split'
                       ? 'The map of your groups on top, the list below.'
                       : 'The map of your groups fills the screen. The list is one tap away.'}
+                </Text></Extra>
+              </Section>
+              <Section title="Order of notes" terms="sort order newest last edited recent today list">
+                <Extra>
+                  <Segments
+                    options={TODAY_ORDERS}
+                    value={todayOrder}
+                    onChange={(v) => {
+                      setTodayOrder(v);
+                      void repo.setMeta(db, 'today_order', v);
+                    }}
+                  />
+                </Extra>
+                <Extra><Text style={[type.meta, { color: c.soft }]}>
+                  {todayOrder === 'edited'
+                    ? 'The note you changed last is at the top of Today.'
+                    : 'The note you made last is at the top of Today.'}
                 </Text></Extra>
               </Section>
             </Group>

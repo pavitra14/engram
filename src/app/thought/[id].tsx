@@ -158,7 +158,7 @@ export default function ThoughtScreen() {
   const { id, menu: startMenu } = useLocalSearchParams<{ id: string; menu?: string }>();
   useEffect(() => count(M.openedNote), [id]);
   const db = useDb();
-  const { c } = useTheme();
+  const { c, note: noteType } = useTheme();
   const insets = useSafeAreaInsets();
   const brain = useBrain(db);
 
@@ -505,7 +505,7 @@ export default function ThoughtScreen() {
         {thought.en_lang && (thought.en_title || thought.en_body) ? (
           <View style={{ gap: 6, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}>
             <Text style={[type.meta, { color: c.soft }]}>In English, translated on this phone from {languageName(thought.en_lang)}</Text>
-            {thought.en_title ? <Text style={[type.thoughtSmall, { color: c.ink }]}>{thought.en_title}</Text> : null}
+            {thought.en_title ? <Text style={[noteType.thoughtSmall, { color: c.ink }]}>{thought.en_title}</Text> : null}
             {thought.en_body ? (
               <Text selectable style={[type.body, { color: c.ink }]}>
                 {thought.en_body}

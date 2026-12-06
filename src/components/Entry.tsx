@@ -40,7 +40,7 @@ export function Entry({
   divider?: boolean;
   trailing?: string;
 }) {
-  const { c } = useTheme();
+  const { c, note } = useTheme();
   const openMenu = useThoughtMenu();
   const { active, ids } = useSelection();
   const selected = active && ids.includes(thought.id);
@@ -72,7 +72,7 @@ export function Entry({
         {trailing ? <Text style={[type.meta, { color: c.accent }]}>{trailing}</Text> : null}
       </View>
       <View style={styles.main}>
-        <Text style={[size === 'small' ? type.thoughtSmall : type.thought, { color: c.ink, flex: 1 }]} numberOfLines={4}>
+        <Text style={[size === 'small' ? note.thoughtSmall : note.thought, { color: c.ink, flex: 1 }]} numberOfLines={4}>
           {runs.map((r, i) =>
             r.hit ? (
               <Text key={i} style={{ backgroundColor: c.highlight }}>
