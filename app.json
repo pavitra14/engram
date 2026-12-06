@@ -2,14 +2,14 @@
   "expo": {
     "name": "Engram",
     "slug": "engram",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "icon": "./assets/images/icon.png",
     "scheme": "engram",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F3F4F1",
     "android": {
       "package": "dev.pavitra.engram",
-      "versionCode": 11,
+      "versionCode": 12,
       "adaptiveIcon": {
         "backgroundColor": "#1F3FBF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

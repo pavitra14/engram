@@ -25,7 +25,7 @@ import { loadSamples } from '@/lib/samples';
 import { MODEL_SIZE_NOTE, useSemanticState } from '@/lib/semantic';
 import { disableSmartLinking, enableSmartLinking } from '@/lib/smart';
 import { canTranscribeOnDevice, SPEECH_LANGS, speechLang } from '@/lib/useVoice';
-import { THEMES, type, useTheme } from '@/theme';
+import { THEMES, parseAppearance, type, useTheme } from '@/theme';
 import { AccentPicker, ThemePicker } from '@/components/ThemePicker';
 import { noteFont as noteFontById } from '@/lib/noteFonts';
 import { NoteFontPicker } from '@/components/NoteFontPicker';
@@ -82,7 +82,7 @@ async function packInstalled(locale: string): Promise<boolean | null> {
 
 export default function SettingsScreen() {
   const db = useDb();
-  const { c, appearance, theme, noteFont } = useTheme();
+  const { c, appearance, theme, noteFont, setAppearance } = useTheme();
   const insets = useSafeAreaInsets();
   const version = useDataVersion();
   const [lang, setLang] = useState<string | null>(null);
@@ -90,7 +90,7 @@ export default function SettingsScreen() {
   const [status, setStatus] = useState<string | null>(null);
   const onDevice = canTranscribeOnDevice();
   const smart = useSemanticState();
-  const params = useLocalSearchParams<{ smart?: string; home?: string; metrics?: string }>();
+  const params = useLocalSearchParams<{ smart?: string; home?: string; metrics?: string; theme?: string; open?: string }>();
   const [usage, setUsageState] = useState<UsageAnswer>(null);
   const [updates, setUpdatesState] = useState<UpdatesAnswer>(null);
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
@@ -131,7 +131,13 @@ export default function SettingsScreen() {
   const [query, setQuery] = useState('');
   const [opened, setOpened] = useState<string[]>([]);
   const books = useNotebooks(db, { archived: true });
-  const linked = params.home ? 'look' : params.smart ? 'smart' : params.metrics ? 'privacy' : null;
+  const linked = params.open ? params.open : params.home || params.theme ? 'look' : params.smart ? 'smart' : params.metrics ? 'privacy' : null;
+  // engram://settings?theme=<id|system> switches the theme (used by the smoke test).
+  useEffect(() => {
+    if (!params.theme) return;
+    const next = parseAppearance(params.theme);
+    void Promise.resolve().then(() => setAppearance(next));
+  }, [params.theme, setAppearance]);
   useEffect(() => {
     void repo.getMeta(db, 'settings_open').then((v) => {
       let saved: string[] = ['look'];

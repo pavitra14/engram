@@ -193,6 +193,32 @@ adb logcat -d -s ReactNativeJS | grep -E "engram: picture (read|not read)" | tai
 adb shell dumpsys package "$PKG" | grep -i -m3 "QuickTileService" > "$OUT/tile.txt" || true
 adb shell dumpsys shortcut | grep -A12 "Package: $PKG" | head -30 > "$OUT/shortcuts.txt" || true
 
+# 0.12: themes. Settings with the Look group open, then Today in two of the new themes.
+open "engram://settings?open=look"; sleep 5; shot 30-settings-look
+adb shell input swipe 540 2000 540 900 300; sleep 2; shot 30b-settings-themes
+open "engram://settings?theme=sepia"; sleep 3
+open "engram://"; sleep 5; shot 31-home-sepia
+open "engram://settings?theme=midnight"; sleep 3
+open "engram://"; sleep 5; shot 31b-home-midnight
+open "engram://settings?theme=system"; sleep 3
+
+# The evening nudge sits in the Capture group.
+open "engram://settings?open=capture"; sleep 5; shot 32-settings-capture
+adb shell input swipe 540 2000 540 900 300; sleep 2; shot 32b-settings-nudge
+
+# 0.12: notebooks. Make one, move the newest note into it, then filter Today by it.
+open "engram://notebooks"; sleep 4; shot 33-notebooks-empty
+tap_label "Name for a new notebook"; sleep 1
+adb shell input text "Recipes"; sleep 1
+adb shell input keyevent 66; sleep 3
+shot 33b-notebook-made
+open "engram://latest"; sleep 5
+tap_label "Inbox"; sleep 2; shot 34-move-to-notebook
+tap_label "Recipes"; sleep 3; shot 34b-moved
+open "engram://"; sleep 5; shot 35-home-notebook-chips
+tap_label "Recipes, 1"; sleep 3; shot 35b-home-filtered
+tap_label "Recipes, 1"; sleep 2
+
 # The phone switches to dark while Engram has no screen open. On return it must follow, in true black.
 adb shell cmd uimode night yes
 launch; sleep 10; shot 21-home-black

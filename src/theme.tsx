@@ -20,7 +20,7 @@ import {
 } from '@/lib/themes';
 import { DEFAULT_NOTE_FONT, loadNoteFont, noteFont as fontById, noteFontReady, type NoteFontId, type NoteType } from '@/lib/noteFonts';
 
-export { ACCENT_NAMES, ACCENTS, type AccentName, type AppearanceSetting, type Palette, THEMES, type ThemeDef, type ThemeId } from '@/lib/themes';
+export { ACCENT_NAMES, ACCENTS, type AccentName, type AppearanceSetting, type Palette, parseAppearance, THEMES, type ThemeDef, type ThemeId } from '@/lib/themes';
 
 export const font = {
   serif: 'Newsreader_400Regular',
