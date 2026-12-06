@@ -43,6 +43,7 @@ export const TABLES = {
     list: 'text', // waiting | someday: to-dos that are parked
     focus_min: 'integer', // minutes of focus sessions spent on it
     repeat_until: 'integer', // the end of the last day a repeating reminder may come back on, or null
+    notebook_id: 'text', // the notebook it is kept in, or null for Inbox (a missing notebook also means Inbox)
   },
   // Undirected: a_id < b_id always, and id is "a_id:b_id" so a pair exists once.
   links: { a_id: 'text', b_id: 'text', kind: 'text', weight: 'real' },
@@ -54,12 +55,15 @@ export const TABLES = {
   // A name, goal or date the person gave a group. Groups are worked out from links, so this is
   // kept against the group's members (a JSON list of thought ids) and follows most of them.
   projects: { name: 'text', goal: 'text', due_at: 'integer', members: 'text', notif_id: 'text', created_at: 'integer', updated_at: 'integer' },
+  // Notebooks the person made on purpose (#15). Kept on this phone, like projects: not sent to Engram Cloud.
+  // color is an index into the theme's group colours; position orders the list.
+  notebooks: { name: 'text', color: 'integer', position: 'integer', archived_at: 'integer', created_at: 'integer', updated_at: 'integer' },
 } as const satisfies Record<string, Record<string, ColumnType>>;
 
 export type TableName = keyof typeof TABLES;
 
 export const INDEXES: Partial<Record<TableName, Record<string, string[]>>> = {
-  thoughts: { created: ['created_at'], todo: ['todo'] },
+  thoughts: { created: ['created_at'], todo: ['todo'], notebook: ['notebook_id'] },
   links: { a: ['a_id'], b: ['b_id'] },
   thought_tags: { thought: ['thought_id'] },
 };
@@ -97,7 +101,7 @@ export const OUTBOX_DDL =
 export const REVS_DDL = 'CREATE TABLE IF NOT EXISTS sync_revs (id TEXT PRIMARY KEY NOT NULL, rev INTEGER NOT NULL)';
 
 /** The thought columns that are sent to the cloud. Device file paths and alarm ids stay on the phone. */
-export const LOCAL_THOUGHT_COLUMNS: readonly string[] = ['media_path', 'notif_id', 'pinned', 'trashed_at', 'recall_step', 'recall_at', 'list', 'focus_min', 'repeat_until'];
+export const LOCAL_THOUGHT_COLUMNS: readonly string[] = ['media_path', 'notif_id', 'pinned', 'trashed_at', 'recall_step', 'recall_at', 'list', 'focus_min', 'repeat_until', 'notebook_id'];
 export const SYNCED_THOUGHT_COLUMNS = THOUGHT_COLUMNS.filter((c) => !LOCAL_THOUGHT_COLUMNS.includes(c));
 
 /** English versions of notes written in other languages, made on the phone when the person asks for them. Derived: never synced. lang 'en' with no text means "checked, already English". */

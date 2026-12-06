@@ -13,6 +13,7 @@ import * as repo from '@/db/repo';
 import { dueLabel, titleOf, when } from '@/lib/text';
 
 import { MemoryWidget, noteForNow, QuickThoughtWidget, TodoWidget, type WidgetData } from './widgets';
+import { parseAppearance, parseNightTheme, resolveTheme } from '@/lib/themes';
 
 const file = () => new File(Paths.document, 'widgets.json');
 
@@ -31,8 +32,11 @@ export async function refreshWidgets(db: Db): Promise<void> {
   if (Platform.OS !== 'android') return;
   try {
     const todos = await repo.listOpenTodos(db);
-    const setting = await repo.getMeta(db, 'appearance');
-    const dark = setting === 'black' || (setting !== 'light' && Appearance.getColorScheme() === 'dark');
+    const dark = resolveTheme(
+      parseAppearance(await repo.getMeta(db, 'appearance')),
+      Appearance.getColorScheme() === 'dark',
+      parseNightTheme(await repo.getMeta(db, 'night_theme')),
+    ).dark;
     const now = Date.now();
     // A dozen older notes, spread through the collection, for the "From your notes" widget to turn over.
     const old = (await repo.listThoughts(db, { limit: 2000 })).filter((t) => now - t.created_at > 7 * 86_400_000 && !t.todo);

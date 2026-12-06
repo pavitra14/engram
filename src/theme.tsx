@@ -4,92 +4,23 @@ import { Appearance, AppState } from 'react-native';
 
 import * as repo from '@/db/repo';
 import type { ThoughtKind } from '@/db/types';
+import {
+  ACCENTS,
+  type AccentName,
+  type AppearanceSetting,
+  DEFAULT_NIGHT_THEME,
+  type Palette,
+  paletteFor,
+  parseAppearance,
+  parseNightTheme,
+  resolveTheme,
+  THEMES,
+  type ThemeDef,
+  type ThemeId,
+} from '@/lib/themes';
 import { DEFAULT_NOTE_FONT, loadNoteFont, noteFont as fontById, noteFontReady, type NoteFontId, type NoteType } from '@/lib/noteFonts';
 
-/**
- * Two themes share one set of token names. Light is cool paper with ink and a
- * cobalt accent. Black is true black for AMOLED screens, with an off-white
- * text colour and a lighter accent that keeps its contrast on black.
- * See docs/DESIGN.md.
- */
-export type Palette = {
-  bg: string;
-  bgClear: string;
-  surface: string;
-  ink: string;
-  soft: string;
-  faint: string;
-  line: string;
-  rule: string;
-  accent: string;
-  onAccent: string;
-  onInk: string;
-  danger: string;
-  highlight: string;
-  scrim: string;
-  groupFill: string[];
-  groupLine: string[];
-  groupText: string;
-  connector: string;
-};
-
-const light: Palette = {
-  bg: '#F3F4F1',
-  bgClear: 'rgba(243,244,241,0)',
-  surface: '#FFFFFF',
-  ink: '#15171A',
-  soft: '#5A5F66',
-  faint: '#7A8088',
-  line: '#D5D8D2',
-  rule: '#DADDD6',
-  accent: '#1F3FBF',
-  onAccent: '#FFFFFF',
-  onInk: '#FFFFFF',
-  danger: '#B3261E',
-  highlight: '#C7DEFF',
-  scrim: 'rgba(21,23,26,0.45)',
-  groupFill: ['#F8E5CB', '#E4E5FF', '#CBF1EB', '#FFDEDD', '#DAEFD6', '#D1ECFF', '#F8DFF5', '#EBEACC'],
-  groupLine: ['#C69D63', '#9E9DDB', '#5BB7AC', '#D78E8D', '#86B37D', '#6EACD7', '#C590C0', '#ADA864'],
-  groupText: '#3F444B',
-  connector: '#9EA39B',
-};
-
-const black: Palette = {
-  bg: '#000000',
-  bgClear: 'rgba(0,0,0,0)',
-  surface: '#111312',
-  ink: '#E8EAE4',
-  soft: '#A3A8A0',
-  faint: '#7E847C',
-  line: '#2A2D2B',
-  rule: '#1F2220',
-  accent: '#8FA6FF',
-  onAccent: '#000000',
-  onInk: '#000000',
-  danger: '#F2B8B5',
-  highlight: '#233971',
-  scrim: 'rgba(0,0,0,0.6)',
-  groupFill: ['#2F1E02', '#1F1E38', '#002925', '#361717', '#14270F', '#062437', '#2F182D', '#252302'],
-  groupLine: ['#876125', '#64619B', '#087970', '#965253', '#4C7643', '#316F97', '#865582', '#716C26'],
-  groupText: '#C9CEC6',
-  connector: '#4A4E4B',
-};
-
-export const palettes = { light, black };
-
-/**
- * Accent colours the person can choose. Each has a light and a black-theme
- * value picked to keep text contrast: white on the light one, black on the other.
- */
-export const ACCENTS = {
-  cobalt: { label: 'Cobalt', light: ['#1F3FBF', '#C7DEFF'], black: ['#8FA6FF', '#233971'] },
-  forest: { label: 'Forest', light: ['#1E6B3A', '#CDEBD5'], black: ['#7FD49B', '#17422A'] },
-  teal: { label: 'Teal', light: ['#0F6B73', '#C9EBEE'], black: ['#7FD3DB', '#0E4347'] },
-  plum: { label: 'Plum', light: ['#7A2E8E', '#EBD3F3'], black: ['#D7A3F0', '#46205A'] },
-  rust: { label: 'Rust', light: ['#A63D1F', '#FBD9CC'], black: ['#FFAB8F', '#5A2413'] },
-} as const;
-export type AccentName = keyof typeof ACCENTS;
-export const ACCENT_NAMES = Object.keys(ACCENTS) as AccentName[];
+export { ACCENT_NAMES, ACCENTS, type AccentName, type AppearanceSetting, type Palette, THEMES, type ThemeDef, type ThemeId } from '@/lib/themes';
 
 export const font = {
   serif: 'Newsreader_400Regular',
@@ -126,12 +57,15 @@ export const kindLabel: Record<ThoughtKind, string> = {
 };
 export const KINDS: ThoughtKind[] = ['text', 'voice', 'link', 'image', 'video', 'file'];
 
-export type AppearanceSetting = 'system' | 'light' | 'black';
-
 type ThemeValue = {
   c: Palette;
   dark: boolean;
+  /** The theme in use right now (the night theme while following a phone in dark mode). */
+  theme: ThemeDef;
   appearance: AppearanceSetting;
+  /** The dark theme used when following the phone at night. */
+  night: ThemeId;
+  setNight: (t: ThemeId) => void;
   setAppearance: (a: AppearanceSetting) => void;
   accent: AccentName;
   setAccent: (a: AccentName) => void;
@@ -142,9 +76,12 @@ type ThemeValue = {
 };
 
 const ThemeContext = createContext<ThemeValue>({
-  c: light,
+  c: THEMES[0].palette,
   dark: false,
+  theme: THEMES[0],
   appearance: 'system',
+  night: DEFAULT_NIGHT_THEME,
+  setNight: () => {},
   setAppearance: () => {},
   accent: 'cobalt',
   setAccent: () => {},
@@ -171,6 +108,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [system, setSystem] = useState<'light' | 'dark'>(readSystemScheme);
   const [appearance, setState] = useState<AppearanceSetting>('system');
   const [accent, setAccentState] = useState<AccentName>('cobalt');
+  const [night, setNightState] = useState<ThemeId>(DEFAULT_NIGHT_THEME);
   const [noteFont, setNoteFontState] = useState<NoteFontId>(DEFAULT_NOTE_FONT);
   // The font notes are drawn in right now: the chosen one once its files are loaded.
   const [drawn, setDrawn] = useState<NoteFontId>(DEFAULT_NOTE_FONT);
@@ -187,9 +125,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    repo.getMeta(db, 'appearance').then((v) => {
-      if (v === 'light' || v === 'black' || v === 'system') setState(v);
-    });
+    repo.getMeta(db, 'appearance').then((v) => setState(parseAppearance(v)));
+    repo.getMeta(db, 'night_theme').then((v) => setNightState(parseNightTheme(v)));
     repo.getMeta(db, 'accent').then((v) => {
       if (v && v in ACCENTS) setAccentState(v as AccentName);
     });
@@ -227,6 +164,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [db],
   );
 
+  const setNight = useCallback(
+    (t: ThemeId) => {
+      setNightState(t);
+      repo.setMeta(db, 'night_theme', t).catch(() => {});
+    },
+    [db],
+  );
+
   const setAppearance = useCallback(
     (a: AppearanceSetting) => {
       setState(a);
@@ -236,13 +181,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<ThemeValue>(() => {
-    const dark = appearance === 'black' || (appearance === 'system' && system === 'dark');
-    const base = dark ? black : light;
-    const [main, highlight] = ACCENTS[accent][dark ? 'black' : 'light'];
+    const theme = resolveTheme(appearance, system === 'dark', night);
     return {
-      c: accent === 'cobalt' ? base : { ...base, accent: main, highlight },
-      dark,
+      c: paletteFor(theme, accent),
+      dark: theme.dark,
+      theme,
       appearance,
+      night,
+      setNight,
       setAppearance,
       accent,
       setAccent,
@@ -250,7 +196,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       noteFont,
       setNoteFont,
     };
-  }, [appearance, system, setAppearance, accent, setAccent, noteFont, setNoteFont, drawn]);
+  }, [appearance, system, night, setNight, setAppearance, accent, setAccent, noteFont, setNoteFont, drawn]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

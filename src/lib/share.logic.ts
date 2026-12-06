@@ -38,6 +38,7 @@ export function duplicateOf(t: Thought, media_path: string | null): NewThought {
     media_path,
     duration_ms: t.duration_ms,
     file_name: t.file_name,
+    notebook_id: t.notebook_id ?? null,
     mime_type: t.mime_type,
     file_size: t.file_size,
   };

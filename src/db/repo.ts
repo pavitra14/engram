@@ -11,7 +11,7 @@ import { ftsQuery } from '@/lib/text';
 
 import type { Db } from './db';
 import { DISMISSED_DDL, USAGE_DDL, EMBEDDINGS_DDL, IMAGE_TEXT_DDL, OUTBOX_DDL, REVS_DDL, SEARCH_DDL, TRANSLATIONS_DDL, SYNCED_THOUGHT_COLUMNS, THOUGHT_COLUMNS } from './schema';
-import type { Link, LinkKind, NewThought, Project, Repeat, Tag, Thought, ThoughtKind, TodoList } from './types';
+import type { Link, LinkKind, NewThought, Notebook, Project, Repeat, Tag, Thought, ThoughtKind, TodoList } from './types';
 
 const order = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y, x]);
 
@@ -146,6 +146,7 @@ export async function insertThought(db: Db, t: NewThought): Promise<Thought> {
     list: t.list ?? null,
     focus_min: t.focus_min ?? null,
     repeat_until: t.repeat && t.repeat_until ? t.repeat_until : null,
+    notebook_id: t.notebook_id ?? null,
   };
   await db.run(
     `INSERT INTO thoughts (${COLS}) VALUES (${['id', ...THOUGHT_COLUMNS].map(() => '?').join(', ')})`,
@@ -717,6 +718,119 @@ export async function dismissedPairs(db: Db): Promise<Set<string>> {
   return new Set((await db.all<{ id: string }>('SELECT id FROM dismissed_links')).map((r) => r.id));
 }
 
+// ---------- notebooks (#15) ----------
+// Kept on this phone like projects. A note's notebook_id is a LOCAL_THOUGHT_COLUMN, written without
+// mark() and without touching updated_at (moving a note is not editing it).
+
+const NB_COLS = 'n.id, n.name, n.color, n.position, n.archived_at, n.created_at, n.updated_at';
+
+/** Every notebook, in the person's order, with its count of notes not in the trash. Archived ones only when asked. */
+export async function listNotebooks(db: Db, { archived = false }: { archived?: boolean } = {}): Promise<Notebook[]> {
+  return db.all<Notebook>(
+    `SELECT ${NB_COLS}, (SELECT COUNT(*) FROM thoughts t WHERE t.notebook_id = n.id AND ${LIVE}) AS count
+     FROM notebooks n ${archived ? '' : 'WHERE n.archived_at IS NULL'} ORDER BY n.position, n.created_at`,
+  );
+}
+
+export async function getNotebook(db: Db, id: string): Promise<Notebook | null> {
+  return db.first<Notebook>(`SELECT ${NB_COLS}, (SELECT COUNT(*) FROM thoughts t WHERE t.notebook_id = n.id AND ${LIVE}) AS count FROM notebooks n WHERE n.id = ?`, [id]);
+}
+
+/** Makes a notebook at the end of the list and returns it. */
+export async function createNotebook(db: Db, name: string, color: number, id: string = makeId()): Promise<Notebook> {
+  const now = Date.now();
+  const last = await db.first<{ p: number | null }>('SELECT MAX(position) AS p FROM notebooks');
+  const position = (last?.p ?? -1) + 1;
+  await db.run('INSERT INTO notebooks (id, name, color, position, archived_at, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?)', [id, name.trim(), color, position, now, now]);
+  return { id, name: name.trim(), color, position, archived_at: null, created_at: now, updated_at: now, count: 0 };
+}
+
+/** Renames, recolours, archives or brings back a notebook. */
+export async function updateNotebook(db: Db, id: string, p: { name?: string; color?: number; archived?: boolean }): Promise<void> {
+  const n = await getNotebook(db, id);
+  if (!n) return;
+  const archived_at = p.archived === undefined ? n.archived_at : p.archived ? (n.archived_at ?? Date.now()) : null;
+  await db.run('UPDATE notebooks SET name = ?, color = ?, archived_at = ?, updated_at = ? WHERE id = ?', [
+    p.name?.trim() || n.name,
+    p.color ?? n.color,
+    archived_at,
+    Date.now(),
+    id,
+  ]);
+}
+
+/** Moves a notebook one place up (-1) or down (+1) in the list. */
+export async function moveNotebook(db: Db, id: string, by: -1 | 1): Promise<void> {
+  const all = await listNotebooks(db, { archived: true });
+  const i = all.findIndex((n) => n.id === id);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= all.length) return;
+  [all[i], all[j]] = [all[j], all[i]];
+  await db.tx(async (t) => {
+    for (let k = 0; k < all.length; k++) await t.run('UPDATE notebooks SET position = ? WHERE id = ?', [k, all[k].id]);
+  });
+}
+
+/**
+ * Deletes a notebook. Its notes are never lost: they move to Inbox. Returns their ids,
+ * so Undo can put the notebook back with `restoreNotebook`. To delete the notes too,
+ * move them to the trash first (removeThought), then call this.
+ */
+export async function deleteNotebook(db: Db, id: string): Promise<{ notebook: Notebook; ids: string[] } | null> {
+  const notebook = await getNotebook(db, id);
+  if (!notebook) return null;
+  const ids = (await db.all<{ id: string }>('SELECT id FROM thoughts WHERE notebook_id = ?', [id])).map((r) => r.id);
+  await db.tx(async (t) => {
+    await t.run('UPDATE thoughts SET notebook_id = NULL WHERE notebook_id = ?', [id]);
+    await t.run('DELETE FROM notebooks WHERE id = ?', [id]);
+  });
+  return { notebook, ids };
+}
+
+/** Undoes deleteNotebook: the notebook comes back where it was, with the same notes. */
+export async function restoreNotebook(db: Db, n: Notebook, ids: string[]): Promise<void> {
+  await db.tx(async (t) => {
+    if (!(await t.first<{ id: string }>('SELECT id FROM notebooks WHERE id = ?', [n.id]))) {
+      await t.run('INSERT INTO notebooks (id, name, color, position, archived_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+        n.id,
+        n.name,
+        n.color,
+        n.position,
+        n.archived_at,
+        n.created_at,
+        Date.now(),
+      ]);
+    }
+    for (const id of ids) await t.run('UPDATE thoughts SET notebook_id = ? WHERE id = ? AND notebook_id IS NULL', [n.id, id]);
+  });
+}
+
+/** Puts notes in a notebook, or in Inbox with null. */
+export async function setNotebook(db: Db, ids: string[], notebookId: string | null): Promise<void> {
+  await db.tx(async (t) => {
+    for (const id of ids) await t.run('UPDATE thoughts SET notebook_id = ? WHERE id = ?', [notebookId, id]);
+  });
+}
+
+/** Puts back notebooks from a backup that are not here yet (same id). Returns how many were added. */
+export async function insertNotebooks(db: Db, list: Omit<Notebook, 'count'>[]): Promise<number> {
+  let added = 0;
+  for (const n of list) {
+    if (!n?.id || !n.name || (await db.first<{ id: string }>('SELECT id FROM notebooks WHERE id = ?', [n.id]))) continue;
+    await db.run('INSERT INTO notebooks (id, name, color, position, archived_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      n.id,
+      n.name,
+      n.color ?? 0,
+      n.position ?? 0,
+      n.archived_at ?? null,
+      n.created_at ?? Date.now(),
+      n.updated_at ?? Date.now(),
+    ]);
+    added += 1;
+  }
+  return added;
+}
+
 // ---------- groups the person has named or made into projects ----------
 
 type ProjectRow = { id: string; name: string | null; goal: string | null; due_at: number | null; members: string | null; notif_id: string | null };
@@ -808,7 +922,7 @@ export async function wipeAll(db: Db): Promise<void> {
         for (const r of await t.all<{ id: string }>(`SELECT id FROM ${tbl}${where}`)) await mark(t, tbl, r.id, true);
       }
     }
-    for (const table of ['links', 'thought_tags', 'tags', 'embeddings', 'sync_revs', 'translations', 'image_text', 'dismissed_links', 'projects', 'thoughts']) await t.run(`DELETE FROM ${table}`);
+    for (const table of ['links', 'thought_tags', 'tags', 'embeddings', 'sync_revs', 'translations', 'image_text', 'dismissed_links', 'projects', 'notebooks', 'thoughts']) await t.run(`DELETE FROM ${table}`);
     if (searchIndex) await t.run('DELETE FROM thoughts_fts');
   });
 }

@@ -16,6 +16,7 @@ import { startSelection } from '@/lib/selection';
 import { titleOf } from '@/lib/text';
 
 import { ActionSheet, type SheetOption } from './ActionSheet';
+import { NotebookSheet } from './NotebookSheet';
 import { count, M } from '@/lib/usage';
 
 const Ctx = createContext<(t: Thought) => void>(() => {});
@@ -34,6 +35,7 @@ export function ThoughtMenuProvider({ children }: { children: ReactNode }) {
   const [thought, setThought] = useState<Thought | null>(null);
   const [visible, setVisible] = useState(false);
   const [assistants, setAssistants] = useState<Assistant[]>([]);
+  const [moving, setMoving] = useState<Thought | null>(null);
 
   useEffect(() => {
     void installedAssistants().then(setAssistants);
@@ -76,6 +78,7 @@ export function ThoughtMenuProvider({ children }: { children: ReactNode }) {
       { label: 'Select', icon: 'check-circle', onPress: () => startSelection(t.id) },
       { label: 'Open', icon: 'arrow-up-right', onPress: () => router.push({ pathname: '/thought/[id]', params: { id: t.id } }) },
       ...todo,
+      { label: 'Move to notebook', icon: 'book', onPress: () => setTimeout(() => setMoving(t), 260) },
       { label: t.pinned ? 'Unpin' : 'Pin to the top of Today', icon: 'bookmark', onPress: () => void setPinned(db, t, !t.pinned) },
       t.recall_at
         ? { label: 'Stop bringing this back', icon: 'rotate-cw', onPress: () => void setRemember(db, t, false) }
@@ -103,6 +106,7 @@ export function ThoughtMenuProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={open}>
       {children}
       <ActionSheet visible={visible} title={thought ? titleOf(thought).slice(0, 60) : undefined} options={options} onClose={() => setVisible(false)} />
+      <NotebookSheet ids={moving ? [moving.id] : []} current={moving?.notebook_id} visible={moving !== null} onClose={() => setMoving(null)} />
     </Ctx.Provider>
   );
 }

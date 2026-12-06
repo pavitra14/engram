@@ -14,7 +14,7 @@ import { Extra, Group, Groups, Row, Section, SettingsSearch } from '@/components
 import { Header, Notice, Pill } from '@/components/ui';
 import * as repo from '@/db/repo';
 import { autoBackupFolder, chooseBackupFolder, exportFullBackup, exportMarkdown, importBackup, importNotes, stopAutoBackup } from '@/lib/backup';
-import { type Briefs, briefSettings, EVENINGS, MORNINGS, saveBriefSettings } from '@/lib/briefs';
+import { type Briefs, briefSettings, EVENINGS, MORNINGS, saveBriefSettings, SUGGESTED_EVENING, timeLabel } from '@/lib/briefs';
 import { canLock, confirmItIsYou, LOCK_DELAYS, type LockSetting, lockSetting, saveLockSetting } from '@/lib/lock';
 import { allowed as notificationsAllowed } from '@/lib/reminders';
 import { ASK_SIZE_NOTE, prepareAsk, removeAsk, restoreAsk, useAskState } from '@/lib/ask';
@@ -25,7 +25,9 @@ import { loadSamples } from '@/lib/samples';
 import { MODEL_SIZE_NOTE, useSemanticState } from '@/lib/semantic';
 import { disableSmartLinking, enableSmartLinking } from '@/lib/smart';
 import { canTranscribeOnDevice, SPEECH_LANGS, speechLang } from '@/lib/useVoice';
-import { ACCENT_NAMES, ACCENTS, type AppearanceSetting, type, useTheme } from '@/theme';
+import { THEMES, type, useTheme } from '@/theme';
+import { AccentPicker, ThemePicker } from '@/components/ThemePicker';
+import { noteFont as noteFontById } from '@/lib/noteFonts';
 import { NoteFontPicker } from '@/components/NoteFontPicker';
 import { count as countUse, M, previewUsage, readUsageAnswer, setUsage, type UsageAnswer } from '@/lib/usage';
 import { describe } from '@/lib/usage.logic';
@@ -33,6 +35,7 @@ import { checkForUpdate, lastChecked, readUpdatesAnswer, setUpdates, startUpdate
 import { relativeTime } from '@/lib/text';
 import { parseTodayOrder, type TodayOrder } from '@/lib/today.logic';
 import { showToast } from '@/lib/toast';
+import { useNotebooks } from '@/lib/notebooks';
 
 function Segments<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   const { c } = useTheme();
@@ -77,15 +80,9 @@ async function packInstalled(locale: string): Promise<boolean | null> {
   }
 }
 
-const APPEARANCES: { value: AppearanceSetting; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'black', label: 'Black' },
-];
-
 export default function SettingsScreen() {
   const db = useDb();
-  const { c, appearance, setAppearance, accent, setAccent } = useTheme();
+  const { c, appearance, theme, noteFont } = useTheme();
   const insets = useSafeAreaInsets();
   const version = useDataVersion();
   const [lang, setLang] = useState<string | null>(null);
@@ -132,7 +129,8 @@ export default function SettingsScreen() {
   // Groups that are open are remembered between visits. A new install opens the first one.
   // A test link (?home=, ?smart=, ?metrics=) opens the group it changes.
   const [query, setQuery] = useState('');
-  const [opened, setOpened] = useState<string[]>(['look']);
+  const [opened, setOpened] = useState<string[]>([]);
+  const books = useNotebooks(db, { archived: true });
   const linked = params.home ? 'look' : params.smart ? 'smart' : params.metrics ? 'privacy' : null;
   useEffect(() => {
     void repo.getMeta(db, 'settings_open').then((v) => {
@@ -321,11 +319,11 @@ export default function SettingsScreen() {
       await saveBriefSettings(db, next);
       return null;
     });
-  const hour = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}`;
+  const hour = timeLabel;
   const chooseHour = (title: string, hours: number[], set: (h: number | null) => void) =>
     setChoice({
       title,
-      options: [...hours.map((h) => ({ label: `At ${hour(h)}`, onPress: () => set(h) })), { label: 'Off', icon: 'x' as const, onPress: () => set(null) }],
+      options: [...hours.map((h) => ({ label: `At ${hour(h)}${hours === EVENINGS && h === SUGGESTED_EVENING ? ' (suggested)' : ''}`, onPress: () => set(h) })), { label: 'Off', icon: 'x' as const, onPress: () => set(null) }],
     });
 
   const toggleLock = () =>
@@ -383,30 +381,67 @@ export default function SettingsScreen() {
     ]);
   };
 
+  // What each closed group says: how it is set right now, in plain words.
+  const onList = (items: [boolean, string][], none: string) => {
+    const on = items.filter(([v]) => v).map(([, w]) => w);
+    return on.length ? `${on.join(', ')}.` : none;
+  };
+  const homeLabel = HOME_VIEWS.find((h) => h.value === homeView)?.label ?? 'List';
+  const lookSummary = `${appearance === 'system' ? `Follow phone (${theme.label} now)` : theme.label} theme, ${noteFontById(noteFont).label} notes, ${homeLabel.toLowerCase()} home.`;
+  const captureSummary = onList(
+    [
+      [plainReminders, 'Reminders from plain words'],
+      [shake, 'shake to record'],
+      [briefs.sticky, 'quick-note notification'],
+      [briefs.morning != null, `morning brief at ${hour(briefs.morning ?? 8)}`],
+      [briefs.evening != null, `evening nudge at ${hour(briefs.evening ?? 18)}`],
+    ],
+    'Reminders, voice notes, shortcuts and daily notifications.',
+  ).replace(/^./, (x) => x.toUpperCase());
+  const smartSummary = onList(
+    [
+      [smart.status === 'ready', 'Linking by meaning'],
+      [translate, 'translation'],
+      [calendar, 'calendar'],
+    ],
+    'All off. Linking by meaning, translation and your calendar.',
+  ).replace(/^./, (x) => x.toUpperCase());
+  const privacySummary = `${lock.on ? 'App lock on' : 'App lock off'}, usage counts ${usage === 'yes' ? 'on' : 'off'}. Your notes stay on this phone.`;
+  const dataSummary = `${count} ${count === 1 ? 'thought' : 'thoughts'}${books && books.length ? ` in ${books.length} ${books.length === 1 ? 'notebook' : 'notebooks'} and Inbox` : ''}. ${backupTo.folder ? (backupTo.last ? `Backed up ${relativeTime(backupTo.last)}.` : 'Automatic backup is on.') : 'No automatic backup yet.'}`;
+
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40, gap: 26 }}>
         <Header title="Settings" back="Today" sub="Your notes stay on this phone" />
         <View style={{ paddingHorizontal: 24, gap: 26 }}>
           <SettingsSearch value={query} onChange={setQuery} />
+          {query ? null : (
+            <View style={[styles.hero, { backgroundColor: c.surface, borderColor: c.line }]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[type.display, { color: c.ink }]}>{count}</Text>
+                <Text style={[type.small, { color: c.soft }]}>{count === 1 ? 'thought' : 'thoughts'}, kept only on this phone</Text>
+              </View>
+              <View style={{ gap: 8, alignItems: 'flex-end' }}>
+                <Pill label={`${theme.label} theme`} onPress={() => setOpened((o) => (o.includes('look') ? o : [...o, 'look']))} />
+                <Pill
+                  label={backupTo.folder ? 'Backing up' : 'Set up a backup'}
+                  onPress={() => setOpened((o) => (o.includes('data') ? o : [...o, 'data']))}
+                />
+              </View>
+            </View>
+          )}
           <Notice text={status} />
           <Groups query={query}>
-            <Group id="look" title="Look and feel" sub="Theme, accent colour, home screen" open={opened.includes('look')} onToggle={toggleGroup} query={query}>
-              <Section title="Appearance" terms="theme dark light black mode system night">
+            <Group id="look" icon="droplet" tint={1} title="Look and feel" sub={lookSummary} open={opened.includes('look')} onToggle={toggleGroup} query={query}>
+              <Section title="Theme" terms={`appearance dark light black amoled mode system night colours ${THEMES.map((t) => t.label).join(' ')}`}>
                 <Extra>
-                  <Segments options={APPEARANCES} value={appearance} onChange={setAppearance} />
+                  <ThemePicker />
                 </Extra>
-                <Extra><Text style={[type.meta, { color: c.soft }]}>Black uses true black to save power on AMOLED screens. System follows your phone.</Text></Extra>
               </Section>
-              <Section title="Accent colour" terms="color button link">
+              <Section title="Accent colour" terms="color colour button link">
                 <Extra>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                    {ACCENT_NAMES.map((a) => (
-                      <Pill key={a} label={ACCENTS[a].label} selected={accent === a} onPress={() => setAccent(a)} />
-                    ))}
-                  </ScrollView>
+                  <AccentPicker />
                 </Extra>
-                <Extra><Text style={[type.meta, { color: c.soft }]}>The colour of buttons and links. Widgets and the app icon stay cobalt.</Text></Extra>
               </Section>
               <Section title="Note font" terms="font typeface serif sans inter source plex roboto newsreader text notes reading">
                 <Extra>
@@ -450,7 +485,7 @@ export default function SettingsScreen() {
                 </Text></Extra>
               </Section>
             </Group>
-            <Group id="capture" title="Capture" sub="Reminders, voice notes, shortcuts, daily briefs" open={opened.includes('capture')} onToggle={toggleGroup} query={query}>
+            <Group id="capture" icon="feather" tint={0} title="Capture" sub={captureSummary} open={opened.includes('capture')} onToggle={toggleGroup} query={query}>
               <Section title="Catching thoughts">
                 <View>
                   <Row
@@ -538,10 +573,14 @@ export default function SettingsScreen() {
                     onPress={() => chooseHour('Morning brief', MORNINGS, (h) => void changeBriefs({ ...briefs, morning: h }))}
                   />
                   <Row
-                    title="Evening wrap-up"
-                    sub={briefs.evening != null ? `At ${hour(briefs.evening)}: how much you saved today, and a nudge to pick out the to-dos.` : 'Off. A notification at the end of the day.'}
+                    title="Evening nudge"
+                    sub={
+                      briefs.evening != null
+                        ? `At ${hour(briefs.evening)}, once a day, never more: a prompt to jot down an idea, or how much you saved today. Speak starts a voice note. Stops by itself if you don't open Engram for a week.`
+                        : 'Off. A quiet reminder once an evening to jot down an idea.'
+                    }
                     action="Change"
-                    onPress={() => chooseHour('Evening wrap-up', EVENINGS, (h) => void changeBriefs({ ...briefs, evening: h }))}
+                    onPress={() => chooseHour('Evening nudge', EVENINGS, (h) => void changeBriefs({ ...briefs, evening: h }))}
                   />
                 </View>
                 <Extra><Text style={[type.meta, { color: c.soft }]}>
@@ -549,7 +588,7 @@ export default function SettingsScreen() {
                 </Text></Extra>
               </Section>
             </Group>
-            <Group id="smart" title="Smart features" sub="Linking by meaning, translation, calendar" open={opened.includes('smart')} onToggle={toggleGroup} query={query}>
+            <Group id="smart" icon="zap" tint={2} title="Smart features" sub={smartSummary} open={opened.includes('smart')} onToggle={toggleGroup} query={query}>
               <Section title="Linking by meaning">
                 <View>
                   <Row
@@ -633,7 +672,7 @@ export default function SettingsScreen() {
                 </View>
               </Section>
             </Group>
-            <Group id="privacy" title="Privacy and security" sub="App lock, usage counts, Engram Cloud" open={opened.includes('privacy')} onToggle={toggleGroup} query={query}>
+            <Group id="privacy" icon="shield" tint={4} title="Privacy and security" sub={privacySummary} open={opened.includes('privacy')} onToggle={toggleGroup} query={query}>
               <Section title="Privacy">
                 <View>
                   <Row
@@ -686,7 +725,19 @@ export default function SettingsScreen() {
                 </Section>
               ) : null}
             </Group>
-            <Group id="data" title="Your data" sub="Back up, restore, export, trash" open={opened.includes('data')} onToggle={toggleGroup} query={query}>
+            <Group id="data" icon="archive" tint={6} title="Your data" sub={dataSummary} open={opened.includes('data')} onToggle={toggleGroup} query={query}>
+              <Section title="Notebooks" terms="folders collections spaces organise inbox">
+                <Row
+                  title="Notebooks"
+                  sub={
+                    books && books.length
+                      ? `${books.length} ${books.length === 1 ? 'notebook' : 'notebooks'}: ${books.map((b) => b.name).slice(0, 3).join(', ')}${books.length > 3 ? ' and more' : ''}.`
+                      : 'Places you choose for related notes, like Work or Recipes. Notes with none stay in Inbox.'
+                  }
+                  action={books && books.length ? 'Manage' : 'Make one'}
+                  onPress={() => router.push('/notebooks')}
+                />
+              </Section>
               <Section title="Your thoughts">
                 <View>
                   <Row
@@ -757,7 +808,7 @@ export default function SettingsScreen() {
                 </View>
               </Section>
             </Group>
-            <Group id="help" title="Help and about" sub="The tour, new versions, privacy policy, contact" open={opened.includes('help')} onToggle={toggleGroup} query={query}>
+            <Group id="help" icon="help-circle" tint={5} title="Help and about" sub={`The tour, new versions, privacy policy and contact. Engram ${Constants.expoConfig?.version ?? ''}.`} open={opened.includes('help')} onToggle={toggleGroup} query={query}>
               <Section title="Help">
                 <View>
                   <Row title="The tour" sub="Five short pages on what Engram does and how to use it" action="Show" onPress={() => router.push('/tour')} />
@@ -828,6 +879,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10, borderTopWidth: 1 },
   action: { height: 48, minWidth: 92, paddingHorizontal: 18, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20, borderRadius: 24, borderWidth: 1 },
   segments: { flexDirection: 'row', gap: 6, padding: 4, borderRadius: 28, borderWidth: 1 },
   segment: { flex: 1, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });

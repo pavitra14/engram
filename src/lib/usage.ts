@@ -18,6 +18,7 @@ import { flagOn } from '@/cloud/flags';
 import type { Db } from '@/db/db';
 import * as repo from '@/db/repo';
 
+import { parseAppearance, parseNightTheme, resolveTheme } from '@/lib/themes';
 import {
   activeBucket,
   ageBucket,
@@ -91,8 +92,9 @@ export function appOpened(): void {
 
 async function settingsOn(d: Db): Promise<number[]> {
   const on: number[] = [];
-  const appearance = await repo.getMeta(d, 'appearance');
-  if (appearance === 'black' || ((appearance ?? 'system') === 'system' && Appearance.getColorScheme() === 'dark')) on.push(S.black);
+  // "A dark theme is in use", whichever one.
+  const theme = resolveTheme(parseAppearance(await repo.getMeta(d, 'appearance')), Appearance.getColorScheme() === 'dark', parseNightTheme(await repo.getMeta(d, 'night_theme')));
+  if (theme.dark) on.push(S.black);
   const home = await repo.getMeta(d, 'home_view');
   if (home === 'split') on.push(S.split);
   if (home === 'map') on.push(S.mapHome);

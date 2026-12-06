@@ -27,6 +27,7 @@ import { showToast } from '@/lib/toast';
 import { loadSamples } from '@/lib/samples';
 import { questionFor, streak, weekOf } from '@/lib/habits';
 import { useContentWidth } from '@/lib/layout';
+import { inFilter, type NotebookFilter, setCaptureNotebook, useNotebooks } from '@/lib/notebooks';
 import { daySections, inTodayOrder, latestNote, parseTodayOrder, type TodayOrder } from '@/lib/today.logic';
 import { daysAgo, longDate, timeOfDay, titleOf, when } from '@/lib/text';
 import { font, type, useTheme } from '@/theme';
@@ -150,8 +151,18 @@ export default function HomeScreen() {
     }, [db]),
   );
 
-  const sections = useMemo(() => daySections(brain?.thoughts ?? [], order), [brain, order]);
-  const latest = useMemo(() => latestNote(brain?.thoughts ?? [], order), [brain, order]);
+  // Notebooks (#15): a row of chips to filter Today, shown only once a notebook exists.
+  const notebooks = useNotebooks(db);
+  const [picked, setPicked] = useState<NotebookFilter>('all');
+  const known = useMemo(() => new Set((notebooks ?? []).map((b) => b.id)), [notebooks]);
+  const filter: NotebookFilter = picked === 'all' || picked === 'inbox' || known.has(picked) ? picked : 'all';
+  // What is written on Today while filtered to a notebook goes into it.
+  useEffect(() => {
+    setCaptureNotebook(filter === 'all' || filter === 'inbox' ? null : filter);
+  }, [filter]);
+  const shown = useMemo(() => (brain?.thoughts ?? []).filter((t) => inFilter(t, filter, known)), [brain, filter, known]);
+  const sections = useMemo(() => daySections(shown, order), [shown, order]);
+  const latest = useMemo(() => latestNote(shown, order), [shown, order]);
 
   // When a new note becomes the latest (just written, or just edited with "Last edited first"),
   // go back to the top so it is on the first screen.
@@ -209,6 +220,25 @@ export default function HomeScreen() {
         {brain.groups.map((g) => (
           <Pill key={g.id} tone={g.tone} label={`${g.name}, ${g.members.length}`} onPress={() => router.push({ pathname: '/group/[id]', params: { id: g.id } })} />
         ))}
+      </ScrollView>
+    ) : null;
+
+  const notebookChips =
+    notebooks && notebooks.length > 0 ? (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groups} accessibilityLabel="Show notes from">
+        <Pill label="All" selected={filter === 'all'} onPress={() => setPicked('all')} />
+        <Pill label="Inbox" icon="inbox" selected={filter === 'inbox'} onPress={() => setPicked('inbox')} />
+        {notebooks.map((b) => (
+          <Pill
+            key={b.id}
+            tone={b.color}
+            icon={filter === b.id ? 'check' : 'book'}
+            label={`${b.name}, ${b.count}`}
+            selected={filter === b.id}
+            onPress={() => setPicked(filter === b.id ? 'all' : b.id)}
+          />
+        ))}
+        <Pill label="Notebooks" icon="book-open" onPress={() => router.push('/notebooks')} />
       </ScrollView>
     ) : null;
 
@@ -483,6 +513,7 @@ export default function HomeScreen() {
           <View style={{ gap: 20, paddingBottom: 8 }}>
             {split ? null : header}
             {split ? null : groupPills}
+            {notebookChips}
             {latestRow(false)}
             {agenda}
           </View>
@@ -498,7 +529,16 @@ export default function HomeScreen() {
             onPress={() => router.push({ pathname: '/thought/[id]', params: { id: item.id } })}
           />
         )}
-        ListEmptyComponent={emptyState}
+        ListEmptyComponent={
+          emptyState ??
+          (filter !== 'all' ? (
+            <Text style={[type.body, styles.empty, { color: c.soft }]}>
+              {filter === 'inbox'
+                ? 'Inbox is empty: every note is in a notebook.'
+                : `Nothing in ${notebooks?.find((b) => b.id === filter)?.name ?? 'this notebook'} yet. What you write here goes into it.`}
+            </Text>
+          ) : undefined)
+        }
       />
       <CaptureBar clipboard />
       <UsageQuestion />

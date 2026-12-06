@@ -39,6 +39,8 @@ Two themes share one set of token names (`src/theme.tsx`).
 
 **Black** is true black so AMOLED pixels switch off. Text is off-white to avoid glare, and the accent is lighter because cobalt is too dim on black. Depth comes from the `surface` tone and borders; there are no shadows in either theme.
 
+**Themes (0.12, D68).** Beside Light and Black there are Sepia, High contrast, Dark (graphite) and Midnight, all in `src/lib/themes.ts` with the same token names. Each theme's group colours use the hues below at its own lightness and chroma. "Follow phone" uses Light by day and the chosen dark theme at night.
+
 **Group colours** are eight hues at one lightness and chroma, so no group looks more important than another: fills at `oklch(0.93 0.04 h)` with borders at `oklch(0.72 0.09 h)` in light, `oklch(0.25 0.05 h)` and `oklch(0.52 0.09 h)` in black, for hues 75, 285, 185, 20, 140, 240, 330, 105. Groups take colours in size order.
 
 Contrast (WCAG): `ink` on `bg` 16:1 light, 17:1 black. `soft` 5.8:1 light, 8.7:1 black. `accent` on `bg` 7.5:1 light, 9.1:1 black. `faint` is 3.6:1 in light and is used only at 24 pt and above or for placeholders.

@@ -42,12 +42,14 @@ launch
 # A new install opens on the tour.
 sleep 25; shot 01-tour
 tap 900 2290; sleep 2; shot 01b-tour-page-2
-# Then three questions. Linking by meaning: the test says "Not now" (left button), so the
+# Then four questions. Linking by meaning: the test says "Not now" (left button), so the
 # before-and-after meaning check below still starts from off. New versions: "No thanks",
 # so CI never asks GitHub.
 for _ in 1 2 3 4; do tap 900 2290; sleep 2; done; shot 01c-tour-meaning-question
 tap 300 2290; sleep 2; shot 01d-tour-updates-question
-tap 300 2290; sleep 2; shot 01e-tour-usage-question
+# Evening nudge (0.12): "Not now", so the test never asks for notifications here.
+tap 300 2290; sleep 2; shot 01e-tour-nudge-question
+tap 300 2290; sleep 2; shot 01f-tour-usage-question
 # The last page asks about usage counts. The test answers no in Settings, so CI never sends any.
 open "engram://settings?metrics=off"; sleep 5
 

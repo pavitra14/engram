@@ -121,9 +121,21 @@ async function noticeRepeat(db: Db, t: Thought): Promise<void> {
   });
 }
 
+/**
+ * The notebook new notes go into (#15): the one being looked at (a notebook screen, or
+ * Today filtered to one), otherwise null for Inbox. Set by those screens.
+ */
+let captureInto: string | null = null;
+export const captureNotebook = (): string | null => captureInto;
+export function setCaptureNotebook(id: string | null): void {
+  captureInto = id;
+}
+
 /** Save first, then link. Capture never waits on anything slower than one insert. */
 export async function capture(db: Db, input: NewThought, { quiet = false }: { quiet?: boolean } = {}): Promise<Thought> {
-  const thought = await repo.insertThought(db, input);
+  // A note says where it goes when it knows (a duplicate, an import); otherwise it goes where the person is looking.
+  const notebook_id = input.notebook_id !== undefined ? input.notebook_id : input.source === 'import' ? null : captureInto;
+  const thought = await repo.insertThought(db, { ...input, notebook_id });
   try {
     await readMarks(db, thought.id, thought.title, thought.body);
     await relink(db, thought.id);

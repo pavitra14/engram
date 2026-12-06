@@ -12,16 +12,19 @@ import { Platform } from 'react-native';
 import type { Db } from '@/db/db';
 import * as repo from '@/db/repo';
 
+import { eveningNudge, nextAt, nextEvenings, NUDGE_DAYS } from './briefs.logic';
 import { questionFor } from './habits';
 import { titleOf } from './text';
 
 export type Briefs = { morning: number | null; evening: number | null; sticky: boolean };
 export const MORNINGS = [6, 7, 8, 9];
-export const EVENINGS = [19, 20, 21, 22];
+export { EVENINGS, SUGGESTED_EVENING, timeLabel } from './briefs.logic';
 export const SPEAK = 'speak';
 const QUIET = 'quiet';
 const STICKY_ID = 'engram-quick-note';
 const IDS = { morning: 'engram-morning', evening: 'engram-evening' };
+/** One alarm per evening for the coming week, so the nudge keeps coming even if Engram is not opened. */
+const eveningId = (i: number) => `engram-evening-${i}`;
 
 export async function briefSettings(db: Db): Promise<Briefs> {
   try {
@@ -38,12 +41,6 @@ export async function saveBriefSettings(db: Db, b: Briefs): Promise<void> {
   await refreshBriefs(db);
 }
 
-const nextAt = (hour: number, now: number) => {
-  const d = new Date(now);
-  d.setHours(hour, 0, 0, 0);
-  if (d.getTime() <= now + 60_000) d.setDate(d.getDate() + 1);
-  return d.getTime();
-};
 const startOfDay = (ts: number) => {
   const d = new Date(ts);
   d.setHours(0, 0, 0, 0);
@@ -77,6 +74,7 @@ export async function refreshBriefs(db: Db): Promise<void> {
     const b = await briefSettings(db);
     await Notifications.cancelScheduledNotificationAsync(IDS.morning).catch(() => {});
     await Notifications.cancelScheduledNotificationAsync(IDS.evening).catch(() => {});
+    for (let i = 0; i < NUDGE_DAYS; i++) await Notifications.cancelScheduledNotificationAsync(eveningId(i)).catch(() => {});
     const ok = await may();
     if (!ok || (!b.sticky && b.morning == null && b.evening == null)) {
       if (!b.sticky) await Notifications.dismissNotificationAsync(STICKY_ID).catch(() => {});
@@ -94,19 +92,26 @@ export async function refreshBriefs(db: Db): Promise<void> {
         trigger: { type: SchedulableTriggerInputTypes.DATE, date: at, channelId: QUIET },
       });
     }
+    if (b.sticky || b.evening != null) {
+      await Notifications.setNotificationCategoryAsync('quick', [{ identifier: SPEAK, buttonTitle: 'Speak' }]).catch(() => {});
+    }
     if (b.evening != null) {
-      const at = nextAt(b.evening, now);
-      const from = startOfDay(at);
-      const saved = (await repo.listThoughts(db, { limit: 200 })).filter((t) => t.created_at >= from).length;
-      const body = saved > 0 ? `You saved ${saved} ${saved === 1 ? 'thing' : 'things'} today. Any to-dos in them?` : 'Anything from today worth writing down?';
-      await Notifications.scheduleNotificationAsync({
-        identifier: IDS.evening,
-        content: { title: 'Before the day ends', body, data: { open: saved > 0 ? '/' : '/compose' } },
-        trigger: { type: SchedulableTriggerInputTypes.DATE, date: at, channelId: QUIET },
-      });
+      // The evening nudge: the next seven evenings, each its own alarm. Opening Engram
+      // schedules the week again; if it is not opened, the nudges stop after a week.
+      const today = startOfDay(now);
+      const savedToday = (await repo.listThoughts(db, { limit: 200 })).filter((t) => t.created_at >= today).length;
+      const evenings = nextEvenings(b.evening, now);
+      for (let i = 0; i < evenings.length; i++) {
+        const at = evenings[i];
+        const n = eveningNudge(startOfDay(at) === today ? savedToday : 0, at);
+        await Notifications.scheduleNotificationAsync({
+          identifier: eveningId(i),
+          content: { title: n.title, body: n.body, data: { open: n.open }, categoryIdentifier: 'quick' },
+          trigger: { type: SchedulableTriggerInputTypes.DATE, date: at, channelId: QUIET },
+        });
+      }
     }
     if (b.sticky) {
-      await Notifications.setNotificationCategoryAsync('quick', [{ identifier: SPEAK, buttonTitle: 'Speak' }]).catch(() => {});
       const shown = await Notifications.getPresentedNotificationsAsync().catch(() => []);
       if (!shown.some((n) => n.request.identifier === STICKY_ID)) {
         await Notifications.scheduleNotificationAsync({

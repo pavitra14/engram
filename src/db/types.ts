@@ -43,6 +43,8 @@ export type Thought = {
   focus_min: number | null;
   /** The end of the last day a repeating reminder may come back on; null means it never stops. Phone-only. */
   repeat_until: number | null;
+  /** The notebook it is kept in; null, or a notebook that no longer exists, means Inbox. Phone-only. */
+  notebook_id: string | null;
   /** Words read from a picture on this phone. */
   seen_text?: string | null;
   /** The language this note was written in, when Engram has translated it; with its English title and body. */
@@ -93,4 +95,17 @@ export type NewThought = {
   list?: Thought['list'];
   focus_min?: number | null;
   repeat_until?: number | null;
+  notebook_id?: string | null;
+};
+
+/** A notebook the person made (#15). `count` is its notes not in the trash. */
+export type Notebook = {
+  id: string;
+  name: string;
+  color: number;
+  position: number;
+  archived_at: number | null;
+  created_at: number;
+  updated_at: number;
+  count: number;
 };

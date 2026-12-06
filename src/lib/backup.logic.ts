@@ -5,7 +5,7 @@
  */
 import type { Db } from '@/db/db';
 import * as repo from '@/db/repo';
-import type { Link, Thought } from '@/db/types';
+import type { Link, Notebook, Thought } from '@/db/types';
 
 export type Backup = {
   app: 'engram';
@@ -14,14 +14,23 @@ export type Backup = {
   thoughts: Thought[];
   links: Link[];
   tags: { thought_id: string; name: string }[];
+  /** Since 0.12. Older backups have none, and their notes restore into Inbox. */
+  notebooks?: Omit<Notebook, 'count'>[];
 };
 
-/** Everything in the database a backup carries: notes (the trash included), links and tags. */
+/** Everything in the database a backup carries: notes (the trash included), links, tags and notebooks. */
 export async function makeBackup(db: Db, now: number = Date.now()): Promise<Backup> {
-  const [live, trash, links, tags] = await Promise.all([repo.listThoughts(db, { limit: 100000 }), repo.listTrash(db), repo.listLinks(db), repo.allTagPairs(db)]);
+  const [live, trash, links, tags, books] = await Promise.all([
+    repo.listThoughts(db, { limit: 100000 }),
+    repo.listTrash(db),
+    repo.listLinks(db),
+    repo.allTagPairs(db),
+    repo.listNotebooks(db, { archived: true }),
+  ]);
   // The alarm id belongs to this phone and means nothing on another.
   const thoughts = [...live, ...trash].map((t) => ({ ...t, notif_id: null }));
-  return { app: 'engram', version: 1, exported_at: now, thoughts, links, tags };
+  const notebooks = books.map(({ count: _count, ...n }) => n);
+  return { app: 'engram', version: 1, exported_at: now, thoughts, links, tags, notebooks };
 }
 
 /** The file's own name, from the end of its path. */
@@ -63,6 +72,8 @@ export async function restoreBackup(db: Db, data: Backup, fileFor: (t: Thought) 
   let files = 0;
   const ids: string[] = [];
   const present = new Set<string>();
+  // Notebooks first, so restored notes land in them. A note whose notebook is missing reads as Inbox.
+  if (Array.isArray(data.notebooks)) await repo.insertNotebooks(db, data.notebooks);
   for (const t of data.thoughts) {
     if (!t?.id || !t.kind) continue;
     if (await repo.getThought(db, t.id)) {

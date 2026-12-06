@@ -13,12 +13,14 @@ import { MODEL_SIZE_NOTE } from '@/lib/semantic';
 import { enableSmartLinking } from '@/lib/smart';
 import { ASK_UPDATES_TITLE, askUpdatesBody, setUpdates, updateChannel } from '@/lib/updates';
 import { setUsage } from '@/lib/usage';
+import { briefSettings, saveBriefSettings, SUGGESTED_EVENING, timeLabel } from '@/lib/briefs';
+import { allowed as notificationsAllowed } from '@/lib/reminders';
 import { ASK_BODY, ASK_TITLE } from '@/lib/usage.logic';
 import { font, type, useTheme } from '@/theme';
 
 /**
  * The first-run tour: five pages, each showing a small piece of the real
- * interface and saying what it is for, then three questions: whether to link notes
+ * interface and saying what it is for, then four questions: whether to link notes
  * by meaning (a model download), whether to hear about new versions, and whether
  * to share anonymous usage counts.
  * Nothing is turned on unless the person says yes. Shown once; Settings can show it again.
@@ -159,6 +161,20 @@ export default function TourScreen() {
       ),
     },
     {
+      title: 'A nudge in the evening?',
+      body: `Once a day at ${timeLabel(SUGGESTED_EVENING)}, a quiet notification asks if anything is on your mind, so ideas don't slip away. Never more than once a day, and it stops by itself if you stop using Engram. You can change the time in Settings.`,
+      art: card(
+        <View style={{ gap: 10 }}>
+          <Text style={[type.meta, { color: c.soft }]}>{timeLabel(SUGGESTED_EVENING)}</Text>
+          <Text style={{ fontFamily: font.serifMedium, fontSize: 20, color: c.ink }}>Had an idea today? Catch it before it slips away.</Text>
+          <View style={styles.check}>
+            <Feather name="mic" size={16} color={c.accent} />
+            <Text style={[type.meta, { color: c.soft }]}>Tap to write, or Speak</Text>
+          </View>
+        </View>,
+      ),
+    },
+    {
       title: ASK_TITLE,
       body: ASK_BODY,
       art: card(
@@ -179,8 +195,9 @@ export default function TourScreen() {
   ];
 
   const last = page === pages.length - 1;
-  const meaningPage = page === pages.length - 3;
-  const updatesPage = page === pages.length - 2;
+  const meaningPage = page === pages.length - 4;
+  const updatesPage = page === pages.length - 3;
+  const nudgePage = page === pages.length - 2;
   const forward = () => {
     pager.current?.scrollTo({ x: (page + 1) * width, animated: true });
     setPage(page + 1);
@@ -192,6 +209,17 @@ export default function TourScreen() {
   };
   const chooseUpdates = (on: boolean) => {
     void setUpdates(db, on);
+    forward();
+  };
+  // Yes asks for notifications; if they are refused, nothing is scheduled and Settings says why.
+  const chooseNudge = (on: boolean) => {
+    if (on) {
+      void (async () => {
+        if (!(await notificationsAllowed())) return;
+        const b = await briefSettings(db);
+        await saveBriefSettings(db, { ...b, evening: SUGGESTED_EVENING });
+      })();
+    }
     forward();
   };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)));
@@ -229,6 +257,11 @@ export default function TourScreen() {
         <View style={[styles.foot, styles.choice]}>
           <Button title="No thanks" style={{ flex: 1 }} onPress={() => chooseUpdates(false)} />
           <Button title="Tell me" tone="solid" style={{ flex: 1 }} onPress={() => chooseUpdates(true)} />
+        </View>
+      ) : nudgePage ? (
+        <View style={[styles.foot, styles.choice]}>
+          <Button title="Not now" style={{ flex: 1 }} onPress={() => chooseNudge(false)} />
+          <Button title="Remind me" tone="solid" style={{ flex: 1 }} onPress={() => chooseNudge(true)} />
         </View>
       ) : last ? (
         // The question's own answers take the whole row, so neither is squeezed.

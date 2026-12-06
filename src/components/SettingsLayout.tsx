@@ -8,6 +8,7 @@ import {
   Children,
   createContext,
   isValidElement,
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
   useContext,
@@ -49,6 +50,29 @@ export function Row({
   const { c } = useTheme();
   const f = useContext(FilterContext);
   if (!f.showAll && !matches(`${title} ${sub}`, f.query)) return null;
+  // An on/off setting is drawn as a switch, and the whole row flips it.
+  if (action === "Turn on" || action === "Turn off") {
+    const on = action === "Turn off";
+    const shown = sub.replace(/^(On|Off)\.\s*/, "");
+    return (
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: on }}
+        accessibilityLabel={title}
+        accessibilityHint={shown || undefined}
+        onPress={onPress}
+        style={({ pressed }) => [styles.row, { borderTopColor: c.rule, opacity: pressed ? 0.7 : 1 }]}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[type.bodyStrong, { color: c.ink }]}>{title}</Text>
+          {shown ? <Text style={[type.meta, { color: c.soft }]}>{shown}</Text> : null}
+        </View>
+        <View style={[styles.track, { backgroundColor: on ? c.accent : c.line }]}>
+          <View style={[styles.thumb, { backgroundColor: on ? c.onAccent : c.surface, alignSelf: on ? "flex-end" : "flex-start" }]} />
+        </View>
+      </Pressable>
+    );
+  }
   return (
     <View style={[styles.row, { borderTopColor: c.rule }]}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -62,7 +86,7 @@ export function Row({
         style={({ pressed }) => [
           styles.action,
           {
-            backgroundColor: c.surface,
+            backgroundColor: c.bg,
             borderColor: c.line,
             opacity: pressed ? 0.6 : 1,
           },
@@ -148,6 +172,8 @@ export function Group({
   id,
   title,
   sub,
+  icon,
+  tint = 0,
   open,
   onToggle,
   query,
@@ -155,7 +181,11 @@ export function Group({
 }: {
   id: string;
   title: string;
+  /** What is in the group, or how it is set right now, shown while it is closed. */
   sub: string;
+  icon: ComponentProps<typeof Feather>["name"];
+  /** Which of the theme's group colours the icon sits on. */
+  tint?: number;
   open: boolean;
   onToggle: (id: string) => void;
   query: string;
@@ -167,7 +197,7 @@ export function Group({
   const shown = searching || open;
   return (
     <View
-      style={[styles.group, { borderColor: c.line, backgroundColor: c.bg }]}
+      style={[styles.group, { borderColor: shown ? c.line : c.rule, backgroundColor: c.surface }]}
     >
       <Pressable
         accessibilityRole="button"
@@ -183,6 +213,17 @@ export function Group({
           { opacity: pressed ? 0.6 : 1 },
         ]}
       >
+        <View
+          style={[
+            styles.icon,
+            {
+              backgroundColor: c.groupFill[tint % c.groupFill.length],
+              borderColor: c.groupLine[tint % c.groupLine.length],
+            },
+          ]}
+        >
+          <Feather name={icon} size={20} color={c.groupText} />
+        </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text
             style={[
@@ -193,7 +234,7 @@ export function Group({
             {title}
           </Text>
           {shown ? null : (
-            <Text style={[type.meta, { color: c.soft }]} numberOfLines={1}>
+            <Text style={[type.meta, { color: c.soft }]} numberOfLines={2}>
               {sub}
             </Text>
           )}
@@ -318,14 +359,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  group: { borderWidth: 1, borderRadius: 20, overflow: "hidden" },
+  group: { borderWidth: 1, borderRadius: 24, overflow: "hidden" },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  track: {
+    width: 52,
+    height: 32,
+    borderRadius: 16,
+    padding: 3,
+    justifyContent: "center",
+  },
+  thumb: { width: 26, height: 26, borderRadius: 13 },
   groupHead: {
-    minHeight: 64,
+    minHeight: 72,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   groupBody: { paddingHorizontal: 18, paddingBottom: 18, gap: 26 },
   field: {

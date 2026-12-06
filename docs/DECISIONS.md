@@ -392,3 +392,19 @@ Issue #47. "Not saved" used to clear the share and give no reason, so a tester h
 ## D67. The camera no longer crops (0.12)
 
 Issue #48. Cropping a quick capture is rarely wanted, and the crop screen (`ExpoCropImageActivity`) uses Android 15's deprecated window-colour calls that Play flags. Text reading works on the whole picture. Bring cropping back only if testers ask.
+
+## D68. Themes are one list, checked for contrast (0.12)
+
+The owner asked (6 Dec 2026) for more of the commonly used themes beside Light and Black, in a system that takes new ones easily. `src/lib/themes.ts` holds them all: Light, Sepia, High contrast, Dark (graphite), Black (AMOLED) and Midnight. A theme is base colours plus the lightness and chroma of its group colours, which keep DESIGN.md's eight hues; Node checks fail any theme whose text, soft text, danger, group text or any accent falls below WCAG AA (7:1 for ink). "Follow phone" picks Light by day and a chosen dark theme at night, so a person who likes Midnight still gets day and night switching. Accents keep their light and dark pairs; widgets stay as they were (light or dark only).
+
+## D69. Settings: summaries and switches, same search (0.12)
+
+The owner asked for Settings to be more engaging and easier to understand. Rather than new pages, the groups stay (search depends on them) but each shows an icon and how it is set right now, they all start closed so the screen reads as an overview, and on/off rows became switches. Theme choice is visual.
+
+## D70. One evening notification, a week ahead (0.12)
+
+Issue #25. Two evening notifications would be noise, so the wrap-up became the evening nudge (issue's recommendation 1): idea prompt on empty days, the saved count on days with notes. It is scheduled seven evenings ahead so it still comes when Engram is not opened, and stops after a week so lapsed people are not nagged. Off until chosen; offered once in the tour; permission is asked only on yes. Not counted in usage metrics.
+
+## D71. Notebooks: one per note, local, chips only once used (0.12)
+
+Issue #15, built with the issue's recommended answers: one notebook per note (tags already cover many-to-many), no nesting, local only like pins and projects (sync needs its own migration later), chips on Today only after the first notebook so Today is unchanged for people who never make one, new notes go into the notebook being looked at and otherwise Inbox, named "Notebooks", and to-dos belong to notebooks like any note. Notebook colours are the theme's group colours, so every theme keeps them readable.

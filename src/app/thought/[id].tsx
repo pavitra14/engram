@@ -38,6 +38,8 @@ import { clampSeek, nextSpeed, speedLabel } from '@/lib/voice.logic';
 import { clock, dueLabel, endOfDay, fileSize, hostOf, repeatLabel, repeatSummary, when } from '@/lib/text';
 import { font, kindLabel, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
+import { NotebookSheet } from '@/components/NotebookSheet';
+import { useNotebooks } from '@/lib/notebooks';
 
 /** "Written 4 months earlier. " for a linked note that is much older than this one, so old thinking stands out. */
 function earlier(theirs: number, mine: number): string {
@@ -161,6 +163,8 @@ export default function ThoughtScreen() {
   const { c, note: noteType } = useTheme();
   const insets = useSafeAreaInsets();
   const brain = useBrain(db);
+  const notebooks = useNotebooks(db, { archived: true });
+  const [choosingBook, setChoosingBook] = useState(false);
 
   const [thought, setThought] = useState<Thought | null | undefined>(undefined);
   const [body, setBody] = useState('');
@@ -416,6 +420,7 @@ export default function ThoughtScreen() {
   const todoLabel = thought.done_at ? 'Done' : thought.remind_at ? dueLabel(thought.remind_at) : thought.todo ? 'On your to-do list' : 'To do';
   const hasFile = (thought.kind === 'video' || thought.kind === 'file') && !!thought.media_path;
 
+  const notebook = notebooks?.find((b) => b.id === thought.notebook_id) ?? null;
   const me = { id, text: `${titleNow} ${body}`, url: thought.url, tags: tags.map((t) => t.name) };
 
   return (
@@ -612,6 +617,14 @@ export default function ThoughtScreen() {
             selected={thought.todo === 1 && !thought.done_at}
             onPress={() => setMenu('todo')}
           />
+          {notebooks && notebooks.length > 0 ? (
+            <Pill
+              icon={notebook ? 'book' : 'inbox'}
+              tone={notebook ? notebook.color : undefined}
+              label={notebook ? notebook.name : 'Inbox'}
+              onPress={() => setChoosingBook(true)}
+            />
+          ) : null}
           {group ? (
             <Pill tone={group.tone} label={`In ${group.name}`} onPress={() => router.push({ pathname: '/group/[id]', params: { id: group.id } })} />
           ) : null}
@@ -773,6 +786,7 @@ export default function ThoughtScreen() {
         </View>
       </ScrollView>
       {inBody ? <FormatBar active={active} onFormat={(k) => editor.current?.format(k)} /> : null}
+      <NotebookSheet ids={[id]} current={thought.notebook_id} visible={choosingBook} onClose={() => setChoosingBook(false)} />
       <ActionSheet
         visible={menu !== null}
         title={menu === 'todo' ? 'To do' : menu === 'repeat' ? 'Repeat this reminder' : menu === 'until' ? 'How long?' : undefined}

@@ -33,6 +33,8 @@ import { joinParagraphs, MAX_TEXT, type OcrLine, paragraphsFromBlocks, paragraph
 import { runSummary, translateArgs } from '../src/lib/translate';
 import { channelFor, checkDue, CHECK_EVERY_MS, compareVersions, newerRelease, parseVersion, plainNotes } from '../src/lib/updates.logic';
 import { parseWhen } from '../src/lib/when';
+import { eveningNudge, EVENINGS, IDEA_PROMPTS, nextAt, nextEvenings, timeLabel } from '../src/lib/briefs.logic';
+import { ACCENT_NAMES, contrast, oklchToHex, paletteFor, parseAppearance, parseNightTheme, resolveTheme, THEMES } from '../src/lib/themes';
 import { daySections, inTodayOrder, latestNote, parseTodayOrder, touchedAt } from '../src/lib/today.logic';
 import { activeBucket, ageBucket, buildMessage, CAP, daysActiveIn, describe, localDay, notesBucket, plan, rememberDay } from '../src/lib/usage.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
@@ -1040,6 +1042,8 @@ async function backupChecks(): Promise<void> {
   await repo.trashThought(a, 'r');
   await repo.addTag(a, 'q', 'money');
   await repo.upsertLink(a, 'p', 'q', 'manual', 1);
+  const work = await repo.createNotebook(a, 'Work', 2, 'nb-work');
+  await repo.setNotebook(a, ['q'], work.id);
 
   const backup = parseBackup(JSON.stringify(await makeBackup(a, 5)));
   assert.equal(backup.thoughts.length, 3, 'the trash is in the backup too');
@@ -1061,7 +1065,7 @@ async function backupChecks(): Promise<void> {
   assert.deepEqual(asked, ['p'], 'only notes with a file ask for one');
   const q = (await repo.getThought(b, 'q'))!;
   const before = (await repo.getThought(a, 'q'))!;
-  for (const k of ['todo', 'remind_at', 'repeat', 'priority', 'done_at', 'pinned', 'recall_step', 'recall_at', 'list', 'focus_min', 'repeat_until', 'created_at'] as const) {
+  for (const k of ['todo', 'remind_at', 'repeat', 'priority', 'done_at', 'pinned', 'recall_step', 'recall_at', 'list', 'focus_min', 'repeat_until', 'notebook_id', 'created_at'] as const) {
     assert.deepEqual(q[k], before[k], `${k} survives a backup and restore`);
   }
   assert.equal(q.notif_id, null, 'a new alarm is made on the restoring phone, not copied');
@@ -1069,6 +1073,13 @@ async function backupChecks(): Promise<void> {
   assert.equal((await repo.getThought(b, 'p'))!.media_path, 'file:///new/x.png');
   assert.deepEqual((await repo.tagsOf(b, 'q')).map((t) => t.name), ['money']);
   assert.equal((await repo.listLinks(b)).length, 1);
+  assert.deepEqual((await repo.listNotebooks(b)).map((n) => [n.name, n.color, n.count]), [['Work', 2, 1]], 'notebooks come back with their notes');
+  // A backup from before notebooks restores into Inbox.
+  const old = { ...backup, notebooks: undefined, thoughts: backup.thoughts.map((t) => ({ ...t, id: `old-${t.id}`, notebook_id: undefined as unknown as null })) };
+  const c3 = nodeDb();
+  await repo.prepare(c3);
+  await restoreBackup(c3, old, async () => null);
+  assert.equal((await repo.getThought(c3, 'old-q'))!.notebook_id, null);
   // Restoring twice adds nothing.
   assert.deepEqual(await restoreBackup(b, backup, async () => null), { added: 0, skipped: 3, files: 0, ids: [] });
 }
@@ -1186,6 +1197,84 @@ async function usageChecks(): Promise<void> {
   assert.match(localDay(Date.now()), /^\d{4}-\d{2}-\d{2}$/);
 }
 
+async function notebookChecks(): Promise<void> {
+  const d = nodeDb();
+  await repo.prepare(d);
+  for (const id of ['a', 'b', 'c']) await repo.insertThought(d, { id, kind: 'text', title: id, body: '', created_at: 1 });
+  const work = await repo.createNotebook(d, '  Work ', 0);
+  const trip = await repo.createNotebook(d, 'Trip to Goa', 3);
+  assert.equal(work.name, 'Work');
+  assert.deepEqual((await repo.listNotebooks(d)).map((n) => n.name), ['Work', 'Trip to Goa']);
+  await repo.setNotebook(d, ['a', 'b'], work.id);
+  await repo.setNotebook(d, ['c'], trip.id);
+  await repo.trashThought(d, 'b');
+  assert.deepEqual((await repo.listNotebooks(d)).map((n) => n.count), [1, 1], 'counts leave out the trash');
+  const before = (await repo.getThought(d, 'a'))!.updated_at;
+  await repo.setNotebook(d, ['a'], trip.id);
+  assert.equal((await repo.getThought(d, 'a'))!.updated_at, before, 'moving a note is not editing it');
+  assert.equal(await repo.outboxCount(d), 0, "notebooks are not sent to the cloud");
+  await repo.moveNotebook(d, trip.id, -1);
+  assert.deepEqual((await repo.listNotebooks(d)).map((n) => n.name), ['Trip to Goa', 'Work']);
+  await repo.updateNotebook(d, work.id, { name: 'Office', color: 5, archived: true });
+  assert.deepEqual((await repo.listNotebooks(d)).map((n) => n.name), ['Trip to Goa'], 'archived notebooks are hidden');
+  assert.equal((await repo.listNotebooks(d, { archived: true })).find((n) => n.id === work.id)?.name, 'Office');
+  const gone = (await repo.deleteNotebook(d, trip.id))!;
+  assert.deepEqual(gone.ids.sort(), ['a', 'c']);
+  assert.equal((await repo.getThought(d, 'a'))!.notebook_id, null, 'deleting a notebook moves its notes to Inbox');
+  await repo.restoreNotebook(d, gone.notebook, gone.ids);
+  assert.equal((await repo.getThought(d, 'c'))!.notebook_id, trip.id, 'Undo puts them back');
+  assert.equal((await repo.listNotebooks(d))[0].count, 2);
+}
+
+function nudgeChecks(): void {
+  assert.deepEqual([18, 18.5, 19].map(timeLabel), ['6 pm', '6:30 pm', '7 pm']);
+  assert.ok(EVENINGS.includes(18) && EVENINGS.includes(18.5));
+  const afternoon = new Date(2026, 11, 6, 15, 0).getTime();
+  const first = new Date(nextAt(18.5, afternoon));
+  assert.deepEqual([first.getDate(), first.getHours(), first.getMinutes()], [6, 18, 30]);
+  const late = new Date(2026, 11, 6, 21, 0).getTime();
+  assert.equal(new Date(nextAt(18.5, late)).getDate(), 7);
+  const week = nextEvenings(18.5, afternoon);
+  assert.equal(week.length, 7);
+  assert.deepEqual(week.map((t) => new Date(t).getDate()), [6, 7, 8, 9, 10, 11, 12]);
+  assert.ok(week.every((t) => new Date(t).getHours() === 18 && new Date(t).getMinutes() === 30));
+  assert.equal(new Set(week.map((t) => eveningNudge(0, t).body)).size, IDEA_PROMPTS.length, 'prompts turn over by day');
+  assert.equal(eveningNudge(0, week[0]).open, '/compose');
+  const saved = eveningNudge(2, week[0]);
+  assert.equal(saved.open, '/');
+  assert.match(saved.body, /You saved 2 things today/);
+}
+
+function themeChecks(): void {
+  // The recipe reproduces DESIGN.md's light group colours closely.
+  assert.equal(oklchToHex(0.93, 0.04, 75).slice(0, 3), '#F8');
+  const ids = new Set<string>();
+  for (const t of THEMES) {
+    assert.ok(!ids.has(t.id), `theme ${t.id} listed twice`);
+    ids.add(t.id);
+    const p = t.palette;
+    assert.ok(contrast(p.ink, p.bg) >= 7, `${t.id}: ink on bg ${contrast(p.ink, p.bg).toFixed(1)}`);
+    assert.ok(contrast(p.ink, p.surface) >= 7, `${t.id}: ink on surface`);
+    assert.ok(contrast(p.soft, p.bg) >= 4.5, `${t.id}: soft on bg ${contrast(p.soft, p.bg).toFixed(1)}`);
+    assert.ok(contrast(p.danger, p.bg) >= 4.5, `${t.id}: danger on bg`);
+    assert.ok(contrast(p.onInk, p.ink) >= 7, `${t.id}: onInk on ink`);
+    assert.equal(p.groupFill.length, 8);
+    for (let i = 0; i < 8; i++) assert.ok(contrast(p.groupText, p.groupFill[i]) >= 4.5, `${t.id}: group text on fill ${i}`);
+    for (const a of ACCENT_NAMES) {
+      const q = paletteFor(t, a);
+      assert.ok(contrast(q.accent, q.bg) >= 4.5, `${t.id}/${a}: accent on bg ${contrast(q.accent, q.bg).toFixed(1)}`);
+      assert.ok(contrast(q.onAccent, q.accent) >= 4.5, `${t.id}/${a}: text on accent`);
+    }
+  }
+  assert.equal(parseAppearance('sepia'), 'sepia');
+  assert.equal(parseAppearance('nope'), 'system');
+  assert.equal(parseNightTheme('light'), 'black');
+  assert.equal(parseNightTheme('midnight'), 'midnight');
+  assert.equal(resolveTheme('system', true, 'midnight').id, 'midnight');
+  assert.equal(resolveTheme('system', false, 'midnight').id, 'light');
+  assert.equal(resolveTheme('black', false).id, 'black');
+}
+
 function todayChecks(): void {
   const day = 86_400_000;
   const now = new Date(2026, 11, 6, 12).getTime();
@@ -1220,6 +1309,9 @@ function shareInChecks(): void {
 databaseChecks()
   .then(shareInChecks)
   .then(todayChecks)
+  .then(themeChecks)
+  .then(nudgeChecks)
+  .then(notebookChecks)
   .then(cloudChecks)
   .then(localChecks)
   .then(backupChecks)

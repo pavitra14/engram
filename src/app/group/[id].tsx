@@ -20,6 +20,8 @@ import type { Thought } from '@/db/types';
 import { useBrain } from '@/lib/brain';
 import { htmlToText, when } from '@/lib/text';
 import { font, type, useTheme } from '@/theme';
+import { notebookFromGroup } from '@/lib/notebooks';
+import { showToast } from '@/lib/toast';
 
 /**
  * One group's thoughts. The id is a group id, or "loose" for thoughts that
@@ -69,6 +71,16 @@ export default function GroupScreen() {
           onPress: () => {
             void pickDateTime(project?.due_at ?? Date.now() + 7 * 86_400_000).then((at) => {
               if (at) void updateProject(db, group, { due_at: at });
+            });
+          },
+        },
+        {
+          label: 'Make this a notebook',
+          icon: 'book',
+          onPress: () => {
+            void notebookFromGroup(db, project?.name ?? group.name, group.members, group.tone).then((n) => {
+              showToast(`Made a notebook, ${n.name}, with ${group.members.length} notes. The group still forms by itself.`);
+              router.push({ pathname: '/notebook/[id]', params: { id: n.id } });
             });
           },
         },

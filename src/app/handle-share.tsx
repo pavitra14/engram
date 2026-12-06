@@ -26,6 +26,8 @@ import { firstUrl, titleOf } from '@/lib/text';
 import { font, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
 import { centred } from '@/lib/layout';
+import { NotebookSheet } from '@/components/NotebookSheet';
+import { useNotebooks } from '@/lib/notebooks';
 
 type State =
   | { phase: 'saving' }
@@ -100,6 +102,8 @@ export default function HandleShareScreen() {
   const [sharedPayloads] = useState<SharePayload[]>(() => getSharedPayloads());
   const [state, setState] = useState<State>({ phase: 'saving' });
   const [stay, setStay] = useState(false);
+  const books = useNotebooks(db);
+  const [choosingBook, setChoosingBook] = useState(false);
   const handled = useRef(false);
 
   /**
@@ -281,6 +285,20 @@ export default function HandleShareScreen() {
               </Text>
               <Text style={[type.small, { color: c.soft }]}>{state.where}</Text>
             </View>
+            {books && books.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint="Choose a notebook for this"
+                onPress={() => {
+                  setStay(true);
+                  setChoosingBook(true);
+                }}
+                style={styles.instead}>
+                <Text style={[type.smallStrong, { color: c.accent }]}>
+                  {`In ${books.find((b) => b.id === state.first.notebook_id)?.name ?? 'Inbox'}. Change notebook`}
+                </Text>
+              </Pressable>
+            ) : null}
             {state.missed ? (
               <Text style={[type.small, { color: c.soft }]}>
                 {`The ${state.missed.word} itself was not saved. ${state.missed.reason}`}
@@ -335,6 +353,21 @@ export default function HandleShareScreen() {
           <Text style={[type.title, { color: c.soft }]}>Saving</Text>
         )}
       </Animated.View>
+      {state.phase === 'saved' ? (
+        <NotebookSheet
+          ids={state.all.map((t) => t.id)}
+          current={state.first.notebook_id}
+          visible={choosingBook}
+          onClose={() => {
+            setChoosingBook(false);
+            // Show where it went now.
+            void Promise.all(state.all.map((t) => repo.getThought(db, t.id))).then((rows) => {
+              const all = rows.filter((t): t is Thought => !!t);
+              if (all.length) setState({ ...state, first: all[0], all });
+            });
+          }}
+        />
+      ) : null}
     </Animated.View>
   );
 }
