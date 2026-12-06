@@ -3,7 +3,9 @@ name: Android
 # Speed notes (see docs/CI.md):
 #  - Changes that only touch documents do not start a run.
 #  - A push to main builds one APK (x86_64, for the emulator test). The phone APK
-#    (arm64) is built only for a release, or when a run is started by hand.
+#    (arm64) is built only for a release, or when a run is started by hand, in its own
+#    job that runs beside the emulator build and test.
+#  - ccache keeps compiled C++ between runs (.github/actions/setup).
 #  - Set the repository variable ENGRAM_RUNNER to the label of your own runner
 #    (for example "self-hosted") and the build job runs there, keeping its
 #    Gradle and C++ caches between runs. Pull requests always use GitHub's runners.
@@ -44,19 +46,9 @@ jobs:
         with:
           # On your own runner, keep node_modules and the previous build so the next one is incremental.
           clean: ${{ !vars.ENGRAM_RUNNER || github.event_name == 'pull_request' }}
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          # Release branches read and write the cache too, not only main.
-          cache-read-only: false
-      - run: npm ci
+          ccache-key: ccache-x86_64
       - name: Typecheck, lint and logic checks
         run: |
           npm run typecheck
@@ -88,13 +80,54 @@ jobs:
           # Expect uses-feature-not-required for screen.portrait and wifi (issue #12).
           AAPT2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
           "$AAPT2" dump badging ../out/engram-x86_64.apk | grep -E "uses-feature|uses-implied-feature|uses-permission" | tee ../out/features-and-permissions.txt || true
+      - name: C++ compile cache hits
+        run: ccache -s || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engram-apk
+          path: |
+            out/*.apk
+            out/*.txt
+          if-no-files-found: error
+
+  phone:
+    name: Build the phone APK and Play bundle (arm64)
+    # Only for a release or a run started by hand. It runs beside the emulator build and test
+    # instead of after them in the same job, which took about 8 minutes off every release.
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ vars.ENGRAM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      KEYSTORE_B64: ${{ secrets.ENGRAM_KEYSTORE_BASE64 }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          clean: ${{ !vars.ENGRAM_RUNNER }}
+      - uses: ./.github/actions/setup
+        with:
+          ccache-key: ccache-arm64
+      - name: Set up the release signing key
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          # The key comes from repository secrets and is written outside the checkout.
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/engram-release.jks"
+          {
+            echo "ENGRAM_KEYSTORE_PATH=$RUNNER_TEMP/engram-release.jks"
+            echo "ENGRAM_KEYSTORE_PASSWORD=${{ secrets.ENGRAM_KEYSTORE_PASSWORD }}"
+            echo "ENGRAM_KEY_ALIAS=${{ secrets.ENGRAM_KEY_ALIAS }}"
+            echo "ENGRAM_KEY_PASSWORD=${{ secrets.ENGRAM_KEY_PASSWORD }}"
+          } >> "$GITHUB_ENV"
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
       - name: Build the phone APK and the Play bundle (arm64)
-        if: env.RELEASING == 'true'
         working-directory: android
         run: |
           # One retry: the runner's download of the Android NDK sometimes arrives corrupt.
           ./gradlew assembleRelease bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a \
             || { echo "The build failed; trying once more."; ./gradlew assembleRelease bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a; }
+          mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk ../out/engram.apk
           echo "Permissions in the merged manifest (check against the Play Console declarations):"
           grep -ho 'uses-permission[^>]*android:name="[^"]*"' app/build/intermediates/merged_manifests/release*/AndroidManifest.xml | sed 's/.*name="//;s/"//' | sort -u || true
@@ -111,9 +144,11 @@ jobs:
           "$APKSIGNER" verify --print-certs ../out/engram.apk | grep -i "certificate DN\|SHA-256" || true
           echo "Signer of the Play bundle:"
           keytool -printcert -jarfile ../out/engram.aab | grep -i "Owner:\|SHA256:" || true
+      - name: C++ compile cache hits
+        run: ccache -s || true
       - uses: actions/upload-artifact@v4
         with:
-          name: engram-apk
+          name: engram-phone
           path: |
             out/*.apk
             out/*.aab
@@ -176,7 +211,7 @@ jobs:
     name: Publish GitHub release
     # Runs for a pushed tag (v1.2.3) or a pushed branch named release/v1.2.3.
     if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')
-    needs: [build, smoke]
+    needs: [phone, smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -184,7 +219,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: engram-apk
+          name: engram-phone
           path: out
       - name: Create the release
         env:
@@ -210,7 +245,7 @@ jobs:
     name: Upload to Google Play closed testing
     # Same refs as the release. A failure here never touches the GitHub release, which is a separate job.
     if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')
-    needs: [build, smoke]
+    needs: [phone, smoke]
     runs-on: ubuntu-latest
     continue-on-error: true
     env:
@@ -222,7 +257,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: engram-apk
+          name: engram-phone
           path: out
       - uses: actions/setup-node@v4
         with:

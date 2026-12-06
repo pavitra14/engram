@@ -1,0 +1,44 @@
+name: Set up the build tools
+description: Node with the npm cache, JDK 17, Gradle with its caches, ccache for the C++ of React Native, then npm ci.
+inputs:
+  ccache-key:
+    description: Names the C++ compile cache. One per CPU architecture, so the two builds do not overwrite each other.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        # Release branches read and write the cache too, not only main.
+        cache-read-only: false
+    # Gradle's build cache does not keep compiled C++, so React Native and each native library
+    # were compiled from scratch on every run. ccache keeps the compiled files between runs.
+    - uses: hendrikmuhs/ccache-action@v1.2
+      with:
+        key: ${{ inputs.ccache-key }}
+        max-size: 1G
+    - name: Send CMake's compiler calls through ccache
+      shell: bash
+      run: |
+        {
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          # Paths under the checkout are hashed as relative paths.
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE"
+          echo "CCACHE_NOHASHDIR=true"
+          # The NDK may be freshly unpacked on each run, so identify the compiler by its version, not its file time.
+          echo "CCACHE_COMPILERCHECK=%compiler% --version"
+          # Codegen writes headers during the build; their new file times must not stop cache hits.
+          echo "CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime,time_macros,pch_defines"
+        } >> "$GITHUB_ENV"
+        ccache -z
+    - run: npm ci
+      shell: bash

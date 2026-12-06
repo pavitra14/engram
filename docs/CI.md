@@ -1,6 +1,6 @@
 # Builds
 
-`.github/workflows/android.yml` runs three jobs: **build** (checks, then the APK), **smoke** (installs the APK on an emulator and walks through the app), and **release** (publishes the APK).
+`.github/workflows/android.yml` runs these jobs: **build** (checks, then the x86_64 APK for the emulator), **phone** (the arm64 APK and Play bundle, only for a release or a run started by hand), **smoke** (installs the emulator APK and walks through the app), **release** (publishes the phone APK) and **play** (uploads the bundle to closed testing). The shared setup (Node, Java, Gradle, ccache, `npm ci`) is in `.github/actions/setup`.
 
 ## What makes a run slow
 
@@ -13,14 +13,32 @@ From runs on GitHub's free Linux runners in November 2026, when every push built
 
 A GitHub runner starts empty every time, so the C++ of React Native and of each native library is compiled from scratch on every run. That is most of the build job.
 
+## Timings, December 2026
+
+| Run | Build | Phone | Smoke | Whole run |
+|---|---|---|---|---|
+| Push to `main` (6 Dec) | 7.3 min (Gradle 5.7) | not run | 12 min | 19.5 min |
+| Release, before the phone job was split out (6 Dec) | 18 min (x86_64 8.3, then arm64 7.6) | in build | 12.6 min | 31 min |
+
+In the smoke job, setting up the emulator takes about 1.5 min (35 s of it downloading the system image) and booting 26 s; the walkthrough itself is about 10.5 min, of which about 8 min are fixed `sleep` waits in `scripts/smoke.sh`, including up to 5 min waiting for the language model.
+
 ## What is already done about it
 
 - **Document-only changes start no run.** Edits to `*.md` and `docs/**` are ignored.
 - **One APK per ordinary push.** A push to `main` builds only the x86_64 APK the emulator needs. The arm64 phone APK is built for a release, or when you start a run by hand (Actions, Android, Run workflow).
 - **Gradle's caches are kept** between runs (`gradle/actions/setup-gradle`, the Gradle build cache, parallel workers, more memory).
 - **A newer push cancels the older run** on the same branch.
+- **The phone build runs beside the emulator test** (Dec 2026). It used to run after the x86_64 build in the same job, so the emulator test waited for both. A release should now take about the emulator path alone, roughly 21 min instead of 31.
+- **Compiled C++ is kept between runs** with ccache (Dec 2026), one cache per CPU architecture. Gradle's build cache does not keep CMake output, so React Native, Reanimated, op-sqlite and ExecuTorch were compiled from scratch every run. The build log prints the hit rate after each build ("C++ compile cache hits"). Expected saving: 1 to 2 min per build once the cache is warm; not yet measured.
+- **Shallow clone:** `actions/checkout` already fetches one commit by default.
 
-Building one APK on ordinary pushes should take several minutes off the build job; this has not been measured yet. Releases still build both APKs.
+## Ideas looked at and not taken (Dec 2026)
+
+- **Splitting lint and tests into their own job:** they take about 20 s; a separate job would spend longer installing packages than it saves.
+- **Caching an emulator snapshot:** would save under a minute (the system image download and boot), adds a large cache that competes with Gradle's, and changes how the emulator starts in a test that has been sensitive to it. The bigger lever in the smoke job is replacing fixed sleeps with waits for what the step needs.
+- **Docker layer caching:** nothing is built in Docker.
+- **Skipping the release's emulator test when `main` already passed on the same commit:** main pushes usually carry `[skip ci]`, so the same commit is rarely tested twice.
+
 
 ## Skipping a run
 

@@ -127,6 +127,10 @@ Opt-in usage counts, designed with the owner in chat (D53, `docs/METRICS.md`). T
 - Settings, Privacy: switch on and off; What's sent.
 - With the flag on and counts on: the previous day's row appears in `usage.daily`.
 
+## Faster CI (6 Dec 2026)
+
+The arm64 phone APK and Play bundle now build in their own `phone` job beside the emulator build and test, instead of after the x86_64 build in the same job; release and Play read its `engram-phone` artifact. C++ is cached between runs with ccache (`.github/actions/setup`, shared by both build jobs). Expected: a release drops from about 31 to about 21 min; ordinary runs save 1 to 2 min once ccache is warm. Timings and the ideas not taken are in `docs/CI.md`. **Not verified:** pushed with `[skip ci]`; no run has used the new workflow yet. A manual run on `main` exercises both build jobs and the emulator test without publishing anything.
+
 ## Uploading to Google Play from CI (6 Dec 2026, after 0.12)
 
 Release runs now upload the signed AAB to Play's closed testing track (`alpha`, or the `PLAY_TRACK` variable) with the notes in `docs/whatsnew.txt` (`<en-US>` blocks, 500 characters each), through `scripts/play.mjs` and the `PLAY_SERVICE_ACCOUNT_JSON` secret. The job is separate from the GitHub release and cannot fail it. **Not verified:** never run against Play; the owner asked not to test it yet. The first release after 0.12 is the test. Check the closed test's track name in Play Console (Testing, Closed testing) and set `PLAY_TRACK` if it is not `alpha`. Details: `docs/PLAY.md`, "Uploading from CI".
