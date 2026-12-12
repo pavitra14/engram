@@ -18,7 +18,7 @@ tap_label() {
   local found="" i
   for i in 1 2 3 4; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-    found=$(adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 \
+    found=$(adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep -iE "(text|content-desc)=\"$1\"" | head -1 \
       | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')
     [ -n "$found" ] && break
     sleep 2
@@ -26,6 +26,16 @@ tap_label() {
   if [ -z "$found" ]; then echo "not found: $1"; return 0; fi
   read -r x1 y1 x2 y2 <<<"$found"
   adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+}
+# Swipes up until an element whose text or description is exactly $1 is on screen.
+scroll_to() {
+  local i
+  for i in 1 2 3 4 5 6; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep -qiE "(text|content-desc)=\"$1\"" && return 0
+    adb shell input swipe 540 1700 540 1000 400; sleep 2
+  done
+  echo "not found: $1"
 }
 launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 
@@ -239,11 +249,11 @@ tap_label "More actions"; sleep 2
 tap_label "Version history"; sleep 4; shot 42-version-history
 adb shell input keyevent 4; sleep 3
 tap_label "Sourdough"; sleep 5
-adb shell input swipe 540 1900 540 700 400; sleep 2; shot 43-links-here
+scroll_to "Weekend baking"; shot 43-links-here
 open "engram://search?q=Sunday"; sleep 5; shot 44-search-found-in
 # The slash menu and the link picker, in a note that is then thrown away.
 open "engram://compose?title=Trip%20to%20Goa"; sleep 5
-adb shell input text "/"; sleep 2; shot 45-slash-menu
+adb shell input text "/ta"; sleep 2; shot 45-slash-menu
 tap_label "Table"; sleep 3; shot 46-table
 adb shell input keyevent 66; sleep 1
 adb shell input text "[["; sleep 3; shot 47-link-picker
@@ -252,9 +262,9 @@ tap_label "Discard"; sleep 2
 open "engram://daily"; sleep 6; shot 48-daily-note
 open "engram://move"; sleep 4; shot 49-move-your-notes
 open "engram://settings?open=privacy"; sleep 5
-adb shell input swipe 540 1900 540 900 400; sleep 2; shot 50-settings-encryption
+scroll_to "Notes are encrypted on this phone"; shot 50-settings-encryption
 open "engram://settings?open=data"; sleep 5
-adb shell input swipe 540 1900 540 900 400; sleep 2; shot 51-settings-google-backup
+scroll_to "Back up to your Google account"; shot 51-settings-google-backup
 open "engram://"; sleep 3
 
 # The phone switches to dark while Engram has no screen open. On return it must follow, in true black.
