@@ -688,6 +688,15 @@ export async function mentioning(db: Db, title: string): Promise<Thought[]> {
   );
 }
 
+/** Live notes whose title or words contain `title` anywhere. The caller keeps the whole-word ones. */
+export async function mentionsOf(db: Db, title: string, limit = 200): Promise<Thought[]> {
+  const t = title.trim().toLowerCase().replace(/[%_]/g, '');
+  if (!t) return [];
+  return tidyAll(
+    await db.all<Thought>(`SELECT ${COLS} FROM thoughts WHERE lower(body) LIKE ? AND trashed_at IS NULL ORDER BY created_at DESC LIMIT ?`, [`%${t}%`, limit]),
+  );
+}
+
 // ---------- words read from pictures ----------
 
 export async function saveImageText(db: Db, id: string, text: string): Promise<void> {

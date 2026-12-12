@@ -13,6 +13,8 @@ import { Feather } from '@expo/vector-icons';
 import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { Entry, entryMeta } from '@/components/Entry';
 import { KeyPoints } from '@/components/KeyPoints';
+import { Backlinks } from '@/components/Backlinks';
+import { linksTo } from '@/lib/backlinks.logic';
 import { FormatBar, NoteEditor, type NoteEditorHandle, type NoteValue } from '@/components/NoteEditor';
 import { Button, KindGlyph, Pill, RoundButton } from '@/components/ui';
 import * as repo from '@/db/repo';
@@ -174,6 +176,7 @@ export default function ThoughtScreen() {
   const [tagDraft, setTagDraft] = useState<string | null>(null);
   const [tagIdeas, setTagIdeas] = useState<string[]>([]);
   const [linking, setLinking] = useState(false);
+  const [relatedOpen, setRelatedOpen] = useState(false);
   const [linkQuery, setLinkQuery] = useState('');
   const [candidates, setCandidates] = useState<Thought[]>([]);
   const [menu, setMenu] = useState<'more' | 'todo' | 'repeat' | 'until' | null>(startMenu === 'todo' ? 'todo' : null);
@@ -392,6 +395,9 @@ export default function ThoughtScreen() {
       },
     },
   ];
+
+  // Notes joined by [[a title]] either way show as links; the rest are Engram's own finds.
+  const related = neighbours.filter((n) => !(titleNow.trim() && linksTo(n.body, titleNow)) && !(n.title && linksTo(body, n.title)));
 
   const moreOptions: SheetOption[] = [
     { label: thought.pinned ? 'Unpin' : 'Pin to the top of Today', icon: 'bookmark', onPress: () => void setPinned(db, thought, !thought.pinned) },
@@ -680,16 +686,25 @@ export default function ThoughtScreen() {
             : null}
         </View>
 
+        <Backlinks db={db} id={id} title={titleNow} />
+
         <View>
           <View style={styles.linksHead}>
-            <Text style={[type.labelStrong, { color: c.ink }]}>
-              {neighbours.length === 0 ? 'Linked thoughts' : `Linked thoughts, ${neighbours.length}`}
-            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: relatedOpen || linking }}
+              onPress={() => setRelatedOpen(!relatedOpen)}
+              style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}>
+              <Text style={[type.labelStrong, { color: c.ink }]}>
+                {related.length === 0 ? 'Related, found by Engram' : `Related, ${related.length}, found by Engram`}
+              </Text>
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={() => {
                 setLinking(!linking);
                 setLinkQuery('');
+                setRelatedOpen(true);
               }}
               hitSlop={8}
               style={styles.linkAnother}>
@@ -726,13 +741,13 @@ export default function ThoughtScreen() {
             </View>
           ) : null}
 
-          {neighbours.length === 0 && !linking ? (
+          {related.length === 0 && !linking && relatedOpen ? (
             <Text style={[type.small, { color: c.soft, paddingTop: 4 }]}>
               Nothing linked yet. Engram links thoughts that share words, a tag or a website, and you can link any two yourself.
             </Text>
           ) : null}
 
-          {neighbours.map((n) => (
+          {(relatedOpen ? related : []).map((n) => (
             <View key={n.id} style={[styles.neighbour, { borderTopColor: c.rule }]}>
               <View style={{ flex: 1, marginHorizontal: -24 }}>
                 <Entry

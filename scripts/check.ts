@@ -37,6 +37,7 @@ import { eveningNudge, EVENINGS, IDEA_PROMPTS, nextAt, nextEvenings, timeLabel }
 import { ACCENT_NAMES, contrast, oklchToHex, paletteFor, parseAppearance, parseNightTheme, resolveTheme, THEMES } from '../src/lib/themes';
 import { daySections, inTodayOrder, latestNote, parseTodayOrder, touchedAt } from '../src/lib/today.logic';
 import { activeBucket, ageBucket, buildMessage, CAP, daysActiveIn, describe, localDay, notesBucket, plan, rememberDay } from '../src/lib/usage.logic';
+import { contextAround, firstPlainMention, linkFirstMention, linksTo, plainMentions } from '../src/lib/backlinks.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
 import { dayLabel, daysAgo, dueBucket, dueLabel, fileSize, firstUrl, ftsQuery, highlightRuns, hostOf, htmlToText, isFormatted, looksEnglish, nearDuplicate, nextRepeat, nextRepeatUntil, endOfDay, repeatSummary, peopleIn, renameWikiLink, textToHtml, titleOf, wikiLinks } from '../src/lib/text';
 
@@ -1306,7 +1307,40 @@ function shareInChecks(): void {
   assert.deepEqual(copySources('content://ig/a', 'content://ig/a'), ['content://ig/a']);
 }
 
+async function backlinkChecks(): Promise<void> {
+  const ctx = contextAround('We met on Monday. Talked about [[Coogee walk]] and the tide. Then lunch.', 'Coogee walk');
+  assert.deepEqual(ctx, { before: 'Talked about ', match: 'Coogee walk', after: ' and the tide.' });
+  assert.deepEqual(contextAround('Plan the coogee walk soon', 'Coogee walk'), { before: 'Plan the ', match: 'coogee walk', after: ' soon' });
+  assert.equal(contextAround('Nothing here', 'Coogee walk'), null);
+  const long = contextAround(`${'a '.repeat(100)}Coogee walk${' b'.repeat(100)}`, 'Coogee walk', 60);
+  assert.ok(long && long.before.startsWith('…') && long.after.endsWith('…'));
+  assert.ok(linksTo('see [[coogee walk|the walk]]', 'Coogee walk'));
+  assert.ok(!linksTo('see coogee walk', 'Coogee walk'));
+  assert.equal(firstPlainMention('[[Trips]] and Trips', 'Trips'), 14);
+  assert.equal(firstPlainMention('Tripsy', 'Trips'), -1);
+  const notes = [
+    { id: 'self', title: 'Trips', body: 'Trips' },
+    { id: 'a', title: null, body: 'Booked for the trips list' },
+    { id: 'b', title: null, body: 'See [[Trips]]' },
+    { id: 'c', title: null, body: 'Tripster app' },
+  ];
+  assert.deepEqual(plainMentions(notes, 'Trips', 'self').map((n) => n.id), ['a']);
+  assert.deepEqual(plainMentions(notes, 'Ann', 'self'), []);
+  assert.deepEqual(linkFirstMention('Plan trips. More trips.', '<p>Plan <b>trips</b>. More trips.</p>', 'Trips'), {
+    text: 'Plan [[trips]]. More trips.',
+    html: '<p>Plan <b>[[trips]]</b>. More trips.</p>',
+  });
+  assert.deepEqual(linkFirstMention('no mention', null, 'Trips'), null);
+  const db = nodeDb();
+  await repo.prepare(db);
+  await repo.insertThought(db, { kind: 'text', title: 'Trips', body: 'x' });
+  await repo.insertThought(db, { kind: 'text', title: null, body: 'about trips again' });
+  await repo.insertThought(db, { kind: 'text', title: null, body: 'nothing' });
+  assert.equal((await repo.mentionsOf(db, 'Trips')).length, 1);
+}
+
 databaseChecks()
+  .then(backlinkChecks)
   .then(shareInChecks)
   .then(todayChecks)
   .then(themeChecks)
