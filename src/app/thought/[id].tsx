@@ -15,7 +15,11 @@ import { Entry, entryMeta } from '@/components/Entry';
 import { KeyPoints } from '@/components/KeyPoints';
 import { Backlinks } from '@/components/Backlinks';
 import { linksTo } from '@/lib/backlinks.logic';
-import { FormatBar, NoteEditor, type NoteEditorHandle, type NoteValue } from '@/components/NoteEditor';
+import { type EditorTrigger, NoteEditor, type NoteEditorHandle, type NoteValue } from '@/components/NoteEditor';
+import { EditorTools } from '@/components/EditorTools';
+import { useBodyBlocks } from '@/components/BodyBlocks';
+import { TableBlock } from '@/components/TableBlock';
+import { newTable, type NoteTable, parseTables, stringifyTables } from '@/lib/tables.logic';
 import { Button, KindGlyph, Pill, RoundButton } from '@/components/ui';
 import * as repo from '@/db/repo';
 import type { Tag, Thought } from '@/db/types';
@@ -23,9 +27,9 @@ import { useBrain } from '@/lib/brain';
 import { dataChanged } from '@/lib/bus';
 import { addToCalendar } from '@/lib/calendar';
 import { setPinned, setRemember } from '@/lib/actions';
-import { deleteForever, relink, removeThought, restoreThought, saveNote } from '@/lib/capture';
+import { capture, deleteForever, relink, removeThought, restoreThought, saveNote } from '@/lib/capture';
 import { startFocus } from '@/lib/focus';
-import { canReadPictures, readPicture } from '@/lib/ocr';
+import { canReadPictures, readPicture, wordsInPicture } from '@/lib/ocr';
 import { whyLinked } from '@/lib/linker';
 import { openFile } from '@/lib/open';
 import { type Assistant, chatWith, installedAssistants, planPrompt } from '@/lib/assistants';
@@ -37,7 +41,7 @@ import { dismissSuggestion, suggestFor } from '@/lib/suggest';
 import { duplicateNote, shareMarkdown, shareNote } from '@/lib/share';
 import { showToast } from '@/lib/toast';
 import { clampSeek, nextSpeed, speedLabel } from '@/lib/voice.logic';
-import { clock, dueLabel, endOfDay, fileSize, hostOf, repeatLabel, repeatSummary, when } from '@/lib/text';
+import { clock, dueLabel, endOfDay, fileSize, hostOf, repeatLabel, repeatSummary, when, wikiLinks } from '@/lib/text';
 import { font, kindLabel, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
 import { NotebookSheet } from '@/components/NotebookSheet';
@@ -191,6 +195,37 @@ export default function ThoughtScreen() {
   const latest = useRef<NoteValue>({ title: '', text: '', html: null });
   const [inBody, setInBody] = useState(false);
   const [active, setActive] = useState({});
+  const [trigger, setTrigger] = useState<EditorTrigger | null>(null);
+  // The note's tables (#56), kept here while they are edited and saved a moment after each change.
+  const [tables, setTablesNow] = useState<NoteTable[]>([]);
+  const tablesLoaded = useRef(false);
+  const tableTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tablesDraft = useRef<NoteTable[] | null>(null);
+  const flushTables = useCallback(() => {
+    if (tableTimer.current) clearTimeout(tableTimer.current);
+    tableTimer.current = null;
+    const next = tablesDraft.current;
+    tablesDraft.current = null;
+    if (next) void repo.setTables(db, id, stringifyTables(next));
+  }, [db, id]);
+  const changeTables = (next: NoteTable[]) => {
+    setTablesNow(next);
+    tablesDraft.current = next;
+    if (tableTimer.current) clearTimeout(tableTimer.current);
+    tableTimer.current = setTimeout(flushTables, 500);
+  };
+  useEffect(() => () => flushTables(), [flushTables]);
+  const blocks = useBodyBlocks({
+    editor,
+    onTable: () => changeTables([...tables, newTable()]),
+    onPicture: (uri) => {
+      // Words in a picture added to the body are kept with the note's other picture words.
+      void wordsInPicture(uri)
+        .then((words) => repo.appendImageText(db, id, words))
+        .then(() => dataChanged())
+        .catch(() => {});
+    },
+  });
 
   useEffect(() => {
     let live = true;
@@ -204,6 +239,10 @@ export default function ThoughtScreen() {
         saved.current = JSON.stringify(latest.current);
         setBody(t.body);
         setTitleNow(t.title ?? '');
+      }
+      if (!tablesLoaded.current) {
+        tablesLoaded.current = true;
+        setTablesNow(parseTables(t.tables));
       }
       const [g, n] = await Promise.all([repo.tagsOf(db, id), repo.neighboursOf(db, id)]);
       if (!live) return;
@@ -396,6 +435,27 @@ export default function ThoughtScreen() {
     },
   ];
 
+  // [[A title]] in the body opens that note, or offers to make it when there is none.
+  const openLink = async (name: string) => {
+    const target = await repo.findByTitle(db, name);
+    if (target) {
+      router.push({ pathname: '/thought/[id]', params: { id: target.id } });
+      return;
+    }
+    Alert.alert(`No note called “${name}”`, 'Make one now? It links back here.', [
+      { text: 'Not now', style: 'cancel' },
+      {
+        text: 'Make it',
+        onPress: async () => {
+          const made = await capture(db, { kind: 'text', title: name, body: '' }, { quiet: true });
+          await repo.upsertLink(db, id, made.id, 'manual', 1);
+          dataChanged();
+          router.push({ pathname: '/thought/[id]', params: { id: made.id } });
+        },
+      },
+    ]);
+  };
+
   // Notes joined by [[a title]] either way show as links; the rest are Engram's own finds.
   const related = neighbours.filter((n) => !(titleNow.trim() && linksTo(n.body, titleNow)) && !(n.title && linksTo(body, n.title)));
 
@@ -509,7 +569,21 @@ export default function ThoughtScreen() {
           onBlur={() => void commit()}
           onFocusBody={setInBody}
           onActive={setActive}
+          onTrigger={setTrigger}
         />
+
+        <TableBlock tables={tables} onChange={changeTables} />
+
+        {wikiLinks(body).length > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <Text style={[type.meta, { color: c.soft }]}>Links in this note</Text>
+            {wikiLinks(body)
+              .slice(0, 12)
+              .map((name) => (
+                <Pill key={name} label={name} icon="link" onPress={() => void openLink(name)} />
+              ))}
+          </View>
+        ) : null}
 
         {thought.kind === 'text' || thought.kind === 'voice' ? <KeyPoints text={body} /> : null}
 
@@ -528,7 +602,7 @@ export default function ThoughtScreen() {
         {thought.seen_text ? (
           <View style={{ gap: 6, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <Text style={[type.meta, { color: c.soft, flex: 1 }]}>Text in this picture, read on this phone</Text>
+              <Text style={[type.meta, { color: c.soft, flex: 1 }]}>{thought.kind === 'image' ? 'Text in this picture, read on this phone' : 'Text in the pictures in this note, read on this phone'}</Text>
               <Pressable accessibilityRole="button" onPress={() => void Clipboard.setStringAsync(thought.seen_text ?? '').then(() => setNote('Copied the text in the picture.'))} hitSlop={8} style={styles.linkAnother}>
                 <Text style={[type.smallStrong, { color: c.accent }]}>Copy</Text>
               </Pressable>
@@ -800,7 +874,8 @@ export default function ThoughtScreen() {
           ) : null}
         </View>
       </ScrollView>
-      {inBody ? <FormatBar active={active} onFormat={(k) => editor.current?.format(k)} /> : null}
+      {inBody ? <EditorTools editor={editor} trigger={trigger} selfId={id} active={active} onBlock={blocks.onBlock} /> : null}
+      {blocks.sheet}
       <NotebookSheet ids={[id]} current={thought.notebook_id} visible={choosingBook} onClose={() => setChoosingBook(false)} />
       <ActionSheet
         visible={menu !== null}

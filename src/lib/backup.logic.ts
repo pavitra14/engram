@@ -4,6 +4,7 @@
  * export-to-import round trip in Node.
  */
 import type { Db } from '@/db/db';
+import { movePictures, ownPictures } from './pictures.logic';
 import * as repo from '@/db/repo';
 import type { Link, Notebook, Thought } from '@/db/types';
 
@@ -66,7 +67,12 @@ export type Restored = { added: number; skipped: number; files: number; ids: str
  * `fileFor` puts a note's file into this phone's storage and returns its new
  * path, or null when the backup has no file for it.
  */
-export async function restoreBackup(db: Db, data: Backup, fileFor: (t: Thought) => Promise<string | null>): Promise<Restored> {
+export async function restoreBackup(
+  db: Db,
+  data: Backup,
+  fileFor: (t: Thought) => Promise<string | null>,
+  pictureFor?: (src: string) => Promise<string | null>,
+): Promise<Restored> {
   let added = 0;
   let skipped = 0;
   let files = 0;
@@ -81,7 +87,17 @@ export async function restoreBackup(db: Db, data: Backup, fileFor: (t: Thought) 
     } else {
       const media_path = t.media_path ? await fileFor(t) : null;
       if (media_path) files += 1;
-      await repo.insertThought(db, { ...t, media_path });
+      // Pictures inside the body point at where they were put back on this phone.
+      let body_html = t.body_html ?? null;
+      if (body_html && pictureFor) {
+        const moved = new Map<string, string>();
+        for (const src of ownPictures(body_html)) {
+          const next = await pictureFor(src);
+          if (next && next !== src) moved.set(src, next);
+        }
+        body_html = movePictures(body_html, moved);
+      }
+      await repo.insertThought(db, { ...t, media_path, body_html });
       added += 1;
       ids.push(t.id);
     }

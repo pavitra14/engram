@@ -38,6 +38,10 @@ import { ACCENT_NAMES, contrast, oklchToHex, paletteFor, parseAppearance, parseN
 import { daySections, inTodayOrder, latestNote, parseTodayOrder, touchedAt } from '../src/lib/today.logic';
 import { activeBucket, ageBucket, buildMessage, CAP, daysActiveIn, describe, localDay, notesBucket, plan, rememberDay } from '../src/lib/usage.logic';
 import { contextAround, firstPlainMention, linkFirstMention, linksTo, plainMentions } from '../src/lib/backlinks.logic';
+import { boldRuns, linkTrigger, newNoteTitle, rankLinks } from '../src/lib/linkpick.logic';
+import { matchSlash, occurrencesBefore, replaceSlashInHtml, slashTrigger, templateBody } from '../src/lib/slash.logic';
+import { addColumn, addRow, deleteColumn, deleteRow, extractMarkdownTables, newTable, parseCsv, parseTables, setCell, stringifyTables, tableToMarkdown, tablesToText } from '../src/lib/tables.logic';
+import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures } from '../src/lib/pictures.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
 import { dayLabel, daysAgo, dueBucket, dueLabel, fileSize, firstUrl, ftsQuery, highlightRuns, hostOf, htmlToText, isFormatted, looksEnglish, nearDuplicate, nextRepeat, nextRepeatUntil, endOfDay, repeatSummary, peopleIn, renameWikiLink, textToHtml, titleOf, wikiLinks } from '../src/lib/text';
 
@@ -1339,7 +1343,107 @@ async function backlinkChecks(): Promise<void> {
   assert.equal((await repo.mentionsOf(db, 'Trips')).length, 1);
 }
 
+async function editorChecks(): Promise<void> {
+  // [[ link picker
+  assert.deepEqual(linkTrigger('see [[Coo', 9), { start: 4, query: 'Coo' });
+  assert.deepEqual(linkTrigger('[[', 2), { start: 0, query: '' });
+  assert.equal(linkTrigger('see [[Coo]] ok', 14), null);
+  assert.equal(linkTrigger('see [[Coo\nnext', 14), null);
+  assert.equal(linkTrigger(`[[${'x'.repeat(61)}`, 63), null);
+  assert.equal(linkTrigger('see [x', 6), null);
+  const notes = [
+    { id: 'self', title: 'Coogee', body: '', created_at: 9 },
+    { id: 'a', title: 'Coogee walk', body: '', created_at: 1 },
+    { id: 'b', title: 'Walk to Coogee', body: '', created_at: 2 },
+    { id: 'c', title: 'coogee', body: '', created_at: 0 },
+    { id: 'd', title: 'Beach', body: 'swim at coogee', created_at: 5 },
+    { id: 'e', title: 'Coogee pool', body: '', created_at: 3, trashed_at: 4 },
+    { id: 'f', title: 'Other', body: 'nothing', created_at: 7 },
+  ];
+  assert.deepEqual(rankLinks(notes, 'Coogee', 'self').map((n) => n.id), ['c', 'a', 'b', 'd']);
+  assert.equal(rankLinks(notes, '', 'self').length, 5);
+  assert.deepEqual(rankLinks(notes, 'zz', 'self'), []);
+  assert.equal(newNoteTitle('  New   idea '), 'New idea');
+  assert.equal(newNoteTitle(' '), null);
+  assert.deepEqual(boldRuns('Walk to Coogee', 'coo'), [{ text: 'Walk to ', hit: false }, { text: 'Coo', hit: true }, { text: 'gee', hit: false }]);
+  // / menu
+  assert.deepEqual(slashTrigger('Hello\n/', 7), { start: 6, end: 7, filter: '' });
+  assert.deepEqual(slashTrigger('Hello\n/tab', 10), { start: 6, end: 10, filter: 'tab' });
+  assert.equal(slashTrigger('Hello /tab', 10), null, 'only at the start of a line');
+  assert.equal(slashTrigger('/tab le', 7), null, 'a space closes it');
+  assert.equal(slashTrigger('/tab\nmore', 2), null, 'caret must be at the end of the word');
+  assert.deepEqual(matchSlash('tab').map((i) => i.kind), ['table']);
+  assert.deepEqual(matchSlash('pic').map((i) => i.kind), ['picture']);
+  assert.equal(matchSlash('').length, 8);
+  assert.equal(matchSlash('zzz').length, 0);
+  assert.equal(occurrencesBefore('/h a /h b /h', '/h', 10), 2);
+  assert.equal(replaceSlashInHtml('<html><p>Hi</p><p>/head</p></html>', '/head', 0), '<html><p>Hi</p><br></html>');
+  assert.equal(replaceSlashInHtml('<html><p>/x</p><p>/x</p></html>', '/x', 1), '<html><p>/x</p><br></html>');
+  assert.equal(replaceSlashInHtml('<html><p>/t</p></html>', '/t', 0, '<h2>A</h2>'), '<html><h2>A</h2></html>');
+  assert.equal(replaceSlashInHtml('<html><p>/nope</p></html>', '/x', 0), null);
+  assert.equal(templateBody('<html><h2>A</h2></html>'), '<h2>A</h2>');
+  // tables
+  const t0 = newTable(2, 2);
+  let ts = setCell([t0], t0.id, 0, 0, 'Item');
+  ts = setCell(ts, t0.id, 1, 0, 'Milk');
+  ts = setCell(ts, t0.id, 1, 1, '2 | litres');
+  assert.equal(tablesToText(ts), 'Item | \nMilk | 2 | litres');
+  ts = addRow(ts, t0.id);
+  assert.equal(ts[0].rows.length, 3);
+  ts = addColumn(ts, t0.id, 0);
+  assert.deepEqual(ts[0].rows[1], ['Milk', '', '2 | litres']);
+  ts = deleteColumn(ts, t0.id, 1);
+  ts = deleteRow(ts, t0.id, 2);
+  assert.deepEqual(ts[0].rows, [['Item', ''], ['Milk', '2 | litres']]);
+  assert.deepEqual(parseTables(stringifyTables(ts)), ts);
+  assert.deepEqual(parseTables('nonsense'), []);
+  assert.deepEqual(parseTables('[{"id":"x","rows":[["a"],["b","c"]]}]'), [{ id: 'x', rows: [['a', ''], ['b', 'c']] }]);
+  assert.equal(stringifyTables([]), null);
+  assert.equal(deleteRow([{ id: 'z', rows: [['a']] }], 'z', 0).length, 0, 'the last row takes the table with it');
+  const md = tableToMarkdown(ts[0]);
+  assert.equal(md, '| Item |  |\n| --- | --- |\n| Milk | 2 \\| litres |');
+  const back = extractMarkdownTables(`Intro\n\n${md}\n\nAfter`);
+  assert.equal(back.rest, 'Intro\n\nAfter');
+  assert.deepEqual(back.tables[0].rows, ts[0].rows);
+  assert.deepEqual(parseCsv('Name,Qty\n"Eggs, large",12\n"Say ""hi""",\n'), [['Name', 'Qty'], ['Eggs, large', '12'], ['Say "hi"', '']]);
+  // Markdown export and import carry tables.
+  const out = noteToMarkdown({ title: 'Shop', body: 'list', body_html: null, url: null, created_at: 0, tags: [], links: [], tables: stringifyTables(ts) });
+  assert.ok(out.includes('| Milk | 2 \\| litres |'));
+  const imported = parseTextFile('Shop.md', out);
+  assert.deepEqual(imported?.tables?.[0].rows, ts[0].rows);
+  assert.ok(!imported?.body.includes('| Milk'));
+  // Table words are searchable, and a backup carries the column.
+  const db = nodeDb();
+  await repo.prepare(db);
+  await repo.insertThought(db, { id: 'tb', kind: 'text', title: 'Groceries', body: 'for the week', tables: stringifyTables(ts) });
+  assert.deepEqual((await repo.searchThoughts(db, 'litres')).map((t) => t.id), ['tb']);
+  const bk = await makeBackup(db);
+  const db2 = nodeDb();
+  await repo.prepare(db2);
+  await restoreBackup(db2, parseBackup(JSON.stringify(bk)), async () => null);
+  assert.deepEqual(parseTables((await repo.getThought(db2, 'tb'))!.tables), ts);
+  // pictures in a body
+  const html = '<html><p>a</p><img src="file:///data/files/media/x%201.jpg" width="320" height="240"/><img src="https://e.com/y.png"/><img src="file:///data/files/media/x%201.jpg"/></html>';
+  assert.deepEqual(bodyPictures(html), ['file:///data/files/media/x%201.jpg', 'https://e.com/y.png']);
+  assert.deepEqual(ownPictures(html), ['file:///data/files/media/x%201.jpg']);
+  assert.equal(bodyPictureKey('file:///data/files/media/x%201.jpg'), 'media/body/x 1.jpg');
+  assert.ok(movePictures(html, new Map([['file:///data/files/media/x%201.jpg', 'file:///new/media/x.jpg']])).includes('src="file:///new/media/x.jpg" width'));
+  assert.deepEqual(fitPicture(1000, 500), { width: 320, height: 160 });
+  assert.deepEqual(fitPicture(100, 50), { width: 100, height: 50 });
+  await repo.insertThought(db, { id: 'pic', kind: 'text', title: null, body: 'x', body_html: html });
+  const restored = nodeDb();
+  await repo.prepare(restored);
+  await restoreBackup(restored, parseBackup(JSON.stringify(await makeBackup(db))), async () => null, async (src) => (src.includes('x%201') ? 'file:///here/media/x 1.jpg' : null));
+  assert.equal(bodyPictures((await repo.getThought(restored, 'pic'))!.body_html)[0], 'file:///here/media/x 1.jpg');
+  assert.ok(await repo.pictureUsedElsewhere(db, 'file:///data/files/media/x%201.jpg', 'other'));
+  assert.ok(!(await repo.pictureUsedElsewhere(db, 'file:///data/files/media/x%201.jpg', 'pic')));
+  await repo.appendImageText(db, 'pic', 'first words');
+  await repo.appendImageText(db, 'pic', 'more words');
+  assert.equal((await repo.getThought(db, 'pic'))!.seen_text, 'first words\n\nmore words');
+}
+
 databaseChecks()
+  .then(editorChecks)
   .then(backlinkChecks)
   .then(shareInChecks)
   .then(todayChecks)

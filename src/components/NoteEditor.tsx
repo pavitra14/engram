@@ -3,6 +3,8 @@ import { type RefObject, useImperativeHandle, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EnrichedTextInput, type EnrichedTextInputInstance, type OnChangeStateEvent } from 'react-native-enriched-html';
 
+import { linkTrigger } from '@/lib/linkpick.logic';
+import { occurrencesBefore, replaceSlashInHtml, slashTrigger } from '@/lib/slash.logic';
 import { htmlToText, isFormatted, textToHtml } from '@/lib/text';
 import { type, useTheme } from '@/theme';
 
@@ -13,9 +15,24 @@ export type NoteEditorHandle = {
   /** The note as it stands, read from the editor itself. */
   value: () => Promise<NoteValue>;
   format: (kind: FormatKind) => void;
+  /** Puts `[[` at the caret, which opens the link picker. */
+  startLink: () => void;
+  /** Replaces the open `[[query` with `[[title]]`. */
+  chooseLink: (title: string) => void;
+  /** Closes the picker or menu and leaves the typed words as they are. */
+  dismiss: () => void;
+  /** Takes the open `/word` out of the line. `block` is HTML put where the line was (a template). */
+  clearSlash: (block?: string) => Promise<boolean>;
+  /** A picture at the caret. */
+  insertImage: (uri: string, width: number, height: number) => void;
+  /** Words at the caret. */
+  insertText: (text: string) => void;
 };
 
-export type FormatKind = 'bold' | 'italic' | 'underline' | 'strike' | 'heading' | 'bullets' | 'numbers' | 'checks' | 'quote';
+export type FormatKind = 'bold' | 'italic' | 'underline' | 'strike' | 'heading' | 'subheading' | 'bullets' | 'numbers' | 'checks' | 'quote';
+
+/** What the words at the caret ask for: the [[ link picker or the / menu. */
+export type EditorTrigger = { kind: 'link'; start: number; query: string } | { kind: 'slash'; start: number; end: number; filter: string };
 type Active = Partial<Record<FormatKind, boolean>>;
 
 /**
@@ -34,6 +51,7 @@ export function NoteEditor({
   onBlur,
   onFocusBody,
   onActive,
+  onTrigger,
 }: {
   ref: RefObject<NoteEditorHandle | null>;
   initialTitle?: string | null;
@@ -47,6 +65,7 @@ export function NoteEditor({
   onBlur?: () => void;
   onFocusBody?: (focused: boolean) => void;
   onActive?: (a: Active) => void;
+  onTrigger?: (t: EditorTrigger | null) => void;
 }) {
   const { c, note } = useTheme();
   const body = useRef<EnrichedTextInputInstance | null>(null);
@@ -62,6 +81,38 @@ export function NoteEditor({
   const emit = (patch: Partial<NoteValue>) => {
     now.current = { ...now.current, ...patch };
     onChange?.(now.current);
+  };
+
+  // The caret and the trigger it is in, if any. A trigger the person closed stays closed
+  // until the caret leaves it.
+  const caret = useRef(0);
+  const shown = useRef<EditorTrigger | null>(null);
+  const closed = useRef<number | null>(null);
+  // The last / menu that was open, so a choice made in a sheet (which takes the keyboard away) still finds it.
+  const lastSlash = useRef<Extract<EditorTrigger, { kind: 'slash' }> | null>(null);
+  const check = () => {
+    const text = now.current.text;
+    const at = caret.current;
+    const link = linkTrigger(text, at);
+    const slash = link ? null : slashTrigger(text, at);
+    let next: EditorTrigger | null = link ? { kind: 'link', ...link } : slash ? { kind: 'slash', ...slash } : null;
+    if (next && closed.current === next.start) next = null;
+    else if (!next || closed.current !== next.start) closed.current = null;
+    if (next?.kind === 'slash') lastSlash.current = next;
+    if (JSON.stringify(next) !== JSON.stringify(shown.current)) {
+      shown.current = next;
+      onTrigger?.(next);
+    }
+  };
+  /** Swaps the words in [start, end) for `text` (never empty), keeping the formatting around it. */
+  // The editor has no call to replace words, but setting a link over a range does, so the link is
+  // set and taken off again.
+  const swap = (start: number, end: number, text: string) => {
+    const e = body.current;
+    if (!e || !text) return;
+    e.setLink(start, end, text, 'engram://text');
+    e.removeLink(start, start + text.length);
+    e.setSelection(start + text.length, start + text.length);
   };
 
   useImperativeHandle(ref, () => ({
@@ -84,10 +135,52 @@ export function NoteEditor({
       else if (kind === 'underline') e.toggleUnderline();
       else if (kind === 'strike') e.toggleStrikeThrough();
       else if (kind === 'heading') e.toggleH2();
+      else if (kind === 'subheading') e.toggleH3();
       else if (kind === 'bullets') e.toggleUnorderedList();
       else if (kind === 'numbers') e.toggleOrderedList();
       else if (kind === 'checks') e.toggleCheckboxList(false);
       else if (kind === 'quote') e.toggleBlockQuote();
+    },
+    startLink: () => {
+      const at = caret.current;
+      swap(at, at, '[[');
+    },
+    chooseLink: (title) => {
+      const t = shown.current;
+      if (t?.kind !== 'link') return;
+      swap(t.start, caret.current, `[[${title}]]`);
+      shown.current = null;
+      onTrigger?.(null);
+    },
+    dismiss: () => {
+      if (shown.current) closed.current = shown.current.start;
+      shown.current = null;
+      onTrigger?.(null);
+    },
+    clearSlash: async (block) => {
+      const t = shown.current?.kind === 'slash' ? shown.current : lastSlash.current;
+      const e = body.current;
+      lastSlash.current = null;
+      if (!t || !e) return false;
+      const slash = now.current.text.slice(t.start, t.end);
+      if (!slash.startsWith('/')) return false;
+      const k = occurrencesBefore(now.current.text, slash, t.start);
+      let html: string | null = null;
+      try {
+        html = await e.getHTML();
+      } catch {}
+      const next = html ? replaceSlashInHtml(html, slash, k, block) : null;
+      shown.current = null;
+      onTrigger?.(null);
+      if (!next) return false;
+      e.setValue(next);
+      e.setSelection(t.start, t.start);
+      return true;
+    },
+    insertImage: (uri, width, height) => body.current?.setImage(uri, width, height),
+    insertText: (text) => {
+      const at = caret.current;
+      swap(at, at, text);
     },
   }));
 
@@ -98,6 +191,7 @@ export function NoteEditor({
       underline: s.underline.isActive,
       strike: s.strikeThrough.isActive,
       heading: s.h2.isActive,
+      subheading: s.h3.isActive,
       bullets: s.unorderedList.isActive,
       numbers: s.orderedList.isActive,
       checks: s.checkboxList.isActive,
@@ -134,16 +228,28 @@ export function NoteEditor({
         cursorColor={c.accent}
         selectionColor={c.accent}
         scrollEnabled={false}
-        onChangeText={(e) => emit({ text: e.nativeEvent.value })}
+        onChangeText={(e) => {
+          emit({ text: e.nativeEvent.value });
+          check();
+        }}
+        onChangeSelection={(e) => {
+          caret.current = e.nativeEvent.end;
+          check();
+        }}
         onChangeHtml={(e) => emit({ html: isFormatted(e.nativeEvent.value) ? e.nativeEvent.value : null })}
         onChangeState={(e) => state(e.nativeEvent)}
         onFocus={() => onFocusBody?.(true)}
         onBlur={() => {
           onFocusBody?.(false);
           onBlur?.();
+          if (shown.current) {
+            shown.current = null;
+            onTrigger?.(null);
+          }
         }}
         htmlStyle={{
           h2: { fontSize: 24, bold: true },
+          h3: { fontSize: 19, bold: true },
           blockquote: { borderColor: c.line, borderWidth: 3, gapWidth: 14, color: c.soft },
           code: { color: c.ink, backgroundColor: c.surface },
           a: { color: c.accent, textDecorationLine: 'underline' },
@@ -162,6 +268,7 @@ const TOOLS: { kind: FormatKind; icon?: IconName; letter?: string; label: string
   { kind: 'italic', icon: 'italic', label: 'Italic' },
   { kind: 'underline', icon: 'underline', label: 'Underline' },
   { kind: 'heading', icon: 'type', label: 'Heading' },
+  { kind: 'subheading', letter: 'H3', label: 'Smaller heading' },
   { kind: 'checks', icon: 'check-square', label: 'Check list' },
   { kind: 'bullets', icon: 'list', label: 'Bulleted list' },
   { kind: 'numbers', letter: '1.', label: 'Numbered list' },
@@ -170,7 +277,15 @@ const TOOLS: { kind: FormatKind; icon?: IconName; letter?: string; label: string
 ];
 
 /** The row of formatting buttons that sits above the keyboard while the body is being edited. */
-export function FormatBar({ active, onFormat }: { active: Active; onFormat: (kind: FormatKind) => void }) {
+export type BlockKind = 'table' | 'picture' | 'link';
+
+const BLOCKS: { kind: BlockKind; icon: IconName; label: string }[] = [
+  { kind: 'link', icon: 'link', label: 'Link to a note' },
+  { kind: 'table', icon: 'grid', label: 'Table' },
+  { kind: 'picture', icon: 'image', label: 'Picture' },
+];
+
+export function FormatBar({ active, onFormat, onBlock }: { active: Active; onFormat: (kind: FormatKind) => void; onBlock?: (kind: BlockKind) => void }) {
   const { c } = useTheme();
   return (
     <View style={[styles.bar, { backgroundColor: c.bg, borderTopColor: c.rule }]}>
@@ -199,6 +314,18 @@ export function FormatBar({ active, onFormat }: { active: Active; onFormat: (kin
             </Pressable>
           );
         })}
+        {onBlock
+          ? BLOCKS.map((b) => (
+              <Pressable
+                key={b.kind}
+                accessibilityRole="button"
+                accessibilityLabel={b.label}
+                onPress={() => onBlock(b.kind)}
+                style={({ pressed }) => [styles.tool, { backgroundColor: pressed ? c.surface : 'transparent' }]}>
+                <Feather name={b.icon} size={20} color={c.ink} />
+              </Pressable>
+            ))
+          : null}
       </ScrollView>
     </View>
   );

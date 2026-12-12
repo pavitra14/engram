@@ -2,6 +2,8 @@
  * Notes out as Markdown files and in from Markdown, plain text and Google Keep.
  * Plain logic, no React Native, so the Node tests run it.
  */
+import { extractMarkdownTables, type NoteTable, parseTables, tableToMarkdown } from './tables.logic';
+
 const ENT: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
 const unescape = (s: string) => s.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m) => ENT[m] ?? m);
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -64,6 +66,8 @@ export type ExportNote = {
   created_at: number;
   tags: string[];
   links: string[];
+  /** The note's tables, as stored (#56). */
+  tables?: string | null;
 };
 
 /** One note as a Markdown file that Obsidian and similar apps read: front matter, the body, then its links. */
@@ -74,6 +78,7 @@ export function noteToMarkdown(n: ExportNote): string {
   lines.push('---', '', `# ${n.title}`, '');
   const body = n.body_html ? htmlToMarkdown(n.body_html) : n.body;
   if (body) lines.push(body, '');
+  for (const t of parseTables(n.tables)) lines.push(tableToMarkdown(t), '');
   if (n.links.length) lines.push('## Linked', '', ...n.links.map((l) => `- [[${l}]]`), '');
   return lines.join('\n');
 }
@@ -133,7 +138,7 @@ export function markdownToHtml(md: string): string {
   return `<html>${out.join('')}</html>`;
 }
 
-export type ImportedNote = { title: string | null; body: string; html: string | null; tags: string[]; created_at?: number };
+export type ImportedNote = { title: string | null; body: string; html: string | null; tags: string[]; created_at?: number; tables?: NoteTable[] };
 
 const plain = (html: string) =>
   unescape(
@@ -165,11 +170,13 @@ export function parseTextFile(name: string, content: string): ImportedNote | nul
     title = h[1].trim();
     text = text.slice(h[0].length);
   }
-  text = text.trim();
-  if (!title && !text) return null;
+  // Pipe tables become the note's own tables.
+  const { rest, tables } = /\.(md|markdown)$/i.test(name) ? extractMarkdownTables(text) : { rest: text, tables: [] };
+  text = rest.trim();
+  if (!title && !text && !tables.length) return null;
   const isMd = /\.(md|markdown)$/i.test(name) && /^(#{1,6} |\s*[-*+] |\s*\d+[.)] |> )|\*\*|~~/m.test(text);
   const html = isMd ? markdownToHtml(text) : null;
-  return { title, body: html ? plain(html) : text, html, tags, created_at: created };
+  return { title, body: html ? plain(html) : text, html, tags, created_at: created, ...(tables.length ? { tables } : {}) };
 }
 
 /** One note from a Google Keep export (a .json file from Takeout). Null for anything else, or a note in Keep's bin. */

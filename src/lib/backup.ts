@@ -11,6 +11,8 @@ import type { Thought } from '@/db/types';
 import { type Backup, makeBackup, mediaKey, mediaKeys, mediaName, parseBackup, restoreBackup } from './backup.logic';
 import { dataChanged } from './bus';
 import { fileNames, type ImportedNote, noteToMarkdown, parseKeep, parseTextFile } from './markdown';
+import { bodyPictureKey, ownPictures, pictureName } from './pictures.logic';
+import { stringifyTables } from './tables.logic';
 import { reconcileReminders } from './reminders';
 import { titleOf } from './text';
 
@@ -56,6 +58,26 @@ export async function exportFullBackup(db: Db): Promise<{ thoughts: number; file
       files += 1;
     } catch {
       leftOut += 1;
+    }
+  }
+  // Pictures inside notes' bodies (#56), each file once.
+  for (const t of thoughts) {
+    for (const src of ownPictures(t.body_html)) {
+      const key = bodyPictureKey(src);
+      if (entries[key]) continue;
+      try {
+        const f = new File(src);
+        if (!f.exists || size + (f.size ?? 0) > MEDIA_LIMIT) {
+          leftOut += 1;
+          continue;
+        }
+        const bytes = await f.bytes();
+        size += bytes.length;
+        entries[key] = [bytes, { level: 0 }];
+        files += 1;
+      } catch {
+        leftOut += 1;
+      }
     }
   }
   const stamp = new Date().toISOString().slice(0, 10);
@@ -124,7 +146,29 @@ export async function importBackup(db: Db): Promise<{ added: number; skipped: nu
     await yieldToScreen();
     return dest.uri;
   };
-  const done = await restoreBackup(db, data, fileFor);
+  // A picture inside a body is put back once, under its own name, and the body is pointed at it.
+  const placed = new Map<string, string | null>();
+  const pictureFor = async (src: string): Promise<string | null> => {
+    if (!isZip) return null;
+    const key = bodyPictureKey(src);
+    if (placed.has(key)) return placed.get(key) ?? null;
+    let uri: string | null = null;
+    if (inZip.has(key)) {
+      const entry = unzipSync(bytes, { filter: (f) => f.name === key })[key];
+      if (entry) {
+        const dest = new File(dir, pictureName(src));
+        if (!dest.exists) {
+          dest.create();
+          dest.write(entry);
+        }
+        uri = dest.uri;
+        await yieldToScreen();
+      }
+    }
+    placed.set(key, uri);
+    return uri;
+  };
+  const done = await restoreBackup(db, data, fileFor, pictureFor);
   // Reminders still ahead get an alarm on this phone.
   await reconcileReminders(db, done.ids);
   dataChanged();
@@ -164,6 +208,7 @@ export async function exportMarkdown(db: Db): Promise<number> {
         created_at: t.created_at,
         tags: tagged.get(t.id) ?? [],
         links: [...new Set(linked.get(t.id) ?? [])],
+        tables: t.tables,
       }),
     );
   });
@@ -179,7 +224,7 @@ export async function exportMarkdown(db: Db): Promise<number> {
 // ---------- notes in from other apps ----------
 
 async function addImported(db: Db, n: ImportedNote): Promise<void> {
-  const t = await repo.insertThought(db, { kind: 'text', title: n.title, body: n.body, body_html: n.html, source: 'import', created_at: n.created_at });
+  const t = await repo.insertThought(db, { kind: 'text', title: n.title, body: n.body, body_html: n.html, source: 'import', created_at: n.created_at, tables: n.tables ? stringifyTables(n.tables) : null });
   for (const tag of n.tags.slice(0, 12)) await repo.addTag(db, t.id, tag);
 }
 

@@ -87,5 +87,7 @@ export const TEMPLATES: { name: string; title: string; html: string }[] = [
   { name: 'Meeting', title: 'Meeting: ', html: '<html><h2>Decided</h2><ul><li></li></ul><h2>To do</h2><ul data-type="checkbox"><li></li></ul><h2>Open questions</h2><ul><li></li></ul></html>' },
   { name: 'Book or article', title: '', html: '<html><h2>In one sentence</h2><p></p><h2>What I want to remember</h2><ul><li></li></ul><h2>What I will do differently</h2><p></p></html>' },
   { name: 'Decision', title: 'Decide: ', html: '<html><h2>Options</h2><ol><li></li></ol><h2>What matters most</h2><p></p><h2>Leaning toward</h2><p></p><h2>Decide by</h2><p></p></html>' },
+  { name: 'Trip', title: 'Trip: ', html: '<html><h2>Dates and where</h2><p></p><h2>Getting there</h2><ul><li></li></ul><h2>To pack</h2><ul data-type="checkbox"><li></li></ul><h2>Ideas</h2><ul><li></li></ul></html>' },
+  { name: 'Recipe', title: '', html: '<html><h2>Ingredients</h2><ul data-type="checkbox"><li></li></ul><h2>Steps</h2><ol><li></li></ol><h2>Notes</h2><p></p></html>' },
   { name: 'Day', title: '', html: '<html><h2>Went well</h2><ul><li></li></ul><h2>Did not</h2><ul><li></li></ul><h2>Tomorrow</h2><ul data-type="checkbox"><li></li></ul></html>' },
 ];

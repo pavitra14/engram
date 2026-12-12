@@ -18,6 +18,8 @@ import { likelyRepeat, longEnoughToRepeat } from './resurface.logic';
 import { embedText, MODEL_ID, modelReady } from './semantic';
 import { vectors } from './vectors';
 import { dueLabel, firstUrl, htmlToText, nearDuplicate, peopleIn, renameWikiLink, textToHtml, titleOf, wikiLinks } from './text';
+import { ownPictures } from './pictures.logic';
+import { tableWords } from './tables.logic';
 import { showToast } from './toast';
 import { parseWhen } from './when';
 import { count, M } from '@/lib/usage';
@@ -34,7 +36,7 @@ async function corpus(db: Db): Promise<Doc[]> {
     id: t.id,
     // An English version, when there is one, lets a Hindi note link to an English one by its words.
     // So do the words read from a picture.
-    text: `${t.title ?? ''} ${t.body} ${t.en_title ?? ''} ${t.en_body ?? ''} ${t.seen_text ?? ''}`,
+    text: `${t.title ?? ''} ${t.body} ${t.en_title ?? ''} ${t.en_body ?? ''} ${t.seen_text ?? ''} ${tableWords(t.tables)}`,
     url: t.url,
     tags: tags.get(t.id),
     vec: vectors.get(t.id),
@@ -179,13 +181,13 @@ export async function captureText(db: Db, raw: string, source?: string | null): 
 export function captureNote(
   db: Db,
   note: { title: string; text: string; html: string | null },
-  extra: Pick<NewThought, 'event_id' | 'event_title' | 'event_at' | 'source'> = {},
+  extra: Pick<NewThought, 'event_id' | 'event_title' | 'event_at' | 'source' | 'tables'> = {},
 ): Promise<Thought> {
   const title = note.title.trim();
   const body = note.text.trim();
   const url = firstUrl(body) ?? firstUrl(title);
   // A note that is only a web address is kept as a link, as it is from the capture bar.
-  if (!title && !note.html && !extra.event_id) return captureText(db, body, extra.source);
+  if (!title && !note.html && !extra.event_id && !extra.tables) return captureText(db, body, extra.source);
   return capture(db, {
     kind: url ? 'link' : 'text',
     body,
@@ -327,6 +329,8 @@ export async function deleteForever(db: Db, thought: Thought): Promise<void> {
   await cancelReminder(thought);
   await repo.deleteThought(db, thought.id);
   deleteMedia(thought.media_path);
+  // Pictures inside the body go with it, unless another note shows the same file (a duplicate).
+  for (const src of ownPictures(thought.body_html)) if (!(await repo.pictureUsedElsewhere(db, src, thought.id))) deleteMedia(src);
   dataChanged();
 }
 

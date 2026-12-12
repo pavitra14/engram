@@ -44,6 +44,7 @@ export const TABLES = {
     focus_min: 'integer', // minutes of focus sessions spent on it
     repeat_until: 'integer', // the end of the last day a repeating reminder may come back on, or null
     notebook_id: 'text', // the notebook it is kept in, or null for Inbox (a missing notebook also means Inbox)
+    tables: 'text', // tables inside the note, JSON [{ id, rows: string[][] }] (#56), or null
   },
   // Undirected: a_id < b_id always, and id is "a_id:b_id" so a pair exists once.
   links: { a_id: 'text', b_id: 'text', kind: 'text', weight: 'real' },
@@ -101,7 +102,7 @@ export const OUTBOX_DDL =
 export const REVS_DDL = 'CREATE TABLE IF NOT EXISTS sync_revs (id TEXT PRIMARY KEY NOT NULL, rev INTEGER NOT NULL)';
 
 /** The thought columns that are sent to the cloud. Device file paths and alarm ids stay on the phone. */
-export const LOCAL_THOUGHT_COLUMNS: readonly string[] = ['media_path', 'notif_id', 'pinned', 'trashed_at', 'recall_step', 'recall_at', 'list', 'focus_min', 'repeat_until', 'notebook_id'];
+export const LOCAL_THOUGHT_COLUMNS: readonly string[] = ['media_path', 'notif_id', 'pinned', 'trashed_at', 'recall_step', 'recall_at', 'list', 'focus_min', 'repeat_until', 'notebook_id', 'tables'];
 export const SYNCED_THOUGHT_COLUMNS = THOUGHT_COLUMNS.filter((c) => !LOCAL_THOUGHT_COLUMNS.includes(c));
 
 /** English versions of notes written in other languages, made on the phone when the person asks for them. Derived: never synced. lang 'en' with no text means "checked, already English". */

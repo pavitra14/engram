@@ -45,6 +45,8 @@ export type Thought = {
   repeat_until: number | null;
   /** The notebook it is kept in; null, or a notebook that no longer exists, means Inbox. Phone-only. */
   notebook_id: string | null;
+  /** Tables inside the note, as JSON (see tables.logic.ts). Phone-only. */
+  tables: string | null;
   /** Words read from a picture on this phone. */
   seen_text?: string | null;
   /** The language this note was written in, when Engram has translated it; with its English title and body. */
@@ -96,6 +98,7 @@ export type NewThought = {
   focus_min?: number | null;
   repeat_until?: number | null;
   notebook_id?: string | null;
+  tables?: string | null;
 };
 
 /** A notebook the person made (#15). `count` is its notes not in the trash. */

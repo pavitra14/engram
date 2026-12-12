@@ -7,6 +7,7 @@
  * a link is stored once with a_id < b_id, deleting a thought removes what hangs
  * off it, and "insert or update" is a read followed by one or the other.
  */
+import { tableWords } from '@/lib/tables.logic';
 import { ftsQuery } from '@/lib/text';
 
 import type { Db } from './db';
@@ -60,7 +61,9 @@ async function index(db: Db, id: string, title: string | null, body: string): Pr
   const en = await db.first<{ title: string | null; body: string | null }>('SELECT title, body FROM translations WHERE thought_id = ?', [id]);
   // So are the words read from a picture.
   const seen = await db.first<{ text: string }>('SELECT text FROM image_text WHERE thought_id = ?', [id]);
-  const extra = [en?.title, en?.body, seen?.text].filter(Boolean).join('\n');
+  // And the words in the note's tables.
+  const own = await db.first<{ tables: string | null }>('SELECT tables FROM thoughts WHERE id = ?', [id]);
+  const extra = [en?.title, en?.body, seen?.text, tableWords(own?.tables)].filter(Boolean).join('\n');
   await db.run('DELETE FROM thoughts_fts WHERE id = ?', [id]);
   await db.run('INSERT INTO thoughts_fts (id, title, body) VALUES (?, ?, ?)', [id, title ?? '', extra ? `${body}\n${extra}` : body]);
 }
@@ -147,6 +150,7 @@ export async function insertThought(db: Db, t: NewThought): Promise<Thought> {
     focus_min: t.focus_min ?? null,
     repeat_until: t.repeat && t.repeat_until ? t.repeat_until : null,
     notebook_id: t.notebook_id ?? null,
+    tables: t.tables ?? null,
   };
   await db.run(
     `INSERT INTO thoughts (${COLS}) VALUES (${['id', ...THOUGHT_COLUMNS].map(() => '?').join(', ')})`,
@@ -289,6 +293,28 @@ export async function thoughtsByIds(db: Db, ids: string[], o: SearchOptions = {}
     );
   }
   return out;
+}
+
+/** Whether a note other than `id` (in the trash or not) still shows this picture in its body. */
+export async function pictureUsedElsewhere(db: Db, src: string, id: string): Promise<boolean> {
+  const like = `%${src.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+  const r = await db.first<{ id: string }>("SELECT id FROM thoughts WHERE id != ? AND (body_html LIKE ? ESCAPE '\\' OR media_path = ?) LIMIT 1", [id, like, src]);
+  return !!r;
+}
+
+/** Adds the words read from a picture in a note's body to what is already stored for the note. */
+export async function appendImageText(db: Db, id: string, text: string): Promise<void> {
+  const words = text.trim();
+  if (!words) return;
+  const old = await db.first<{ text: string }>('SELECT text FROM image_text WHERE thought_id = ?', [id]);
+  await saveImageText(db, id, old?.text ? `${old.text}\n\n${words}` : words);
+}
+
+/** Saves a note's tables (a phone-only column, so nothing is sent) and refreshes the search index. */
+export async function setTables(db: Db, id: string, tables: string | null): Promise<void> {
+  await db.run('UPDATE thoughts SET tables = ? WHERE id = ?', [tables, id]);
+  const t = await db.first<{ title: string | null; body: string | null }>('SELECT title, body FROM thoughts WHERE id = ?', [id]);
+  if (t) await index(db, id, t.title, t.body ?? '');
 }
 
 /** Saves a note's title and body. `body` is the plain words; `body_html` the formatted version, if any. */

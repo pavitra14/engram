@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FormatBar, NoteEditor, type NoteEditorHandle } from '@/components/NoteEditor';
+import { type EditorTrigger, NoteEditor, type NoteEditorHandle } from '@/components/NoteEditor';
+import { EditorTools } from '@/components/EditorTools';
+import { useBodyBlocks } from '@/components/BodyBlocks';
+import { TableBlock } from '@/components/TableBlock';
+import { newTable, type NoteTable, stringifyTables } from '@/lib/tables.logic';
 import { Pill, RoundButton } from '@/components/ui';
 import { TEMPLATES } from '@/lib/habits';
 import { useDb } from '@/db/provider';
@@ -30,6 +34,16 @@ export default function ComposeScreen() {
   const [saving, setSaving] = useState(false);
   const [inBody, setInBody] = useState(false);
   const [active, setActive] = useState({});
+  const [trigger, setTrigger] = useState<EditorTrigger | null>(null);
+  const [tables, setTables] = useState<NoteTable[]>([]);
+  const blocks = useBodyBlocks({
+    editor,
+    onTable: () => {
+      setTables([...tables, newTable()]);
+      setHas(true);
+      setTyped(true);
+    },
+  });
   // Choosing a template restarts the editor with that outline in it.
   const [seed, setSeed] = useState<{ key: number; name?: string; title?: string; html?: string }>({ key: 0 });
   const eventAt = params.event_at ? Number(params.event_at) : null;
@@ -52,7 +66,7 @@ export default function ComposeScreen() {
     setSaving(true);
     try {
       const note = await editor.current.value();
-      if (!note.title.trim() && !note.text.trim()) {
+      if (!note.title.trim() && !note.text.trim() && tables.length === 0) {
         setSaving(false);
         return;
       }
@@ -60,7 +74,10 @@ export default function ComposeScreen() {
       const made = await captureNote(
         db,
         note,
-        params.event_id ? { event_id: params.event_id, event_title: params.title ?? null, event_at: eventAt } : {},
+        {
+          ...(params.event_id ? { event_id: params.event_id, event_title: params.title ?? null, event_at: eventAt } : {}),
+          ...(tables.length ? { tables: stringifyTables(tables) } : {}),
+        },
       );
       // A decision comes back in three months to ask how it turned out.
       if (seed.name === 'Decision') {
@@ -115,13 +132,18 @@ export default function ComposeScreen() {
           bodyPlaceholder="Write here. Lists, headings and check boxes are in the bar above the keyboard."
           onChange={(v) => {
             setTyped(true);
-            setHas(v.title.trim().length > 0 || v.text.trim().length > 0);
+            setHas(v.title.trim().length > 0 || v.text.trim().length > 0 || tables.length > 0);
           }}
           onFocusBody={setInBody}
           onActive={setActive}
+          onTrigger={setTrigger}
         />
+        <View style={{ paddingTop: tables.length ? 16 : 0 }}>
+          <TableBlock tables={tables} onChange={setTables} />
+        </View>
       </ScrollView>
-      {inBody ? <FormatBar active={active} onFormat={(k) => editor.current?.format(k)} /> : <View style={{ height: insets.bottom }} />}
+      {inBody ? <EditorTools editor={editor} trigger={trigger} selfId={null} active={active} onBlock={blocks.onBlock} /> : <View style={{ height: insets.bottom }} />}
+      {blocks.sheet}
     </KeyboardAvoidingView>
   );
 }

@@ -34,6 +34,7 @@ export async function shareMarkdown(db: Db, t: Thought): Promise<void> {
     created_at: t.created_at,
     tags: tags.map((g) => g.name),
     links: [...new Set(neighbours.map((n) => safeFileName(titleOf(n))))],
+    tables: t.tables,
   });
   const file = new File(Paths.cache, `${title}.md`);
   if (file.exists) file.delete();
