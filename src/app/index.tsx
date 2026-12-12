@@ -34,6 +34,7 @@ import { font, type, useTheme } from '@/theme';
 import { UpdateNotice } from '@/components/UpdateNotice';
 import { UpdateQuestion } from '@/components/UpdateQuestion';
 import { UsageQuestion } from '@/components/UsageQuestion';
+import { useExitPrompt } from '@/lib/exitPrompt';
 
 type HomeView = 'list' | 'split' | 'map';
 
@@ -50,6 +51,7 @@ export default function HomeScreen() {
   const { c, note } = useTheme();
   const insets = useSafeAreaInsets();
   const brain = useBrain(db);
+  useExitPrompt(db);
   const [now] = useState(() => Date.now());
   const [todos, setTodos] = useState<Thought[]>([]);
   const [events, setEvents] = useState<DayEvent[]>([]);

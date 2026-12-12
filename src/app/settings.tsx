@@ -13,6 +13,7 @@ import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { Extra, Group, Groups, Row, Section, SettingsSearch } from '@/components/SettingsLayout';
 import { Header, Notice, Pill } from '@/components/ui';
 import * as repo from '@/db/repo';
+import { EXIT_CONFIRM_KEY } from '@/lib/exitPrompt';
 import { autoBackupFolder, chooseBackupFolder, exportFullBackup, exportMarkdown, importBackup, importNotes, stopAutoBackup } from '@/lib/backup';
 import { type Briefs, briefSettings, EVENINGS, MORNINGS, saveBriefSettings, SUGGESTED_EVENING, timeLabel } from '@/lib/briefs';
 import { canLock, confirmItIsYou, LOCK_DELAYS, type LockSetting, lockSetting, saveLockSetting } from '@/lib/lock';
@@ -108,6 +109,10 @@ export default function SettingsScreen() {
   const [dailyQ, setDailyQ] = useState(true);
   useEffect(() => {
     repo.getMeta(db, 'daily_question').then((v) => setDailyQ(v !== 'off'));
+  }, [db]);
+  const [askLeave, setAskLeave] = useState(true);
+  useEffect(() => {
+    repo.getMeta(db, EXIT_CONFIRM_KEY).then((v) => setAskLeave(v !== 'off'));
   }, [db]);
   useEffect(() => {
     repo.getMeta(db, 'translate').then((v) => setTranslate(v === 'on'));
@@ -567,6 +572,15 @@ export default function SettingsScreen() {
                   onPress={() => {
                     setDailyQ(!dailyQ);
                     void repo.setMeta(db, 'daily_question', dailyQ ? 'off' : 'on');
+                  }}
+                />
+                <Row
+                  title="Ask before leaving Engram"
+                  sub={askLeave ? 'On. Back on Today asks before Engram closes.' : 'Off. Back on Today closes Engram straight away.'}
+                  action={askLeave ? 'Turn off' : 'Turn on'}
+                  onPress={() => {
+                    setAskLeave(!askLeave);
+                    void repo.setMeta(db, EXIT_CONFIRM_KEY, askLeave ? 'off' : 'on');
                   }}
                 />
               </Section>
