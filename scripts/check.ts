@@ -21,7 +21,8 @@ import { clampSeek, joinSections, joinWav, nextSpeed } from '../src/lib/voice.lo
 import { dateLabel, dateRange, effectiveSort, hasAnyFilter, isSavedSearch, NO_FILTERS, parseRecent, parseSaved, pushRecent, savedLabel, toggleSaved } from '../src/lib/searchfilters.logic';
 import { copySources, duplicateOf, shareFailureReason, sharedFileWord, shareText, sharesFile } from '../src/lib/share.logic';
 import { askPrompt, citedNumbers, cleanAnswer, questionTerms } from '../src/lib/ask.logic';
-import { makeBackup, mediaKey, mediaKeys, parseBackup, restoreBackup } from '../src/lib/backup.logic';
+import { applySettings, makeBackup, mediaKey, mediaKeys, parseBackup, pickSettings, PORTABLE_SETTINGS, readSettings, restoreBackup } from '../src/lib/backup.logic';
+import { restoredMessage, restoreOn, restorePointSummary, shouldRestore, SNAPSHOT_EVERY, snapshotDue } from '../src/lib/restorePoint.logic';
 import { splitQuick } from '../src/lib/capture.logic';
 import { questionFor, streak, weekOf } from '../src/lib/habits';
 import { checkItems, progress, toggleCheck } from '../src/lib/checks';
@@ -1092,6 +1093,41 @@ async function backupChecks(): Promise<void> {
   assert.equal((await repo.getThought(c3, 'old-q'))!.notebook_id, null);
   // Restoring twice adds nothing.
   assert.deepEqual(await restoreBackup(b, backup, async () => null), { added: 0, skipped: 3, files: 0, ids: [] });
+  // A note that came back without its file (the Google backup snapshot) gets it from a later full backup; one that has its file keeps it.
+  const refilled = await restoreBackup(b, backup, async () => 'file:///again/x.png', undefined, (path) => path === 'file:///new/x.png');
+  assert.deepEqual(refilled, { added: 0, skipped: 3, files: 1, ids: [] });
+  assert.equal((await repo.getThought(b, 'p'))!.media_path, 'file:///again/x.png');
+  assert.deepEqual((await restoreBackup(b, backup, async () => 'file:///third.png', undefined, () => false)).files, 0);
+
+  // The Google backup snapshot (#50): portable settings only, and only on a new, empty database.
+  assert.deepEqual(pickSettings({ accent: 'blue', focus: '{"id":"q"}', backup_folder: 'content://x', lock: '', note_font: 'serif' }), { accent: 'blue', note_font: 'serif' });
+  assert.ok(!(PORTABLE_SETTINGS as readonly string[]).includes('focus'), 'a running focus session belongs to one phone');
+  await repo.setMeta(a, 'accent', 'green');
+  await repo.setMeta(a, 'backup_folder', 'content://tree/x');
+  const settings = await readSettings(a);
+  assert.equal(settings.accent, 'green');
+  assert.equal('backup_folder' in settings, false);
+  const d = nodeDb();
+  await repo.prepare(d);
+  assert.equal(await applySettings(d, { ...settings, backup_folder: 'content://evil', usage: 'on' }), 2);
+  assert.equal(await repo.getMeta(d, 'accent'), 'green');
+  assert.equal(await repo.getMeta(d, 'backup_folder'), null, 'only portable keys are put back');
+  assert.equal(await applySettings(d, undefined), 0);
+  assert.equal(shouldRestore({ newDatabase: true, notes: 0 }), true);
+  assert.equal(shouldRestore({ newDatabase: true, notes: 4 }), false, 'never over notes already here');
+  assert.equal(shouldRestore({ newDatabase: false, notes: 0 }), false, 'a phone whose notes were all deleted does not get them back');
+  assert.equal(snapshotDue({ changed: false, last: 0, now: 1 }), false);
+  assert.equal(snapshotDue({ changed: true, last: 0, now: 1 }), true);
+  assert.equal(snapshotDue({ changed: true, last: 1000, now: 1000 + SNAPSHOT_EVERY - 1 }), false);
+  assert.equal(snapshotDue({ changed: true, last: 1000, now: 1000 + SNAPSHOT_EVERY - 1, force: true }), true);
+  assert.equal(restoreOn(null), true, 'on unless switched off');
+  assert.equal(restoreOn('off'), false);
+  assert.match(restorePointSummary({ on: true, last: 0, bytes: 0, big: false, encrypted: true, now: 5 }), /next time you leave/);
+  assert.match(restorePointSummary({ on: true, last: 0, bytes: 0, big: true, encrypted: true, now: 5 }), /over 24 MB/);
+  assert.match(restorePointSummary({ on: true, last: 1, bytes: 2_500_000, big: false, encrypted: true, now: 1 + 3 * 3600_000 }), /3 h ago, 2\.4 MB, encrypted/);
+  assert.match(restorePointSummary({ on: false, last: 1, bytes: 1, big: false, encrypted: true, now: 2 }), /^Off/);
+  assert.equal(restoredMessage(1), 'Restored 1 note from your Google backup');
+  assert.equal(restoredMessage(12), 'Restored 12 notes from your Google backup');
 }
 
 /** Search with filters, sort and tags, run once with the full-text index and once without it. */

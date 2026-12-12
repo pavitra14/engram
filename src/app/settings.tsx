@@ -37,6 +37,8 @@ import { describe } from '@/lib/usage.logic';
 import { checkForUpdate, lastChecked, readUpdatesAnswer, setUpdates, startUpdate, type UpdatesAnswer, updateChannel, useAvailableUpdate } from '@/lib/updates';
 import { relativeTime } from '@/lib/text';
 import { useEncryption } from '@/lib/useEncryption';
+import { restorePointStatus, type RestorePointStatus, setRestorePoint } from '@/lib/restorePoint';
+import { restorePointSummary } from '@/lib/restorePoint.logic';
 import { parseTodayOrder, type TodayOrder } from '@/lib/today.logic';
 import { showToast } from '@/lib/toast';
 import { useNotebooks } from '@/lib/notebooks';
@@ -139,6 +141,20 @@ export default function SettingsScreen() {
   const [briefs, setBriefs] = useState<Briefs>({ morning: null, evening: null, sticky: false });
   const [lock, setLock] = useState<LockSetting>({ on: false, afterMs: 0 });
   const [backupTo, setBackupTo] = useState<{ folder: string | null; last: number }>({ folder: null, last: 0 });
+  const [snapshot, setSnapshot] = useState<(RestorePointStatus & { line: string }) | null>(null);
+  const readSnapshot = useCallback(async () => {
+    const s = await restorePointStatus(db);
+    return { ...s, line: restorePointSummary({ ...s, now: Date.now() }) };
+  }, [db]);
+  useEffect(() => {
+    let live = true;
+    void readSnapshot().then((s) => {
+      if (live) setSnapshot(s);
+    });
+    return () => {
+      live = false;
+    };
+  }, [readSnapshot, version]);
   const [trashed, setTrashed] = useState(0);
   const [choice, setChoice] = useState<{ title: string; message?: string; options: SheetOption[] } | null>(null);
 
@@ -872,6 +888,29 @@ export default function SettingsScreen() {
                       })
                     }
                   />
+                  {snapshot ? (
+                    <Row
+                      title="Back up to your Google account"
+                      sub={snapshot.line}
+                      action={snapshot.on ? 'Turn off' : 'Turn on'}
+                      onPress={() =>
+                        run(async () => {
+                          await setRestorePoint(db, !snapshot.on);
+                          setSnapshot(await readSnapshot());
+                          return snapshot.on
+                            ? 'Android no longer backs up Engram. The copy in your Google account goes at its next backup.'
+                            : 'On. A new phone signed in to your Google account gets your notes back when you install Engram.';
+                        })
+                      }
+                    />
+                  ) : null}
+                  <Extra>
+                    <Text style={[type.small, { color: c.soft, paddingHorizontal: 4 }]}>
+                      Android backs up one file of Engram&apos;s to your Google account, and only when that backup is end-to-end
+                      encrypted with your screen lock. The file is a copy of your words, tags, links and settings, encrypted again
+                      with this phone&apos;s key. Pictures and recordings stay on this phone; a full backup carries them.
+                    </Text>
+                  </Extra>
                   <Row title="Export as Markdown" sub="A zip with one .md file per note, links as [[Title]]. Opens in Obsidian and similar apps." action="Export" onPress={() => run(async () => `Exported ${await exportMarkdown(db)} notes.`)} />
                   <Row
                     title="Bring in notes"

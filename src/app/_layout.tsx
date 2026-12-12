@@ -17,7 +17,7 @@ import { Alert, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import * as repo from '@/db/repo';
-import { ACTION_DONE, ACTION_LATER, ACTION_TOMORROW, actionFrom, setDone, snooze, snoozeToTomorrow, thoughtIdFrom } from '@/lib/reminders';
+import { ACTION_DONE, ACTION_LATER, ACTION_TOMORROW, actionFrom, reconcileReminders, setDone, snooze, snoozeToTomorrow, thoughtIdFrom } from '@/lib/reminders';
 import { startSmartLinking } from '@/lib/smart';
 import { CrashScreen } from '@/components/CrashScreen';
 import { LockGate } from '@/components/LockGate';
@@ -32,6 +32,9 @@ import { endFocus, FOCUS_DONE, FOCUS_MORE, settleFocus, startFocus } from '@/lib
 import { readOldPictures } from '@/lib/ocr';
 import { sealOldMedia, sweepCache } from '@/lib/media';
 import { UNREADABLE_KEY, UNREADABLE_MESSAGE } from '@/lib/crypto.logic';
+import { takeRestoredIds, writeRestorePoint } from '@/lib/restorePoint';
+import { RESTORE_DONE_KEY, restoredMessage } from '@/lib/restorePoint.logic';
+import { showToast } from '@/lib/toast';
 import { ThemeProvider, useTheme } from '@/theme';
 import { centred } from '@/lib/layout';
 import { dataChanged, useDataVersion } from '@/lib/bus';
@@ -74,11 +77,24 @@ function Screens() {
     const seal = setTimeout(() => void sealOldMedia(db).catch(() => {}), 5000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') tidy();
+      // Leaving Engram refreshes the snapshot Android backs up to Google (#50), if notes changed.
+      if (state === 'background') void writeRestorePoint(db);
     });
     return () => {
       clearTimeout(seal);
       sub.remove();
     };
+  }, [db]);
+
+  // A new phone read its notes in from the Google backup snapshot at start: say so once.
+  useEffect(() => {
+    void repo.getMeta(db, RESTORE_DONE_KEY).then((n) => {
+      if (!n) return;
+      void repo.setMeta(db, RESTORE_DONE_KEY, '');
+      if (Number(n) > 0) showToast(restoredMessage(Number(n)));
+      // Reminders still ahead get an alarm on this phone.
+      void reconcileReminders(db, takeRestoredIds()).catch(() => {});
+    });
   }, [db]);
 
   // Notes that came from another phone without their key were moved aside at start: say so once.

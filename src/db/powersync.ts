@@ -12,6 +12,7 @@ import { File, Paths } from 'expo-file-system';
 import { NativeModules, Platform } from 'react-native';
 
 import { UNREADABLE_KEY } from '@/lib/crypto.logic';
+import { shouldRestore } from '@/lib/restorePoint.logic';
 
 import type { Db } from './db';
 import { prepareDatabase } from './encrypt';
@@ -62,6 +63,16 @@ function databaseFolder(): string {
   return String(dir).replace(/\/+$/, '');
 }
 
+/** Whether the database file is already there, before anything opens it. */
+function databaseExists(location: string): boolean {
+  try {
+    return new File(`file://${location}/${FILE}`).exists;
+  } catch {
+    // Can't tell: treat it as there, so a snapshot is never read over notes.
+    return true;
+  }
+}
+
 /** The pre-0.3 file is plain. Once its notes are in the encrypted database, it goes. */
 function removeLegacyFile(): void {
   try {
@@ -101,6 +112,8 @@ async function carryOver(db: Db, encrypted: boolean): Promise<void> {
 export async function openDatabase(): Promise<Db> {
   repo.setIdMaker(randomUUID);
   const location = databaseFolder();
+  // Whether this launch starts a new database: Android may have put a Google backup snapshot back first (#50).
+  const existed = databaseExists(location);
   const prepared = await prepareDatabase(location, FILE);
   console.log(`engram: database: ${prepared.note}`);
   const ps = new PowerSyncDatabase({
@@ -117,5 +130,14 @@ export async function openDatabase(): Promise<Db> {
   await repo.prepare(db);
   if (prepared.movedAside) await repo.setMeta(db, UNREADABLE_KEY, String(Date.now()));
   await carryOver(db, prepared.key !== null);
+  if (shouldRestore({ newDatabase: !existed || prepared.movedAside, notes: await repo.countThoughts(db) })) {
+    try {
+      const { restoreFromPoint } = await import('@/lib/restorePoint');
+      const n = await restoreFromPoint(db);
+      if (n > 0) console.log(`engram: restored ${n} notes from the backup snapshot`);
+    } catch (e) {
+      console.log('engram: backup snapshot not read', e instanceof Error ? e.message : String(e));
+    }
+  }
   return db;
 }

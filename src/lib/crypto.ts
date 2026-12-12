@@ -68,6 +68,20 @@ function fromBase64(b64: string): Uint8Array {
   return out;
 }
 
+/** Bytes sealed with the files key, as base64 to write to a file. Null without the module. */
+export async function sealBytes(bytes: Uint8Array): Promise<string | null> {
+  const c = cipher();
+  if (!c) return null;
+  return c.encryptBytes(toBase64(bytes));
+}
+
+/** The bytes that `sealBytes` sealed. Throws when they can't be opened. */
+export async function openBytes(sealed: string): Promise<Uint8Array> {
+  const c = cipher();
+  if (!c) throw new Error('No encryption in this build');
+  return fromBase64(await c.decryptBytes(sealed));
+}
+
 /** Text sealed with the files key, as base64 to write to a file. Null without the module. */
 export async function sealText(text: string): Promise<string | null> {
   const c = cipher();

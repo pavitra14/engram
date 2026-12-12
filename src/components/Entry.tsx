@@ -4,9 +4,10 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Thought } from '@/db/types';
 import { toggleSelected, useSelection } from '@/lib/selection';
 import { clock, dueLabel, fileSize, highlightRuns, hostOf, titleOf, when } from '@/lib/text';
-import { mediaUri } from '@/lib/media';
+import { mediaMissing, mediaUri } from '@/lib/media';
 import { kindLabel, type, useTheme } from '@/theme';
 
+import { MissingMedia } from './MissingMedia';
 import { useThoughtMenu } from './ThoughtMenu';
 
 import { KindGlyph } from './ui';
@@ -88,7 +89,11 @@ export function Entry({
           )}
         </Text>
         {thought.kind === 'image' && thought.media_path ? (
-          <Image source={{ uri: mediaUri(thought.media_path) }} style={[styles.thumb, { backgroundColor: c.surface }]} accessibilityIgnoresInvertColors />
+          mediaMissing(thought) ? (
+            <MissingMedia kind="image" compact style={styles.thumb} />
+          ) : (
+            <Image source={{ uri: mediaUri(thought.media_path) }} style={[styles.thumb, { backgroundColor: c.surface }]} accessibilityIgnoresInvertColors />
+          )
         ) : null}
       </View>
       {thought.en_lang && (thought.en_title || thought.en_body) ? (

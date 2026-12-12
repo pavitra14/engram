@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useDb } from '@/db/provider';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,7 +47,8 @@ import { font, kindLabel, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
 import { NotebookSheet } from '@/components/NotebookSheet';
 import { useNotebooks } from '@/lib/notebooks';
-import { mediaUri } from '@/lib/media';
+import { mediaMissing, mediaUri } from '@/lib/media';
+import { MissingMedia } from '@/components/MissingMedia';
 
 /** "Written 4 months earlier. " for a linked note that is much older than this one, so old thinking stands out. */
 function earlier(theirs: number, mine: number): string {
@@ -175,6 +176,8 @@ export default function ThoughtScreen() {
   const [choosingBook, setChoosingBook] = useState(false);
 
   const [thought, setThought] = useState<Thought | null | undefined>(undefined);
+  // The note's file isn't on this phone (a Google backup snapshot carries words only, #50).
+  const missing = useMemo(() => (thought ? mediaMissing(thought) : false), [thought]);
   const [body, setBody] = useState('');
   const [titleNow, setTitleNow] = useState('');
   const [tags, setTags] = useState<Tag[]>([]);
@@ -572,7 +575,8 @@ export default function ThoughtScreen() {
           </Text>
         ) : null}
 
-        {thought.kind === 'image' && thought.media_path ? (
+        {thought.kind === 'image' && thought.media_path && missing ? <MissingMedia kind="image" style={styles.image} /> : null}
+        {thought.kind === 'image' && thought.media_path && !missing ? (
           <Pressable
             onPress={() => router.push(`/picture/${thought.id}`)}
             accessibilityRole="imagebutton"
@@ -696,7 +700,9 @@ export default function ThoughtScreen() {
           </Pressable>
         ) : null}
 
-        {thought.kind === 'voice' && thought.media_path ? <AudioPlayer uri={mediaUri(thought.media_path)} /> : null}
+        {thought.kind === 'voice' && thought.media_path ? (
+          missing ? <MissingMedia kind="voice" /> : <AudioPlayer uri={mediaUri(thought.media_path)} />
+        ) : null}
 
         {hasFile ? (
           <Pressable

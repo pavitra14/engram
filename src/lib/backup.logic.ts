@@ -19,7 +19,72 @@ export type Backup = {
   notebooks?: Omit<Notebook, 'count'>[];
   /** Since 0.14, in the full backup (.zip) only: earlier versions of notes' text. */
   versions?: repo.Version[];
+  /** Since 0.14, in the Google backup snapshot only (#50): preferences that mean the same on any phone. */
+  settings?: Record<string, string>;
 };
+
+/**
+ * Preferences that move to a new phone with the Google backup snapshot (#50). Anything that
+ * names this phone stays out: a folder permission, alarm ids, a running focus session, sync
+ * and update state, usage dates, the downloaded model. The app lock stays out too: a new
+ * phone may not have its screen lock or fingerprint set up yet, and the lock would shut
+ * the person out of their own notes.
+ */
+export const PORTABLE_SETTINGS = [
+  'appearance',
+  'night_theme',
+  'accent',
+  'note_font',
+  'home_view',
+  'today_order',
+  'semantic',
+  'translate',
+  'speech_lang',
+  'daily_question',
+  'daily_note',
+  'daily_template',
+  'exit_confirm',
+  'habits',
+  'briefs',
+  'plain_reminders',
+  'shake',
+  'calendar',
+  'saved_searches',
+  'updates',
+  'usage',
+  'tour_done',
+] as const;
+
+const PORTABLE = new Set<string>(PORTABLE_SETTINGS);
+
+/** Only the portable preferences, and only those with a value. */
+export function pickSettings(all: Record<string, string | null | undefined>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of PORTABLE_SETTINGS) {
+    const v = all[k];
+    if (typeof v === 'string' && v !== '') out[k] = v;
+  }
+  return out;
+}
+
+/** The portable preferences in a snapshot, read from the database. */
+export async function readSettings(db: Db): Promise<Record<string, string>> {
+  const all: Record<string, string | null> = {};
+  for (const k of PORTABLE_SETTINGS) all[k] = await repo.getMeta(db, k);
+  return pickSettings(all);
+}
+
+/** Puts back the portable preferences from a snapshot. Any other key is ignored. */
+export async function applySettings(db: Db, settings: Record<string, string> | undefined): Promise<number> {
+  if (!settings || typeof settings !== 'object') return 0;
+  let n = 0;
+  for (const [k, v] of Object.entries(settings)) {
+    if (!PORTABLE.has(k) || typeof v !== 'string') continue;
+    await repo.setMeta(db, k, v);
+    n += 1;
+  }
+  return n;
+}
 
 /** Everything in the database a backup carries: notes (the trash included), links, tags and notebooks. */
 export async function makeBackup(db: Db, now: number = Date.now(), { versions = false }: { versions?: boolean } = {}): Promise<Backup> {
@@ -69,13 +134,15 @@ export type Restored = { added: number; skipped: number; files: number; ids: str
  * is left as it is. Everything a note carried comes back with it: to-do,
  * reminder, repeat, star, pin, trash, "remember this", list and focus minutes.
  * `fileFor` puts a note's file into this phone's storage and returns its new
- * path, or null when the backup has no file for it.
+ * path, or null when the backup has no file for it. With `missing`, a note that is
+ * already here but whose file is not gets the file from the backup.
  */
 export async function restoreBackup(
   db: Db,
   data: Backup,
   fileFor: (t: Thought) => Promise<string | null>,
   pictureFor?: (src: string) => Promise<string | null>,
+  missing?: (path: string) => boolean,
 ): Promise<Restored> {
   let added = 0;
   let skipped = 0;
@@ -86,8 +153,17 @@ export async function restoreBackup(
   if (Array.isArray(data.notebooks)) await repo.insertNotebooks(db, data.notebooks);
   for (const t of data.thoughts) {
     if (!t?.id || !t.kind) continue;
-    if (await repo.getThought(db, t.id)) {
+    const here = await repo.getThought(db, t.id);
+    if (here) {
       skipped += 1;
+      // A note that came back without its file (the Google backup snapshot carries none, #50) gets it from this backup.
+      if (here.media_path && t.media_path && missing?.(here.media_path)) {
+        const path = await fileFor(t);
+        if (path) {
+          await repo.setMediaPath(db, t.id, path);
+          files += 1;
+        }
+      }
     } else {
       const media_path = t.media_path ? await fileFor(t) : null;
       if (media_path) files += 1;

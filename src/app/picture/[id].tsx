@@ -17,7 +17,7 @@ import { useDb } from '@/db/provider';
 import type { Thought } from '@/db/types';
 import { openFile } from '@/lib/open';
 import { showToast } from '@/lib/toast';
-import { mediaUri } from '@/lib/media';
+import { mediaMissing, mediaUri } from '@/lib/media';
 import { type, useTheme } from '@/theme';
 
 const MAX_ZOOM = 5;
@@ -148,7 +148,7 @@ export default function PictureScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: c.bg }]}>
-      {thought?.media_path ? (
+      {thought?.media_path && !mediaMissing(thought) ? (
         <GestureDetector gesture={gestures}>
           <Animated.View style={[styles.fill, moved]} collapsable={false}>
             <Image
@@ -161,7 +161,7 @@ export default function PictureScreen() {
         </GestureDetector>
       ) : (
         <View style={[styles.fill, styles.center]}>
-          <Text style={[type.small, { color: c.soft }]}>{thought === undefined ? '' : 'This picture is no longer here.'}</Text>
+          <Text style={[type.small, { color: c.soft }]}>{thought === undefined ? '' : thought?.media_path ? 'This picture is not on this phone. Import a full backup to bring it back.' : 'This picture is no longer here.'}</Text>
         </View>
       )}
       <View style={[styles.bar, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">

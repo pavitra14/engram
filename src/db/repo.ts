@@ -381,6 +381,11 @@ export async function deleteThought(db: Db, id: string): Promise<void> {
   });
 }
 
+/** Points a note at its file again, after a restore put the file back. */
+export async function setMediaPath(db: Db, id: string, path: string): Promise<void> {
+  await db.run('UPDATE thoughts SET media_path = ? WHERE id = ?', [path, id]);
+}
+
 export async function countThoughts(db: Db): Promise<number> {
   const r = await db.first<{ n: number }>('SELECT COUNT(*) AS n FROM thoughts WHERE trashed_at IS NULL');
   return r?.n ?? 0;

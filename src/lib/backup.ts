@@ -19,6 +19,7 @@ import { NOTION_NOTEBOOK, type NotionFile, type NotionPlan, PICTURE_RE, placePic
 import { reconcileReminders } from './reminders';
 import { titleOf } from './text';
 import { plainCopy, sealFile } from './media';
+import { writeRestorePoint } from './restorePoint';
 
 /** Words, links and tags only, as one JSON file. Kept for the crash screen, where the smallest thing that can work is wanted. */
 export async function exportBackup(db: Db): Promise<number> {
@@ -183,10 +184,12 @@ export async function importBackup(db: Db): Promise<{ added: number; skipped: nu
     placed.set(key, uri);
     return uri;
   };
-  const done = await restoreBackup(db, data, fileFor, pictureFor);
+  const done = await restoreBackup(db, data, fileFor, pictureFor, (path) => !new File(path).exists);
   // Reminders still ahead get an alarm on this phone.
   await reconcileReminders(db, done.ids);
   dataChanged();
+  // The Google backup snapshot catches up now rather than at the next ten-minute mark (#50).
+  void writeRestorePoint(db, { force: true });
   return { added: done.added, skipped: done.skipped, files: done.files };
 }
 
@@ -278,6 +281,7 @@ export async function importNotes(db: Db, relinkAll: (db: Db) => Promise<unknown
   if (added > 0) {
     await relinkAll(db);
     dataChanged();
+    void writeRestorePoint(db, { force: true });
   }
   return { added, skipped };
 }
@@ -394,6 +398,7 @@ export async function importNotion(db: Db, exp: NotionExport, relinkAll: (db: Db
   if (added > 0) {
     await relinkAll(db);
     dataChanged();
+    void writeRestorePoint(db, { force: true });
   }
   return { added, pictures };
 }

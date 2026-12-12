@@ -167,7 +167,13 @@
           "faceIDPermission": "Engram uses Face ID to unlock your notes."
         }
       ],
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": false
+        }
+      ],
+      "./plugins/withBackupRules",
       "./plugins/withReleaseSigning",
       "./plugins/withOptionalFeatures"
     ],

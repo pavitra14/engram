@@ -251,6 +251,12 @@ if adb shell run-as "$PKG" ls databases >/dev/null 2>&1; then
     echo "media $f: $MAGIC"
   done > "$OUT/at-rest.txt"
   cat "$OUT/at-rest.txt"
+  # #50: leaving Engram writes the snapshot Android backs up to Google. Reported, not fatal:
+  # the emulator may have no encryption for the backup, which changes nothing here.
+  adb shell input keyevent 3; sleep 6
+  SNAP=$(adb shell run-as "$PKG" ls -l files/backup 2>/dev/null | tr -d '\r')
+  echo "backup snapshot: ${SNAP:-none}" | tee -a "$OUT/at-rest.txt"
+  open "engram://today"; sleep 3
   if adb shell run-as "$PKG" ls cache 2>/dev/null | grep -q "voice-joined-"; then
     echo "A plain voice recording was left in the cache."
     exit 1
