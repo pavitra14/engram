@@ -1,4 +1,6 @@
+import { randomUUID } from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
+import { Image } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { StorageAccessFramework } from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -11,8 +13,9 @@ import type { Thought } from '@/db/types';
 import { type Backup, makeBackup, mediaKey, mediaKeys, mediaName, parseBackup, restoreBackup } from './backup.logic';
 import { dataChanged } from './bus';
 import { fileNames, type ImportedNote, noteToMarkdown, parseKeep, parseTextFile } from './markdown';
-import { bodyPictureKey, ownPictures, pictureName } from './pictures.logic';
+import { bodyPictureKey, fitPicture, ownPictures, pictureName } from './pictures.logic';
 import { stringifyTables } from './tables.logic';
+import { NOTION_NOTEBOOK, type NotionFile, type NotionPlan, PICTURE_RE, placePictures, planNotion } from './notion.logic';
 import { reconcileReminders } from './reminders';
 import { titleOf } from './text';
 
@@ -265,6 +268,122 @@ export async function importNotes(db: Db, relinkAll: (db: Db) => Promise<unknown
     dataChanged();
   }
   return { added, skipped };
+}
+
+// ---------- Notion (#60) ----------
+
+/** A Notion export read and planned, waiting for the person to say yes. */
+export type NotionExport = { plan: NotionPlan; read: (path: string) => Uint8Array | null; modified: number | null };
+
+const TEXT_LIMIT = 2_000_000;
+const PICTURE_LIMIT = 25_000_000;
+
+/**
+ * Picks Notion's "Markdown & CSV" export (.zip) and plans what it would bring
+ * in. Nothing is written until importNotion. A zip inside the zip (Notion
+ * splits large exports) is opened too.
+ */
+export async function pickNotionExport(): Promise<NotionExport | null> {
+  const picked = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'application/x-zip-compressed', '*/*'], copyToCacheDirectory: true });
+  if (picked.canceled || picked.assets.length === 0) return null;
+  const asset = picked.assets[0];
+  const file = new File(asset.uri);
+  if ((file.size ?? asset.size ?? 0) > IMPORT_FILE_LIMIT) throw new Error('That export is too big to bring in on this phone (over 600 MB).');
+  const bytes = await file.bytes();
+  if (!(bytes[0] === 0x50 && bytes[1] === 0x4b)) throw new Error('That is not a zip. In Notion, export as "Markdown & CSV" and pick the .zip it makes.');
+  const archives: Uint8Array[] = [bytes];
+  const files: NotionFile[] = [];
+  const where = new Map<string, Uint8Array>();
+  let unpacked = 0;
+  for (let i = 0; i < archives.length; i += 1) {
+    const zip = archives[i];
+    const inner: string[] = [];
+    const texts = unzipSync(zip, {
+      filter: (f) => {
+        if (/(^|\/)__MACOSX\//.test(f.name)) return false;
+        unpacked += f.originalSize;
+        if (unpacked > IMPORT_UNPACKED_LIMIT) throw new Error('That export is too big to bring in on this phone (over 600 MB).');
+        if (/\.zip$/i.test(f.name) && i === 0) {
+          inner.push(f.name);
+          return f.originalSize < IMPORT_FILE_LIMIT;
+        }
+        if (PICTURE_RE.test(f.name) && f.originalSize < PICTURE_LIMIT) {
+          files.push({ path: f.name });
+          where.set(f.name, zip);
+          return false;
+        }
+        return /\.(md|csv)$/i.test(f.name) && f.originalSize < TEXT_LIMIT;
+      },
+    });
+    for (const [name, data] of Object.entries(texts)) {
+      if (inner.includes(name)) archives.push(data);
+      else files.push({ path: name, text: strFromU8(data) });
+    }
+    await yieldToScreen();
+  }
+  const plan = planNotion(files);
+  if (plan.notes.length === 0) throw new Error('No Notion pages were found in that zip. In Notion, export as "Markdown & CSV".');
+  const read = (path: string) => {
+    const zip = where.get(path);
+    return zip ? (unzipSync(zip, { filter: (f) => f.name === path })[path] ?? null) : null;
+  };
+  return { plan, read, modified: asset.lastModified ?? null };
+}
+
+const sizeOf = (uri: string) =>
+  new Promise<{ width: number; height: number }>((resolve) => {
+    Image.getSize(
+      uri,
+      (width, height) => resolve({ width, height }),
+      () => resolve({ width: 0, height: 0 }),
+    );
+  });
+
+/** Brings in a planned Notion export, into a notebook called Notion. */
+export async function importNotion(db: Db, exp: NotionExport, relinkAll: (db: Db) => Promise<unknown>): Promise<{ added: number; pictures: number }> {
+  const books = await repo.listNotebooks(db, { archived: true });
+  const book = books.find((b) => b.name === NOTION_NOTEBOOK) ?? (await repo.createNotebook(db, NOTION_NOTEBOOK, books.length % 8));
+  const dir = new Directory(Paths.document, 'media');
+  if (!dir.exists) dir.create({ idempotent: true, intermediates: true });
+  let added = 0;
+  let pictures = 0;
+  for (const n of exp.plan.notes) {
+    let html = n.html;
+    if (html) {
+      const placed: ({ uri: string; width: number; height: number } | null)[] = [];
+      for (const path of n.pictures) {
+        const data = exp.read(path);
+        if (!data) {
+          placed.push(null);
+          continue;
+        }
+        const ext = path.split('.').pop()?.toLowerCase() ?? 'png';
+        const dest = new File(dir, `${randomUUID()}.${ext}`);
+        dest.create();
+        dest.write(data);
+        const size = await sizeOf(dest.uri);
+        placed.push({ uri: dest.uri, ...fitPicture(size.width, size.height) });
+        pictures += 1;
+      }
+      html = placePictures(html, placed);
+    }
+    await repo.insertThought(db, {
+      kind: 'text',
+      title: n.title,
+      body: n.body,
+      body_html: html,
+      source: 'import',
+      notebook_id: book.id,
+      tables: n.tables.length ? stringifyTables(n.tables) : null,
+    });
+    added += 1;
+    if (added % 20 === 0) await yieldToScreen();
+  }
+  if (added > 0) {
+    await relinkAll(db);
+    dataChanged();
+  }
+  return { added, pictures };
 }
 
 // ---------- a backup every week, by itself ----------

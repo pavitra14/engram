@@ -794,6 +794,7 @@ export default function SettingsScreen() {
               </Section>
               <Section title="Your thoughts">
                 <View>
+                  <Row title="Move your notes" sub="Bring notes in from Notion, Google Keep or Markdown, or take them out" action="Open" onPress={() => router.push('/move')} />
                   <Row
                     title="Back up"
                     sub="One zip with your thoughts, tags, links, photos, recordings and files"

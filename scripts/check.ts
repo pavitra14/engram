@@ -43,6 +43,7 @@ import { matchSlash, occurrencesBefore, replaceSlashInHtml, slashTrigger, templa
 import { addColumn, addRow, deleteColumn, deleteRow, extractMarkdownTables, newTable, parseCsv, parseTables, setCell, stringifyTables, tableToMarkdown, tablesToText } from '../src/lib/tables.logic';
 import { addDays, CARRIED_HEADING, dailyHeading, dailyHtml, dailyKey, dailyTitle, dayOf, dayStart, htmlText, isDay, unticked } from '../src/lib/daily.logic';
 import { changeSummary, MAX_VERSIONS, thinVersions, tokens, versionText, wordDiff } from '../src/lib/history.logic';
+import { notionId, notionSummary, placePictures, planNotion, resolvePath, titleFromPath } from '../src/lib/notion.logic';
 import { queryWords, snippet, whereFound } from '../src/lib/searchwhere.logic';
 import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures } from '../src/lib/pictures.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
@@ -1533,6 +1534,43 @@ async function historyChecks(): Promise<void> {
   assert.equal((await repo.versionsOf(db, t.id)).length, 0);
 }
 
+function notionChecks(): void {
+  const A = 'a'.repeat(32);
+  const B = 'b'.repeat(32);
+  const D = 'd'.repeat(32);
+  assert.equal(notionId(`Trip plan ${A}.md`), A);
+  assert.equal(notionId(`Books ${D}_all.csv`), D);
+  assert.equal(notionId('plain.md'), null);
+  assert.equal(titleFromPath(`Work/Trip%20plan ${A}.md`), 'Trip plan');
+  assert.equal(resolvePath(`Work/Trip ${A}.md`, 'Trip%20plan/pic.png'), 'Work/Trip plan/pic.png');
+  assert.equal(resolvePath('Work/Sub/x.md', '../y.md'), 'Work/y.md');
+  const plan = planNotion([
+    { path: `Trip plan ${A}.md`, text: `# Trip plan\n\nSee [Packing](Trip%20plan/Packing%20${B}.md) and [Books](Books%20${D}.csv).\n\n![beach](Trip%20plan/beach.png)\n\n- [ ] Book train\n\n| Day | Where |\n| --- | --- |\n| 1 | Goa |\n` },
+    { path: `Trip plan/Packing ${B}.md`, text: '# Packing\n\nSocks' },
+    { path: `Books ${D}.csv`, text: 'Name,Author\nDune,Herbert\n' },
+    { path: `Books ${D}_all.csv`, text: 'Name,Author\nDune,Herbert\nEmma,Austen\n' },
+    { path: 'Trip plan/beach.png' },
+    { path: 'Trip plan/missing-ref.png' },
+  ]);
+  assert.equal(plan.pages, 2);
+  assert.equal(plan.databases, 1);
+  assert.equal(plan.pictures, 1);
+  assert.equal(notionSummary(plan), '3 pages found, from your Notion export');
+  const trip = plan.notes.find((n) => n.title === 'Trip plan')!;
+  assert.ok(trip.body.includes('See [[Packing]] and [[Books]].'));
+  assert.deepEqual(trip.pictures, ['Trip plan/beach.png']);
+  assert.equal(trip.tables.length, 1);
+  assert.deepEqual(trip.tables[0].rows, [['Day', 'Where'], ['1', 'Goa']]);
+  assert.ok(trip.html!.includes('<ul data-type="checkbox"><li>Book train</li></ul>'));
+  assert.ok(!trip.body.includes('\u0001'));
+  const placed = placePictures(trip.html!, [{ uri: 'file:///m/x.png', width: 320, height: 240 }]);
+  assert.ok(placed.includes('<p><img src="file:///m/x.png" width="320" height="240" /></p>'));
+  assert.ok(!placePictures(trip.html!, [null]).includes('\u0001'));
+  const books = plan.notes.find((n) => n.title === 'Books')!;
+  assert.deepEqual(books.tables[0].rows, [['Name', 'Author'], ['Dune', 'Herbert'], ['Emma', 'Austen']]);
+  assert.equal(plan.notes.find((n) => n.title === 'Packing')!.body, 'Socks');
+}
+
 async function searchWhereChecks(): Promise<void> {
   assert.deepEqual(queryWords('Tide, chart!'), ['tide', 'chart']);
   assert.equal(snippet('first line\nthe tide chart here\nlast', ['tide']), 'the tide chart here');
@@ -1567,6 +1605,7 @@ databaseChecks()
   .then(searchWhereChecks)
   .then(dailyChecks)
   .then(historyChecks)
+  .then(notionChecks)
   .then(shareInChecks)
   .then(todayChecks)
   .then(themeChecks)
