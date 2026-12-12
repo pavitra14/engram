@@ -14,6 +14,8 @@ import { Extra, Group, Groups, Row, Section, SettingsSearch } from '@/components
 import { Header, Notice, Pill } from '@/components/ui';
 import * as repo from '@/db/repo';
 import { EXIT_CONFIRM_KEY } from '@/lib/exitPrompt';
+import { DAILY_ON_KEY, DAILY_TEMPLATE, DAILY_TEMPLATE_KEY } from '@/lib/daily.logic';
+import { TEMPLATES } from '@/lib/habits';
 import { autoBackupFolder, chooseBackupFolder, exportFullBackup, exportMarkdown, importBackup, importNotes, stopAutoBackup } from '@/lib/backup';
 import { type Briefs, briefSettings, EVENINGS, MORNINGS, saveBriefSettings, SUGGESTED_EVENING, timeLabel } from '@/lib/briefs';
 import { canLock, confirmItIsYou, LOCK_DELAYS, type LockSetting, lockSetting, saveLockSetting } from '@/lib/lock';
@@ -107,12 +109,16 @@ export default function SettingsScreen() {
   }, [db]);
   const [translate, setTranslate] = useState(false);
   const [dailyQ, setDailyQ] = useState(true);
+  const [dailyNote, setDailyNote] = useState(false);
+  const [dailyTpl, setDailyTpl] = useState(DAILY_TEMPLATE.name);
   useEffect(() => {
     repo.getMeta(db, 'daily_question').then((v) => setDailyQ(v !== 'off'));
   }, [db]);
   const [askLeave, setAskLeave] = useState(true);
   useEffect(() => {
     repo.getMeta(db, EXIT_CONFIRM_KEY).then((v) => setAskLeave(v !== 'off'));
+    repo.getMeta(db, DAILY_ON_KEY).then((v) => setDailyNote(v === 'on'));
+    repo.getMeta(db, DAILY_TEMPLATE_KEY).then((v) => setDailyTpl(v && TEMPLATES.some((t) => t.name === v) ? v : DAILY_TEMPLATE.name));
   }, [db]);
   useEffect(() => {
     repo.getMeta(db, 'translate').then((v) => setTranslate(v === 'on'));
@@ -574,6 +580,34 @@ export default function SettingsScreen() {
                     void repo.setMeta(db, 'daily_question', dailyQ ? 'off' : 'on');
                   }}
                 />
+                <Row
+                  title="Daily note"
+                  sub={dailyNote ? 'On. Today opens a note for the day, with what you saved and yesterday\'s unticked boxes.' : 'Off.'}
+                  action={dailyNote ? 'Turn off' : 'Turn on'}
+                  onPress={() => {
+                    setDailyNote(!dailyNote);
+                    void repo.setMeta(db, DAILY_ON_KEY, dailyNote ? 'off' : 'on');
+                  }}
+                />
+                {dailyNote ? (
+                  <Row
+                    title="Template for the daily note"
+                    sub={dailyTpl}
+                    action="Change"
+                    onPress={() =>
+                      setChoice({
+                        title: 'Template for the daily note',
+                        options: [DAILY_TEMPLATE, ...TEMPLATES].map((t) => ({
+                          label: t.name === dailyTpl ? `${t.name} (chosen)` : t.name,
+                          onPress: () => {
+                            setDailyTpl(t.name);
+                            void repo.setMeta(db, DAILY_TEMPLATE_KEY, t.name);
+                          },
+                        })),
+                      })
+                    }
+                  />
+                ) : null}
                 <Row
                   title="Ask before leaving Engram"
                   sub={askLeave ? 'On. Back on Today asks before Engram closes.' : 'Off. Back on Today closes Engram straight away.'}

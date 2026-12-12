@@ -952,6 +952,31 @@ export async function firstThoughtAt(db: Db): Promise<number | null> {
   return r?.at ?? null;
 }
 
+// ---------- daily note (#58) ----------
+
+/** The live note that is a day's daily note, if there is one. `key` is the meta key, `daily:YYYY-MM-DD`. */
+export async function dailyNote(db: Db, key: string): Promise<Thought | null> {
+  const id = await getMeta(db, key);
+  if (!id) return null;
+  const t = await getThought(db, id);
+  return t && t.trashed_at == null ? t : null;
+}
+
+/** The newest live daily note from a day before `key`. */
+export async function dailyNoteBefore(db: Db, key: string): Promise<Thought | null> {
+  const rows = await db.all<{ id: string; value: string }>("SELECT id, value FROM meta WHERE id LIKE 'daily:%' AND id < ? ORDER BY id DESC LIMIT 30", [key]);
+  for (const r of rows) {
+    const t = await getThought(db, r.value);
+    if (t && t.trashed_at == null) return t;
+  }
+  return null;
+}
+
+/** Live notes made between two times, oldest first. */
+export async function madeBetween(db: Db, from: number, to: number, limit = 200): Promise<Thought[]> {
+  return tidyAll(await db.all<Thought>(`SELECT ${T_COLS}, ${EN} FROM thoughts t ${EN_JOIN} WHERE ${LIVE} AND t.created_at >= ? AND t.created_at < ? ORDER BY t.created_at ASC LIMIT ?`, [from, to, limit]));
+}
+
 // ---------- settings ----------
 
 export async function getMeta(db: Db, key: string): Promise<string | null> {

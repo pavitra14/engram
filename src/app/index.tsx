@@ -35,6 +35,7 @@ import { UpdateNotice } from '@/components/UpdateNotice';
 import { UpdateQuestion } from '@/components/UpdateQuestion';
 import { UsageQuestion } from '@/components/UsageQuestion';
 import { useExitPrompt } from '@/lib/exitPrompt';
+import { DAILY_ON_KEY } from '@/lib/daily.logic';
 
 type HomeView = 'list' | 'split' | 'map';
 
@@ -59,6 +60,7 @@ export default function HomeScreen() {
   const [order, setOrder] = useState<TodayOrder>('newest');
   const [toured, setToured] = useState(false);
   const [question, setQuestion] = useState<'show' | 'hide'>('hide');
+  const [dailyOn, setDailyOn] = useState(false);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
 
   // One pair that nearly linked, worked out a moment after the list has settled.
@@ -139,6 +141,8 @@ export default function HomeScreen() {
         const off = (await repo.getMeta(db, 'daily_question')) === 'off';
         const hidden = (await repo.getMeta(db, 'question_hidden')) === questionFor();
         if (live) setQuestion(off || hidden ? 'hide' : 'show');
+        const daily = (await repo.getMeta(db, DAILY_ON_KEY)) === 'on';
+        if (live) setDailyOn(daily);
         const v = await repo.getMeta(db, 'home_view');
         if (live) setView(v === 'split' || v === 'map' ? v : 'list');
         const o = parseTodayOrder(await repo.getMeta(db, 'today_order'));
@@ -251,6 +255,19 @@ export default function HomeScreen() {
   const agenda = (
     <>
       <UpdateNotice />
+      {dailyOn ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/daily')}
+          style={({ pressed }) => [styles.daily, { backgroundColor: c.surface, borderColor: c.line, opacity: pressed ? 0.7 : 1 }]}>
+          <Feather name="sun" size={18} color={c.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={[type.label, { color: c.ink }]}>Daily note</Text>
+            <Text style={[type.meta, { color: c.soft }]}>{longDate(now)}</Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={c.soft} />
+        </Pressable>
+      ) : null}
       {question === 'show' && !answered && !empty ? (
         <View style={[styles.ask, { backgroundColor: c.surface, borderColor: c.line }]}>
           <Text style={[type.meta, { color: c.soft }]}>Today&rsquo;s question</Text>
@@ -550,6 +567,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  daily: { minHeight: 56, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   ask: { marginHorizontal: 16, padding: 18, borderRadius: 20, borderWidth: 1, gap: 10 },
   askRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
   pair: { minHeight: 48, justifyContent: 'center' },

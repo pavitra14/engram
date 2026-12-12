@@ -41,6 +41,7 @@ import { contextAround, firstPlainMention, linkFirstMention, linksTo, plainMenti
 import { boldRuns, linkTrigger, newNoteTitle, rankLinks } from '../src/lib/linkpick.logic';
 import { matchSlash, occurrencesBefore, replaceSlashInHtml, slashTrigger, templateBody } from '../src/lib/slash.logic';
 import { addColumn, addRow, deleteColumn, deleteRow, extractMarkdownTables, newTable, parseCsv, parseTables, setCell, stringifyTables, tableToMarkdown, tablesToText } from '../src/lib/tables.logic';
+import { addDays, CARRIED_HEADING, dailyHeading, dailyHtml, dailyKey, dailyTitle, dayOf, dayStart, htmlText, isDay, unticked } from '../src/lib/daily.logic';
 import { queryWords, snippet, whereFound } from '../src/lib/searchwhere.logic';
 import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures } from '../src/lib/pictures.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
@@ -1443,6 +1444,37 @@ async function editorChecks(): Promise<void> {
   assert.equal((await repo.getThought(db, 'pic'))!.seen_text, 'first words\n\nmore words');
 }
 
+async function dailyChecks(): Promise<void> {
+  assert.equal(dailyTitle('2026-12-12'), 'Saturday 12 December');
+  assert.equal(dailyHeading('2026-12-12', dayStart('2026-06-01')), 'Saturday, 12 December');
+  assert.equal(dailyHeading('2025-12-12', dayStart('2026-06-01')), 'Friday, 12 December 2025');
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2026-03-01', -1), '2026-02-28');
+  assert.equal(dayOf(dayStart('2026-12-12') + 5 * 3600_000), '2026-12-12');
+  assert.ok(isDay('2026-12-12'));
+  assert.ok(!isDay('2026-02-30') && !isDay('12-12-2026') && !isDay(undefined));
+  assert.equal(dailyKey('2026-12-12'), 'daily:2026-12-12');
+  const yesterday = '<html><h2>Top three</h2><ul data-type="checkbox"><li checked>Ship it</li><li>Call Mum</li><li>Fix &lt;tap&gt;</li><li></li></ul></html>';
+  assert.deepEqual(unticked(yesterday), ['Call Mum', 'Fix <tap>']);
+  const tpl = '<html><h2>Top three</h2><ul data-type="checkbox"><li></li></ul><h2>Notes</h2><p></p></html>';
+  const made = dailyHtml(tpl, ['Call Mum', 'Fix <tap>', 'Call Mum']);
+  assert.equal(made, `<html><h2>${CARRIED_HEADING}</h2><ul data-type="checkbox"><li>Call Mum</li><li>Fix &lt;tap&gt;</li></ul><h2>Top three</h2><ul data-type="checkbox"><li></li></ul><h2>Notes</h2><p></p></html>`);
+  assert.equal(dailyHtml(tpl, []), tpl);
+  assert.equal(htmlText(made), `${CARRIED_HEADING}\nCall Mum\nFix <tap>\nTop three\nNotes`);
+  const db = nodeDb();
+  await repo.prepare(db);
+  const a = await repo.insertThought(db, { kind: 'text', title: 'Friday', body: 'x', created_at: dayStart('2026-12-11') + 3600_000 });
+  const b = await repo.insertThought(db, { kind: 'text', title: 'Thursday', body: 'x', created_at: dayStart('2026-12-10') + 3600_000 });
+  await repo.setMeta(db, dailyKey('2026-12-10'), b.id);
+  await repo.setMeta(db, dailyKey('2026-12-11'), a.id);
+  assert.equal((await repo.dailyNoteBefore(db, dailyKey('2026-12-12')))!.id, a.id);
+  await repo.trashThought(db, a.id);
+  assert.equal(await repo.dailyNote(db, dailyKey('2026-12-11')), null);
+  assert.equal((await repo.dailyNoteBefore(db, dailyKey('2026-12-12')))!.id, b.id);
+  const between = await repo.madeBetween(db, dayStart('2026-12-10'), dayStart('2026-12-11'));
+  assert.deepEqual(between.map((t) => t.id), [b.id]);
+}
+
 async function searchWhereChecks(): Promise<void> {
   assert.deepEqual(queryWords('Tide, chart!'), ['tide', 'chart']);
   assert.equal(snippet('first line\nthe tide chart here\nlast', ['tide']), 'the tide chart here');
@@ -1475,6 +1507,7 @@ databaseChecks()
   .then(editorChecks)
   .then(backlinkChecks)
   .then(searchWhereChecks)
+  .then(dailyChecks)
   .then(shareInChecks)
   .then(todayChecks)
   .then(themeChecks)
