@@ -7,6 +7,7 @@ import type { Db } from '@/db/db';
 import { movePictures, ownPictures } from './pictures.logic';
 import * as repo from '@/db/repo';
 import type { Link, Notebook, Thought } from '@/db/types';
+import { safeFileName } from './names.logic';
 
 export type Backup = {
   app: 'engram';
@@ -104,7 +105,8 @@ export async function makeBackup(db: Db, now: number = Date.now(), { versions = 
 }
 
 /** The file's own name, from the end of its path. */
-export const mediaName = (path: string) => decodeURIComponent(path.split('/').pop() ?? 'file');
+/** The file name a note's media keeps, made safe to write inside the media folder. */
+export const mediaName = (path: string) => safeFileName(path.split('/').pop(), 'file');
 
 /**
  * Where a note's file sits in the zip. Keyed by the note's id as well as the

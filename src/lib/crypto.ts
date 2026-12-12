@@ -95,3 +95,18 @@ export async function openText(sealed: string): Promise<string> {
   if (!c) throw new Error('No encryption in this build');
   return strFromU8(fromBase64(await c.decryptBytes(sealed)));
 }
+
+/**
+ * Whether this phone has its key, or can get it from Block Store, right now. Never makes
+ * a new one. Tells "the key isn't here yet" apart from "this was sealed with another key".
+ */
+export async function keyReachable(): Promise<boolean> {
+  const c = cipher();
+  if (!c) return false;
+  try {
+    await c.databaseKey(false);
+    return true;
+  } catch {
+    return false;
+  }
+}

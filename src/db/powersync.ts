@@ -12,7 +12,7 @@ import { File, Paths } from 'expo-file-system';
 import { NativeModules, Platform } from 'react-native';
 
 import { UNREADABLE_KEY } from '@/lib/crypto.logic';
-import { shouldRestore } from '@/lib/restorePoint.logic';
+import { RESTORE_WAITING_KEY, shouldRestore } from '@/lib/restorePoint.logic';
 
 import type { Db } from './db';
 import { prepareDatabase } from './encrypt';
@@ -130,7 +130,8 @@ export async function openDatabase(): Promise<Db> {
   await repo.prepare(db);
   if (prepared.movedAside) await repo.setMeta(db, UNREADABLE_KEY, String(Date.now()));
   await carryOver(db, prepared.key !== null);
-  if (shouldRestore({ newDatabase: !existed || prepared.movedAside, notes: await repo.countThoughts(db) })) {
+  const waiting = (await repo.getMeta(db, RESTORE_WAITING_KEY)) === '1';
+  if (shouldRestore({ newDatabase: !existed || prepared.movedAside, notes: await repo.countThoughts(db), waiting })) {
     try {
       const { restoreFromPoint } = await import('@/lib/restorePoint');
       const n = await restoreFromPoint(db);

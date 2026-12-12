@@ -8,7 +8,7 @@ import type { NewThought, Thought, ThoughtKind } from '@/db/types';
 
 import { dataChanged } from './bus';
 import { cipher, isEncryptedFile } from './crypto';
-import { plainSizeFromSealed } from './crypto.logic';
+import { mediaNameOf, plainSizeFromSealed } from './crypto.logic';
 import { splitQuick } from './capture.logic';
 import { readPictureLater } from './ocr';
 import { addTodo, cancelReminder, reconcileReminders, removeTodo } from './reminders';
@@ -25,6 +25,8 @@ import { tableWords } from './tables.logic';
 import { showToast } from './toast';
 import { parseWhen } from './when';
 import { count, M } from '@/lib/usage';
+import { decodeSafely } from './names.logic';
+import { writeRestorePoint } from './restorePoint';
 
 async function corpus(db: Db): Promise<Doc[]> {
   const [thoughts, pairs, vectors] = await Promise.all([
@@ -287,7 +289,7 @@ export function kindOfMime(mimeType: string | undefined, name?: string): Thought
 }
 
 function nameFromUri(uri: string): string | null {
-  const last = decodeURIComponent(uri.split('?')[0]).split('/').pop() ?? '';
+  const last = decodeSafely(uri.split('?')[0].split('/').pop() ?? '');
   return /\.[a-z0-9]{1,8}$/i.test(last) ? last : null;
 }
 
@@ -351,10 +353,23 @@ export async function appendToThought(db: Db, id: string, addition: string): Pro
 export async function deleteForever(db: Db, thought: Thought): Promise<void> {
   await cancelReminder(thought);
   await repo.deleteThought(db, thought.id);
-  deleteMedia(thought.media_path);
-  // Pictures inside the body go with it, unless another note shows the same file (a duplicate).
-  for (const src of ownPictures(thought.body_html)) if (!(await repo.pictureUsedElsewhere(db, src, thought.id))) deleteMedia(src);
+  await deleteNoteFiles(db, thought);
   dataChanged();
+}
+
+/**
+ * Deletes a note's own file and the pictures inside its body, once its row is gone.
+ * Only files in Engram's media folder are touched, and a file another note still
+ * uses (a duplicate, or a conflict copy from sync) stays.
+ */
+async function deleteNoteFiles(db: Db, thought: Pick<Thought, 'id' | 'media_path' | 'body_html'>): Promise<void> {
+  const folder = mediaDir().uri;
+  const paths = [thought.media_path, ...ownPictures(thought.body_html)];
+  for (const path of new Set(paths)) {
+    if (!path || !mediaNameOf(path, folder)) continue;
+    if (await repo.pictureUsedElsewhere(db, path, thought.id)) continue;
+    deleteMedia(path);
+  }
 }
 
 /** Brings a thought back from the trash, with its reminder if that is still ahead. */
@@ -380,11 +395,35 @@ export async function removeThought(db: Db, thought: Thought, { quiet = false }:
 }
 
 /** Throws away what has been in the trash longer than 30 days. Run when the app opens. */
+/**
+ * "Delete everything": every note, its reminders and its files go, and the Google
+ * backup snapshot is rewritten at once so it doesn't keep the notes until the next write.
+ */
+export async function wipeEverything(db: Db): Promise<void> {
+  for (const r of await db.all<{ notif_id: string | null }>('SELECT notif_id FROM thoughts WHERE notif_id IS NOT NULL')) {
+    await cancelReminder(r).catch(() => {});
+  }
+  await repo.wipeAll(db);
+  try {
+    for (const item of mediaDir().list()) {
+      try {
+        item.delete();
+      } catch {
+        // One file that won't go doesn't stop the rest.
+      }
+    }
+  } catch {
+    // No media folder is fine.
+  }
+  dataChanged();
+  await writeRestorePoint(db, { force: true });
+}
+
 export async function emptyOldTrash(db: Db, now: number = Date.now()): Promise<number> {
   const old = await repo.listTrash(db, now - TRASH_DAYS * 86_400_000);
   for (const t of old) {
     await repo.deleteThought(db, t.id);
-    deleteMedia(t.media_path);
+    await deleteNoteFiles(db, t);
   }
   if (old.length) dataChanged();
   return old.length;

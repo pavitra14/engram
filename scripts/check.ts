@@ -21,7 +21,7 @@ import { clampSeek, joinSections, joinWav, nextSpeed } from '../src/lib/voice.lo
 import { dateLabel, dateRange, effectiveSort, hasAnyFilter, isSavedSearch, NO_FILTERS, parseRecent, parseSaved, pushRecent, savedLabel, toggleSaved } from '../src/lib/searchfilters.logic';
 import { copySources, duplicateOf, shareFailureReason, sharedFileWord, shareText, sharesFile } from '../src/lib/share.logic';
 import { askPrompt, citedNumbers, cleanAnswer, questionTerms } from '../src/lib/ask.logic';
-import { applySettings, makeBackup, mediaKey, mediaKeys, parseBackup, pickSettings, PORTABLE_SETTINGS, readSettings, restoreBackup } from '../src/lib/backup.logic';
+import { applySettings, makeBackup, mediaKey, mediaKeys, mediaName, parseBackup, pickSettings, PORTABLE_SETTINGS, readSettings, restoreBackup } from '../src/lib/backup.logic';
 import { restoredMessage, restoreOn, restorePointSummary, shouldRestore, SNAPSHOT_EVERY, snapshotDue } from '../src/lib/restorePoint.logic';
 import { splitQuick } from '../src/lib/capture.logic';
 import { questionFor, streak, weekOf } from '../src/lib/habits';
@@ -44,10 +44,12 @@ import { matchSlash, menuListHeight, occurrencesBefore, replaceSlashInHtml, slas
 import { addColumn, addRow, deleteColumn, deleteRow, extractMarkdownTables, newTable, parseCsv, parseTables, setCell, stringifyTables, tableToMarkdown, tablesToText } from '../src/lib/tables.logic';
 import { addDays, CARRIED_HEADING, dailyHeading, dailyHtml, dailyKey, dailyTitle, dayOf, dayStart, htmlText, isDay, unticked } from '../src/lib/daily.logic';
 import { changeSummary, MAX_VERSIONS, thinVersions, tokens, versionText, wordDiff } from '../src/lib/history.logic';
-import { databasePlan, mediaNameOf, plainSizeFromSealed, sameCounts, sealProgress, SQLITE_HEADER, tablesToCompare, unreadableFolder, wrongKey } from '../src/lib/crypto.logic';
+import { databasePlan, KEY_WAIT_LAUNCHES, mayMakeKey, mediaNameOf, plainSizeFromSealed, sameCounts, sealProgress, SQLITE_HEADER, tablesToCompare, unreadableFolder, wrongKey } from '../src/lib/crypto.logic';
 import { notionId, notionSummary, placePictures, planNotion, resolvePath, titleFromPath } from '../src/lib/notion.logic';
 import { queryWords, snippet, whereFound } from '../src/lib/searchwhere.logic';
-import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures } from '../src/lib/pictures.logic';
+import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures, pictureName } from '../src/lib/pictures.logic';
+import { decodeSafely, isPlainName, safeFileName } from '../src/lib/names.logic';
+import { EXIT_LINES, exitLine, savedToday, savedTodayLine } from '../src/lib/exitPrompt.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
 import { dayLabel, daysAgo, dueBucket, dueLabel, fileSize, firstUrl, ftsQuery, highlightRuns, hostOf, htmlToText, isFormatted, looksEnglish, nearDuplicate, nextRepeat, nextRepeatUntil, endOfDay, repeatSummary, peopleIn, renameWikiLink, textToHtml, titleOf, wikiLinks } from '../src/lib/text';
 
@@ -1120,6 +1122,9 @@ async function backupChecks(): Promise<void> {
   assert.equal(snapshotDue({ changed: true, last: 0, now: 1 }), true);
   assert.equal(snapshotDue({ changed: true, last: 1000, now: 1000 + SNAPSHOT_EVERY - 1 }), false);
   assert.equal(snapshotDue({ changed: true, last: 1000, now: 1000 + SNAPSHOT_EVERY - 1, force: true }), true);
+  // An old phone's snapshot that waits for its key from Block Store is read on a later launch and never written over.
+  assert.equal(snapshotDue({ changed: true, last: 0, now: 1, force: true, waiting: true }), false);
+  assert.equal(shouldRestore({ newDatabase: false, notes: 3, waiting: true }), true, 'a waiting snapshot is merged in when its key comes');
   assert.equal(restoreOn(null), true, 'on unless switched off');
   assert.equal(restoreOn('off'), false);
   assert.match(restorePointSummary({ on: true, last: 0, bytes: 0, big: false, encrypted: true, now: 5 }), /next time you leave/);
@@ -1548,6 +1553,45 @@ async function cryptoChecks(): Promise<void> {
   assert.equal(mediaNameOf('file:///data/user/0/dev.pavitra.engram/cache/abc.jpg', dir), null);
   assert.equal(mediaNameOf('content://media/external/images/1', dir), null);
   assert.equal(mediaNameOf(null, dir), null);
+  // Names are never trusted: a stray % doesn't throw, and an escaped / or .. points nowhere.
+  assert.equal(mediaNameOf(`${dir}100%25%20done.jpg`, dir), '100% done.jpg');
+  assert.equal(mediaNameOf(`${dir}50%off.jpg`, dir), '50%off.jpg');
+  assert.equal(mediaNameOf(`${dir}..%2Fdatabases%2Fengram.db`, dir), null);
+  assert.equal(mediaNameOf(`${dir}%2E%2E`, dir), null);
+  assert.equal(decodeSafely('a%zz'), 'a%zz');
+  assert.equal(isPlainName('a.jpg'), true);
+  assert.equal(isPlainName('../a.jpg'), false);
+  assert.equal(safeFileName('photo%20one.jpg'), 'photo one.jpg');
+  assert.equal(safeFileName('..%2F..%2Fshared_prefs%2Fkeys.xml'), '___.._shared_prefs_keys.xml');
+  assert.equal(safeFileName('..'), 'file');
+  assert.equal(safeFileName('%2F'), 'file');
+  assert.equal(safeFileName(''), 'file');
+  assert.equal(safeFileName('a\\b.jpg'), 'a_b.jpg');
+  assert.equal(mediaName('file:///data/x/files/media/..%2F..%2Fdatabases%2Fengram.db').includes('/'), false);
+  assert.equal(pictureName('file:///data/x/files/media/%2E%2E%2Fevil.png?x=1'), '___evil.png');
+  assert.equal(pictureName('file:///data/x/files/media/bad%zz.png'), 'bad%zz.png');
+  // A new key is made only when nothing is encrypted yet and no old phone's snapshot waits for the old key.
+  assert.equal(mayMakeKey('fresh', { snapshotWaiting: false, waited: 0 }), true);
+  assert.equal(mayMakeKey('fresh', { snapshotWaiting: true, waited: 0 }), false);
+  assert.equal(mayMakeKey('encrypt', { snapshotWaiting: true, waited: KEY_WAIT_LAUNCHES - 1 }), false);
+  assert.equal(mayMakeKey('fresh', { snapshotWaiting: true, waited: KEY_WAIT_LAUNCHES }), true, 'gives up waiting after a few launches');
+  assert.equal(mayMakeKey('encrypted', { snapshotWaiting: false, waited: 0 }), false);
+  // The line under "Leave Engram?" (#61): short, calm, and personal only when it's true.
+  assert.ok(EXIT_LINES.length >= 4);
+  for (const line of [...EXIT_LINES, savedTodayLine(1)!, savedTodayLine(12)!]) {
+    assert.ok(line.length <= 80, `under 80 characters: ${line}`);
+    assert.ok(!line.includes('!'), `no exclamation marks: ${line}`);
+    assert.ok(!/are you sure|streak|don't lose|miss out/i.test(line), `no guilt or streak pressure: ${line}`);
+  }
+  assert.equal(savedTodayLine(0), null);
+  assert.equal(savedTodayLine(1), 'You saved 1 thought today. It’s safe here.');
+  assert.equal(savedTodayLine(3), 'You saved 3 thoughts today. They’re safe here.');
+  assert.equal(exitLine(0, 0), EXIT_LINES[0]);
+  assert.equal(exitLine(0, 0.999), EXIT_LINES[EXIT_LINES.length - 1]);
+  assert.equal(exitLine(2, 0.999), savedTodayLine(2), 'the personal line is one of the choices on a day with notes');
+  assert.ok(!Array.from({ length: 50 }, (_, i) => exitLine(0, i / 50)).some((l) => l.startsWith('You saved')), 'never claims a save that did not happen');
+  const noon = new Date(2026, 11, 12, 12).getTime();
+  assert.equal(savedToday([noon - 3_600_000, noon - 13 * 3_600_000, noon], noon), 2, 'only notes since midnight');
   // Plain sizes from encrypted sizes, as Tink lays them out (measured with Tink 1.24).
   for (const [plain, sealed] of [[0, 60], [1, 61], [4040, 4100], [4041, 4117], [8121, 8213], [1_000_003, 1_003_983]]) {
     assert.equal(plainSizeFromSealed(sealed), plain, `plain size of ${sealed}`);

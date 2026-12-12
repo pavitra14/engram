@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type EditorTrigger, NoteEditor, type NoteEditorHandle } from '@/components/NoteEditor';
@@ -60,6 +60,20 @@ export default function ComposeScreen() {
       { text: 'Discard', style: 'destructive', onPress: leave },
     ]);
   };
+
+  // The phone's back button asks too, rather than dropping what was written.
+  const asks = typed && !saving;
+  useEffect(() => {
+    if (!asks) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      Alert.alert('Discard this note?', 'What you wrote has not been saved.', [
+        { text: 'Keep writing', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) },
+      ]);
+      return true;
+    });
+    return () => sub.remove();
+  }, [asks]);
 
   const save = async () => {
     if (!has || saving || !editor.current) return;

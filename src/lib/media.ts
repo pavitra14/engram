@@ -16,6 +16,9 @@ import { MEDIA_SEALED_KEY, mediaNameOf } from './crypto.logic';
 
 const mediaFolder = () => new Directory(Paths.document, 'media').uri;
 
+/** True for a file inside Engram's own media folder, the only files a backup or a delete may touch. */
+export const isOwnMedia = (path: string | null | undefined): boolean => !!mediaNameOf(path, mediaFolder());
+
 /** The address to read a note's file at: content:// through the provider for Engram's own files, else as it was. */
 export function mediaUri(path: string): string;
 export function mediaUri(path: string | null | undefined): string | null;
@@ -147,7 +150,9 @@ export function sweepCache(now = Date.now()): void {
     const cache = new Directory(Paths.cache);
     for (const item of cache.list()) {
       if (!(item instanceof File)) continue;
-      if (!/^(voice-joined-|export-)/.test(item.name)) continue;
+      // Recordings being joined, plain copies made for an export, and the export files
+      // themselves (backups and Markdown zips hold every note unencrypted) once shared.
+      if (!/^(voice-joined-|export-|engram-backup-|engram-notes-)/.test(item.name)) continue;
       const at = item.modificationTime ?? 0;
       if (now - at > 3600_000) item.delete();
     }

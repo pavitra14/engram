@@ -12,7 +12,9 @@ mkdir -p "$OUT"
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 tap() { adb shell input tap "$1" "$2"; }
-open() { adb shell am start -W -a android.intent.action.VIEW -d "$1" "$PKG" >/dev/null; }
+# The address is quoted for the phone's shell too, or an & in it ends the command there and
+# every parameter after it is lost (the rc.1 "Links here" note opened with no body).
+open() { adb shell "am start -W -a android.intent.action.VIEW -d '$1' $PKG" >/dev/null; }
 # Taps the centre of the first element whose text or description is exactly $1, found with uiautomator.
 tap_label() {
   local found="" i
@@ -30,7 +32,7 @@ tap_label() {
 # Swipes up until an element whose text or description is exactly $1 is on screen.
 scroll_to() {
   local i
-  for i in 1 2 3 4 5 6; do
+  for i in 1 2 3 4 5 6 7 8 9 10; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep -qiE "(text|content-desc)=\"$1\"" && return 0
     adb shell input swipe 540 1700 540 1000 400; sleep 2
@@ -241,6 +243,12 @@ tap_label "Recipes, 1"; sleep 2
 open "engram://"; sleep 4
 adb shell input keyevent 4; sleep 2; shot 40-exit-prompt
 tap_label "Stay"; sleep 2
+# 0.15 (#61): the same dialog, with its line, in a dark theme.
+open "engram://settings?theme=midnight"; sleep 3
+open "engram://"; sleep 4
+adb shell input keyevent 4; sleep 2; shot 40b-exit-prompt-dark
+tap_label "Stay"; sleep 2
+open "engram://settings?theme=system"; sleep 3
 # A note that links to Sourdough; Sourdough then lists it under Links here.
 open "engram://compose?title=Weekend%20baking&text=Try%20the%20%5B%5BSourdough%5D%5D%20loaf%20again%20on%20Sunday"; sleep 5
 tap_label "Save note"; sleep 4
@@ -259,10 +267,17 @@ adb shell input keyevent 66; sleep 1
 adb shell input text "[["; sleep 3; shot 47-link-picker
 tap_label "Close without saving"; sleep 2
 tap_label "Discard"; sleep 2
+# 0.15: the phone's back button on a new note with words in it asks before dropping them.
+open "engram://compose?title=Back%20button"; sleep 5
+adb shell input text "Milk"; sleep 1
+# The first back only hides the keyboard, when it shows.
+adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent 4; sleep 1; }
+adb shell input keyevent 4; sleep 2; shot 47b-compose-back-asks
+tap_label "Discard"; sleep 2
 open "engram://daily"; sleep 6; shot 48-daily-note
 open "engram://move"; sleep 4; shot 49-move-your-notes
 open "engram://settings?open=privacy"; sleep 5
-scroll_to "Notes are encrypted on this phone"; shot 50-settings-encryption
+scroll_to "(Notes are encrypted|Encryption) on this phone"; shot 50-settings-encryption
 open "engram://settings?open=data"; sleep 5
 scroll_to "Back up to your Google account"; shot 51-settings-google-backup
 open "engram://"; sleep 3

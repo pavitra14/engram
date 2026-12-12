@@ -3,7 +3,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useDb } from '@/db/provider';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, AppState, Image, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -296,6 +296,16 @@ export default function ThoughtScreen() {
     },
     [commit],
   );
+  // And when you leave the app with the note open: Android may close Engram in the
+  // background without the screen ever unmounting.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'background') return;
+      flushTables();
+      void commit();
+    });
+    return () => sub.remove();
+  }, [commit, flushTables]);
 
   useEffect(() => {
     if (!linking) return;

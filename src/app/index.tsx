@@ -52,8 +52,9 @@ export default function HomeScreen() {
   const { c, note } = useTheme();
   const insets = useSafeAreaInsets();
   const brain = useBrain(db);
-  useExitPrompt(db);
   const [now] = useState(() => Date.now());
+  const madeAt = useMemo(() => brain?.thoughts.map((t) => t.created_at) ?? [], [brain]);
+  useExitPrompt(db, madeAt);
   const [todos, setTodos] = useState<Thought[]>([]);
   const [events, setEvents] = useState<DayEvent[]>([]);
   const [view, setView] = useState<HomeView>('list');

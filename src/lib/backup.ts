@@ -18,8 +18,9 @@ import { stringifyTables } from './tables.logic';
 import { NOTION_NOTEBOOK, type NotionFile, type NotionPlan, PICTURE_RE, placePictures, planNotion } from './notion.logic';
 import { reconcileReminders } from './reminders';
 import { titleOf } from './text';
-import { plainCopy, sealFile } from './media';
+import { isOwnMedia, plainCopy, sealFile } from './media';
 import { writeRestorePoint } from './restorePoint';
+import { safeFileName } from './names.logic';
 
 /** Words, links and tags only, as one JSON file. Kept for the crash screen, where the smallest thing that can work is wanted. */
 export async function exportBackup(db: Db): Promise<number> {
@@ -78,7 +79,7 @@ export async function exportFullBackup(db: Db): Promise<{ thoughts: number; file
   for (const t of thoughts) {
     for (const src of ownPictures(t.body_html)) {
       const key = bodyPictureKey(src);
-      if (entries[key]) continue;
+      if (entries[key] || !isOwnMedia(src)) continue;
       try {
         const f = new File(src);
         if (!f.exists || size + (f.size ?? 0) > MEDIA_LIMIT) {
@@ -154,7 +155,7 @@ export async function importBackup(db: Db): Promise<{ added: number; skipped: nu
     // Never write over a file another note already uses.
     const name = mediaName(t.media_path);
     let dest = new File(dir, name);
-    if (dest.exists) dest = new File(dir, `${t.id}-${name}`);
+    if (dest.exists) dest = new File(dir, safeFileName(`${t.id}-${name}`, `${randomUUID()}-${name}`));
     if (!dest.exists) dest.create();
     dest.write(entry);
     // A note's own file is kept encrypted (#51).

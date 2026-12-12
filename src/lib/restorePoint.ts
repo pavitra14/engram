@@ -14,7 +14,7 @@ import * as repo from '@/db/repo';
 
 import { applySettings, makeBackup, parseBackup, readSettings, restoreBackup } from './backup.logic';
 import { subscribeData } from './bus';
-import { canEncrypt, openBytes, sealBytes } from './crypto';
+import { canEncrypt, keyReachable, openBytes, sealBytes } from './crypto';
 import { UNREADABLE_KEY, unreadableFolder } from './crypto.logic';
 import {
   RESTORE_BIG_KEY,
@@ -22,6 +22,7 @@ import {
   RESTORE_DONE_KEY,
   RESTORE_LAST_KEY,
   RESTORE_ON_KEY,
+  RESTORE_WAITING_KEY,
   SNAPSHOT_LIMIT,
   SNAPSHOT_PLAIN,
   SNAPSHOT_SEALED,
@@ -74,8 +75,19 @@ async function write(db: Db, force: boolean): Promise<void> {
   }
   const last = Number(await repo.getMeta(db, RESTORE_LAST_KEY)) || 0;
   const now = Date.now();
-  if (!snapshotDue({ changed: changed || (!sealedFile().exists && !plainFile().exists), last, now, force })) return;
+  const waiting = (await repo.getMeta(db, RESTORE_WAITING_KEY)) === '1';
+  if (!snapshotDue({ changed: changed || (!sealedFile().exists && !plainFile().exists), last, now, force, waiting })) return;
   changed = false;
+  try {
+    await writeSnapshot(db, now);
+  } catch (e) {
+    // Not written: the next time Engram goes to the background tries again.
+    changed = true;
+    throw e;
+  }
+}
+
+async function writeSnapshot(db: Db, now: number): Promise<void> {
 
   const backup = await makeBackup(db, now);
   backup.settings = await readSettings(db);
@@ -146,6 +158,13 @@ export async function restoreFromPoint(db: Db): Promise<number> {
       gz = await openBytes(sealed.textSync());
     } catch (e) {
       console.log('engram: backup snapshot could not be opened', e instanceof Error ? e.message : String(e));
+      if (!(await keyReachable())) {
+        // The old phone's key hasn't come back from Block Store yet. The snapshot stays, is
+        // never written over, and is read on a later launch.
+        await repo.setMeta(db, RESTORE_WAITING_KEY, '1');
+        return 0;
+      }
+      await repo.setMeta(db, RESTORE_WAITING_KEY, '');
       const aside = new Directory(Paths.document, unreadableFolder(Date.now()));
       aside.create({ intermediates: true, idempotent: true });
       sealed.move(aside);
@@ -158,6 +177,7 @@ export async function restoreFromPoint(db: Db): Promise<number> {
     return 0;
   }
   const data = parseBackup(strFromU8(gunzipSync(gz)));
+  await repo.setMeta(db, RESTORE_WAITING_KEY, '');
   // Pictures and recordings were never in the snapshot. A note keeps its file's path, so it shows that the file is
   // missing, and a full backup imported later puts the file back (restoreBackup's `missing`).
   const done = await restoreBackup(db, data, async (t) => t.media_path);

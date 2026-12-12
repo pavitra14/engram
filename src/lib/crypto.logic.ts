@@ -3,6 +3,8 @@
  * module so `npm run check` can test them.
  */
 
+import { decodeSafely, isPlainName } from './names.logic';
+
 /** How the key was found on this launch: kept on this phone, brought from Google Block Store, or made new. */
 export type KeyState = 'local' | 'restored' | 'new';
 
@@ -41,6 +43,22 @@ export function sameCounts(plain: Record<string, number>, copy: Record<string, n
   return names.every((n) => copy[n] === plain[n]);
 }
 
+/**
+ * A new phone waits this many launches for Google Block Store to hand back the key
+ * before it makes a new one, while a sealed backup snapshot is waiting to be read.
+ */
+export const KEY_WAIT_LAUNCHES = 5;
+
+/**
+ * Whether this launch may make a new key. Only while nothing is encrypted yet, and not
+ * while a sealed snapshot from the old phone is waiting: a new key would leave it
+ * unreadable for good, so Engram opens plain and asks Block Store again next launch.
+ */
+export function mayMakeKey(plan: DatabasePlan, { snapshotWaiting, waited }: { snapshotWaiting: boolean; waited: number }): boolean {
+  if (plan !== 'fresh' && plan !== 'encrypt') return false;
+  return !snapshotWaiting || waited >= KEY_WAIT_LAUNCHES;
+}
+
 /** SQLite's "file is not a database": what a file encrypted with another key gives. Anything else may be passing. */
 export const wrongKey = (message: string): boolean => /not a database|SQLITE_NOTADB|file is encrypted/i.test(message);
 
@@ -55,7 +73,8 @@ export function mediaNameOf(path: string | null | undefined, mediaDir: string): 
   const p = path.startsWith('file://') ? path : path.startsWith('/') ? `file://${path}` : path;
   const rest = p.startsWith(dir) ? p.slice(dir.length) : p.replace(/^file:\/\//, '').startsWith(plainDir) ? p.replace(/^file:\/\//, '').slice(plainDir.length) : null;
   if (!rest || rest.includes('/') || rest === '.' || rest === '..') return null;
-  return decodeURIComponent(rest);
+  const name = decodeSafely(rest);
+  return isPlainName(name) ? name : null;
 }
 
 /** The folder a database the key can't open is moved to, never deleted. */

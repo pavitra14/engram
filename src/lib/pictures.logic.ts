@@ -3,6 +3,8 @@
  * in the HTML. Pure functions, tested in scripts/check.ts.
  */
 
+import { safeFileName } from './names.logic';
+
 /** The picture addresses in a body's HTML, each once, in order. */
 export function bodyPictures(html: string | null | undefined): string[] {
   if (!html) return [];
@@ -20,7 +22,7 @@ export function ownPictures(html: string | null | undefined): string[] {
 }
 
 /** The file's own name, the last part of its address. */
-export const pictureName = (src: string) => decodeURIComponent(src.replace(/[?#].*$/, '').split('/').pop() ?? '');
+export const pictureName = (src: string) => safeFileName(src.replace(/[?#].*$/, '').split('/').pop(), 'picture');
 
 /** The key a body picture has inside a full backup's zip. */
 export const bodyPictureKey = (src: string) => `media/body/${pictureName(src)}`;

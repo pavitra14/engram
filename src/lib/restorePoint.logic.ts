@@ -13,6 +13,8 @@ export const RESTORE_LAST_KEY = 'restore_last';
 export const RESTORE_BYTES_KEY = 'restore_bytes';
 export const RESTORE_BIG_KEY = 'restore_big';
 export const RESTORE_DONE_KEY = 'restore_done';
+/** Set while a sealed snapshot is waiting for its key (Block Store not reachable yet). */
+export const RESTORE_WAITING_KEY = 'restore_waiting';
 
 /** The file names inside files/backup/. */
 export const SNAPSHOT_SEALED = 'engram-notes.json.gz.enc';
@@ -35,15 +37,21 @@ export const restoreOn = (value: string | null | undefined): boolean => value !=
  * not more often than every ten minutes unless `force`.
  */
 export function snapshotDue(
-  { changed, last, now, force = false }: { changed: boolean; last: number; now: number; force?: boolean },
+  { changed, last, now, force = false, waiting = false }: { changed: boolean; last: number; now: number; force?: boolean; waiting?: boolean },
 ): boolean {
-  if (!changed) return false;
+  // A snapshot from the old phone that is still waiting for its key is never written over.
+  if (waiting || !changed) return false;
   if (force) return true;
   return !last || now - last >= SNAPSHOT_EVERY;
 }
 
-/** Whether a fresh install should read in the snapshot: a database made on this launch, with no notes in it. */
-export const shouldRestore = ({ newDatabase, notes }: { newDatabase: boolean; notes: number }): boolean => newDatabase && notes === 0;
+/**
+ * Whether to read in the snapshot: on a fresh install, a database made on this launch with
+ * no notes in it; or on any launch while a snapshot is still waiting for its key (the read
+ * merges by id, so notes written in the meantime stay).
+ */
+export const shouldRestore = ({ newDatabase, notes, waiting = false }: { newDatabase: boolean; notes: number; waiting?: boolean }): boolean =>
+  waiting || (newDatabase && notes === 0);
 
 const mb = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 

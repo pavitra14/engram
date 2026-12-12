@@ -13,7 +13,8 @@ import { open } from '@op-engineering/op-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { cipher } from '@/lib/crypto';
-import { databasePlan, sameCounts, tablesToCompare, unreadableFolder, wrongKey } from '@/lib/crypto.logic';
+import { databasePlan, mayMakeKey, sameCounts, tablesToCompare, unreadableFolder, wrongKey } from '@/lib/crypto.logic';
+import { SNAPSHOT_SEALED } from '@/lib/restorePoint.logic';
 
 type Conn = ReturnType<typeof open>;
 
@@ -130,9 +131,9 @@ function moveAside(location: string, name: string): void {
   }
 }
 
-/** How many launches tried to encrypt the database and failed. Pass a number to set it. */
-function failedTries(set?: number): number {
-  const f = new File(Paths.document, 'db-encrypt-tries');
+/** A count kept in a small file beside the database's folder, across launches. Pass a number to set it. */
+function counter(name: string, set?: number): number {
+  const f = new File(Paths.document, name);
   try {
     if (set !== undefined) {
       if (!f.exists) f.create();
@@ -142,6 +143,20 @@ function failedTries(set?: number): number {
     return f.exists ? Number(f.textSync()) || 0 : 0;
   } catch {
     return 0;
+  }
+}
+
+/** How many launches tried to encrypt the database and failed. */
+const failedTries = (set?: number) => counter('db-encrypt-tries', set);
+/** How many launches waited for Block Store to hand back the key for a waiting snapshot. */
+const keyWaits = (set?: number) => counter('key-wait-tries', set);
+
+/** True when Android put back a sealed backup snapshot (#50), which only the old phone's key opens. */
+function sealedSnapshotWaiting(): boolean {
+  try {
+    return new File(new Directory(Paths.document, 'backup'), SNAPSHOT_SEALED).exists;
+  } catch {
+    return false;
   }
 }
 
@@ -163,15 +178,20 @@ async function prepare(location: string, name: string): Promise<Prepared> {
   const plan = databasePlan(header, true);
 
   let key: string;
+  const snapshotWaiting = plan !== 'encrypted' && sealedSnapshotWaiting();
+  const waited = snapshotWaiting ? keyWaits() : 0;
   try {
-    // A new key may be made only while nothing is encrypted yet.
-    key = await c.databaseKey(plan === 'fresh' || plan === 'encrypt');
+    // A new key may be made only while nothing is encrypted yet, and not while the old
+    // phone's snapshot waits for the old key from Block Store.
+    key = await c.databaseKey(mayMakeKey(plan, { snapshotWaiting, waited }));
   } catch (e) {
     // No key right now. A plain or missing file opens plain; an encrypted one can't open,
     // and is left exactly where it is for the next launch.
     if (plan === 'encrypted') throw new Error(`The key for your notes is not available right now (${message(e)}). Try again in a moment.`);
+    if (snapshotWaiting) keyWaits(waited + 1);
     return { key: null, movedAside: false, note: `no key: ${message(e)}` };
   }
+  if (waited) keyWaits(0);
 
   if (plan === 'fresh') return { key, movedAside: false, note: 'new encrypted database' };
   if (plan === 'encrypt') {

@@ -40,6 +40,8 @@ class MediaProvider : ContentProvider() {
 
   override fun onCreate(): Boolean = true
 
+  // Reads arrive on binder threads, several at once; one handler thread serves them all.
+  @Synchronized
   private fun handler(): Handler {
     val t = thread ?: HandlerThread("engram-media").also {
       it.start()
@@ -101,8 +103,14 @@ class MediaProvider : ContentProvider() {
     } catch (e: Exception) {
       throw FileNotFoundException("could not open ${file.name}")
     }
-    val storage = context.getSystemService(StorageManager::class.java)
-    return storage.openProxyFileDescriptor(ParcelFileDescriptor.MODE_READ_ONLY, Reader(channel), handler())
+    return try {
+      val storage = context.getSystemService(StorageManager::class.java)
+      storage.openProxyFileDescriptor(ParcelFileDescriptor.MODE_READ_ONLY, Reader(channel), handler())
+    } catch (e: Exception) {
+      // The channel holds the file open; nothing else will close it.
+      channel.close()
+      throw FileNotFoundException("could not serve ${file.name}")
+    }
   }
 
   @TargetApi(Build.VERSION_CODES.O)

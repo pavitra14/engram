@@ -23,7 +23,7 @@ import { allowed as notificationsAllowed } from '@/lib/reminders';
 import { ASK_SIZE_NOTE, prepareAsk, removeAsk, restoreAsk, useAskState } from '@/lib/ask';
 import { dataChanged, useDataVersion } from '@/lib/bus';
 import { askForCalendar, calendarAllowed } from '@/lib/calendar';
-import { rebuildAllLinks } from '@/lib/capture';
+import { rebuildAllLinks, wipeEverything } from '@/lib/capture';
 import { loadSamples } from '@/lib/samples';
 import { MODEL_SIZE_NOTE, useSemanticState } from '@/lib/semantic';
 import { disableSmartLinking, enableSmartLinking } from '@/lib/smart';
@@ -404,15 +404,14 @@ export default function SettingsScreen() {
   const smartBusy = smart.status === 'downloading' || smart.status === 'indexing';
 
   const confirmWipe = () => {
-    Alert.alert('Delete everything?', `All ${count} thoughts, their links and tags, and everything in the trash, are deleted from this phone. This cannot be undone.`, [
+    Alert.alert('Delete everything?', `All ${count} thoughts, with their photos, recordings, reminders, links and tags, and everything in the trash, are deleted from this phone. This cannot be undone.`, [
       { text: 'Keep my thoughts', style: 'cancel' },
       {
         text: 'Delete everything',
         style: 'destructive',
         onPress: () =>
           run(async () => {
-            await repo.wipeAll(db);
-            dataChanged();
+            await wipeEverything(db);
             return 'Everything was deleted.';
           }),
       },
