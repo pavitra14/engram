@@ -32,3 +32,22 @@ inline, so they double as a spec.
 - **The voice screen has no Pause button.** Android's speech recogniser cannot pause and resume a session.
 - **The share sheet is drawn over a dimmed Engram screen**, not over the app you shared from. A see-through share target needs a native translucent activity, which is not built yet.
 - **Group circles are laid out automatically**, so their positions differ from the hand-placed mock.
+
+## Note features (0.14, Dec 2026)
+
+`mocks/notes/` holds the mocks for the note-app features planned for 0.14, each in light and
+true black. The live canvas is at <https://claude.ai/artifact/F2Y6EFjDWfqQZwKbmQ5Gg5> (private to
+the owner); these files are a snapshot. `canvas.json` keeps the board order and the note written
+under each pair. Each screen has its own GitHub issue in the `v0.14.0-rc.1` milestone.
+
+| File | Screen |
+|---|---|
+| `Main.dc.html` | 1. Editor: the slash menu (headings, check list, table, picture, link, divider, template) |
+| `Editor-Table.dc.html` | 2. Editor: a table and a picture inside a note |
+| `Link-Picker.dc.html` | 3. Typing `[[` to link a note |
+| `Note-Backlinks.dc.html` | 4. A note and the notes that link to it |
+| `Search.dc.html` | 5. Search that says where the words were found |
+| `Daily.dc.html` | 6. The daily note |
+| `History.dc.html` | 7. Version history |
+| `Import.dc.html` | 8. Export and import, with Notion |
+| `*-Black.dc.html` | The same screens in true black |

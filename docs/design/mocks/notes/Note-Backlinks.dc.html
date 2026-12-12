@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A note and the notes that link to it</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px 16px 0 12px">
+    <button aria-label="Back" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: transparent; color: {{t.ink}}; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button aria-label="More" style="width: 48px; height: 48px; border-radius: 24px; border: 1px solid {{t.line}}; background: {{t.sf}}; color: {{t.ink}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+  </div>
+  <div style="padding: 10px 24px 0">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: {{t.soft}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{t.ac}}" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>Note, 3 days ago</div>
+    <h1 style="margin: 8px 0 0; font: 400 27px/36px Newsreader, Georgia, serif">Coorg budget</h1>
+    <p style="margin: 8px 0 0; font-size: 17px; line-height: 26px">About ₹6,000 each covers the bus, two nights at the homestay and the jeep. Food on top.</p>
+    <div style="display: flex; gap: 8px; margin-top: 14px">
+      <span style="height: 40px; padding: 0 16px; border-radius: 20px; background: {{t.gf}}; border: 1px solid {{t.gb}}; display: flex; align-items: center; font-size: 14px; font-weight: 500">In Trips</span>
+      <span style="height: 40px; padding: 0 16px; border-radius: 20px; background: {{t.sf}}; border: 1px solid {{t.line}}; display: flex; align-items: center; font-size: 14px">travel</span>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 26px 24px 8px; border-bottom: 1px solid {{t.rule}}; margin: 0 0 0">
+    <h2 style="margin: 0; font-size: 16px; font-weight: 600">Links here, 2</h2>
+    <span style="font-size: 14px; color: {{t.soft}}">Newest first</span>
+  </div>
+  <div style="padding: 12px 24px; border-bottom: 1px solid {{t.rule}}">
+    <div style="font-size: 13px; color: {{t.soft}}">Note, today</div>
+    <div style="font-size: 17px; line-height: 24px; font-weight: 500; margin-top: 2px">Coorg trip, January</div>
+    <div style="font-size: 14px; line-height: 20px; color: {{t.soft}}; margin-top: 2px">Money: <span style="background: {{t.hl}}; color: {{t.ink}}; border-radius: 4px; padding: 0 3px">Coorg budget</span>. Priya books the bus.</div>
+  </div>
+  <div style="padding: 12px 24px; border-bottom: 1px solid {{t.rule}}">
+    <div style="font-size: 13px; color: {{t.soft}}">Daily note, Friday 11 December</div>
+    <div style="font-size: 17px; line-height: 24px; font-weight: 500; margin-top: 2px">Friday 11 December</div>
+    <div style="font-size: 14px; line-height: 20px; color: {{t.soft}}; margin-top: 2px">Asked everyone for their share, as in <span style="background: {{t.hl}}; color: {{t.ink}}; border-radius: 4px; padding: 0 3px">Coorg budget</span>.</div>
+  </div>
+
+  <div style="padding: 20px 24px 8px; border-bottom: 1px solid {{t.rule}}">
+    <h2 style="margin: 0; font-size: 16px; font-weight: 600">Mentioned, not linked, 1</h2>
+  </div>
+  <div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px 12px 24px; border-bottom: 1px solid {{t.rule}}">
+    <div style="flex: 1">
+      <div style="font-size: 17px; line-height: 24px; font-weight: 500">Coorg packing list</div>
+      <div style="font-size: 14px; line-height: 20px; color: {{t.soft}}; margin-top: 2px">Carry cash, the <span style="text-decoration: underline">Coorg budget</span> assumes no card</div>
+    </div>
+    <button style="flex: none; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid {{t.line}}; background: {{t.sf}}; color: {{t.ac}}; font: 600 14px Inter, sans-serif">Link</button>
+  </div>
+
+  <div style="display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 20px 0 24px">
+    <span style="font-size: 16px; font-weight: 600">Related, 4 <span style="font-weight: 400; color: {{t.soft}}">found by Engram</span></span>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.soft}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = {bg:'#F3F4F1',sf:'#FFFFFF',ink:'#15171A',soft:'#5A5F66',line:'#D5D8D2',rule:'#DADDD6',ac:'#1F3FBF',on:'#FFFFFF',hl:'#C7DEFF',sel:'#E7ECFB',gf:'#DDEBF6',gb:'#79A9CC'};
+    const D = {bg:'#000000',sf:'#111312',ink:'#E8EAE4',soft:'#A3A8A0',line:'#2A2D2B',rule:'#1F2220',ac:'#8FA6FF',on:'#000000',hl:'#233971',sel:'#18213F',gf:'#10283A',gb:'#3D7397'};
+    return { t: this.props.dark ? D : L };
+  }
+}
+</script>
+</body>
+</html>

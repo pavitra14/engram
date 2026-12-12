@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Editor with a table and a picture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px 16px 0 12px">
+    <button aria-label="Close" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: transparent; color: {{t.ink}}; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <span style="font-size: 14px; color: {{t.soft}}">Edited just now</span>
+    <button style="height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: {{t.ac}}; color: {{t.on}}; font: 600 16px Inter, sans-serif">Save</button>
+  </div>
+  <div style="padding: 16px 24px 0">
+    <h1 style="margin: 0; font: 500 28px/34px Newsreader, Georgia, serif; letter-spacing: -0.3px">Coorg trip, January</h1>
+    <h2 style="margin: 18px 0 8px; font: 500 21px/28px Newsreader, Georgia, serif">Plan</h2>
+    <table style="width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; border-radius: 14px; font-size: 15px; line-height: 20px">
+      <thead>
+        <tr>
+          <th scope="col" style="width: 27%; padding: 0; text-align: left; font-weight: 600"><div style="padding: 10px 12px; background: {{t.sf}}; border-bottom: 1px solid {{t.line}}">Day</div></th>
+          <th scope="col" style="width: 49%; padding: 0; text-align: left; font-weight: 600"><div style="padding: 10px 12px; background: {{t.sf}}; border-bottom: 1px solid {{t.line}}">Where</div></th>
+          <th scope="col" style="width: 24%; padding: 0; text-align: left; font-weight: 600"><div style="padding: 10px 12px; background: {{t.sf}}; border-bottom: 1px solid {{t.line}}">Booked</div></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row" style="padding: 12px; text-align: left; font-weight: 500; border-bottom: 1px solid {{t.rule}}">Fri night</th>
+          <td style="padding: 12px; border-bottom: 1px solid {{t.rule}}">Bus from Bengaluru</td>
+          <td style="padding: 12px; border-bottom: 1px solid {{t.rule}}">Yes</td>
+        </tr>
+        <tr>
+          <th scope="row" style="padding: 12px; text-align: left; font-weight: 500; border-bottom: 1px solid {{t.rule}}">Sat</th>
+          <td style="padding: 10px; border: 2px solid {{t.ac}}; border-radius: 8px">Abbey Falls, Raja's Seat<span style="display: inline-block; width: 2px; height: 16px; background: {{t.ac}}; margin-left: 2px; vertical-align: -2px"></span></td>
+          <td style="padding: 12px; border-bottom: 1px solid {{t.rule}}">No</td>
+        </tr>
+        <tr>
+          <th scope="row" style="padding: 12px; text-align: left; font-weight: 500">Sun</th>
+          <td style="padding: 12px">Mandalpatti jeep</td>
+          <td style="padding: 12px">No</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="display: flex; align-items: center; gap: 8px; height: 40px; padding-left: 12px; font-size: 14px; color: {{t.ac}}; font-weight: 500; border-top: 1px solid {{t.rule}}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a row
+    </div>
+    <h2 style="margin: 16px 0 8px; font: 500 21px/28px Newsreader, Georgia, serif">Homestay</h2>
+    <div style="position: relative; height: 180px; border-radius: 20px; overflow: hidden; background: {{t.gf}}; border: 1px solid {{t.line}}">
+      <svg width="342" height="180" viewBox="0 0 342 180" role="img" aria-label="Photo of a homestay sign in front of misty hills">
+        <path d="M0 120 C60 70 110 80 170 110 S280 70 342 95 V180 H0 Z" fill="{{t.gb}}" opacity="0.45"/>
+        <path d="M0 150 C80 110 150 125 220 140 S310 120 342 128 V180 H0 Z" fill="{{t.gb}}" opacity="0.8"/>
+        <rect x="200" y="70" width="104" height="44" rx="6" fill="{{t.sf}}" stroke="{{t.ink}}" stroke-width="1.5"/>
+        <path d="M218 114v40M286 114v40" stroke="{{t.ink}}" stroke-width="2"/>
+        <path d="M214 86h76M214 98h52" stroke="{{t.ink}}" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div style="display: flex; align-items: flex-start; gap: 10px; margin-top: 10px">
+      <p style="margin: 0; flex: 1; font-size: 13px; line-height: 18px; color: {{t.soft}}">Text in this picture: Misty Hills Homestay, check-in from 1 pm</p>
+      <button style="flex: none; height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid {{t.line}}; background: {{t.sf}}; color: {{t.ink}}; font: 500 13px Inter, sans-serif">Copy</button>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 72px; box-sizing: border-box; padding: 12px; display: flex; gap: 8px; align-items: center; border-top: 1px solid {{t.rule}}; background: {{t.bg}}">
+    <button style="flex: none; height: 48px; padding: 0 16px; border-radius: 24px; border: 1px solid {{t.line}}; background: {{t.sf}}; color: {{t.ink}}; font: 500 14px Inter, sans-serif">Add row</button>
+    <button style="flex: none; height: 48px; padding: 0 16px; border-radius: 24px; border: 1px solid {{t.line}}; background: {{t.sf}}; color: {{t.ink}}; font: 500 14px Inter, sans-serif">Add column</button>
+    <button style="flex: none; height: 48px; padding: 0 16px; border-radius: 24px; border: 1px solid {{t.line}}; background: {{t.sf}}; color: {{t.ink}}; font: 500 14px Inter, sans-serif">Delete row</button>
+    <button aria-label="Back to text formatting" style="flex: none; margin-left: auto; width: 48px; height: 48px; border-radius: 24px; border: 0; background: {{t.ink}}; color: {{t.bg}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = {bg:'#F3F4F1',sf:'#FFFFFF',ink:'#15171A',soft:'#5A5F66',line:'#D5D8D2',rule:'#DADDD6',ac:'#1F3FBF',on:'#FFFFFF',hl:'#C7DEFF',sel:'#E7ECFB',gf:'#DDEBF6',gb:'#79A9CC'};
+    const D = {bg:'#000000',sf:'#111312',ink:'#E8EAE4',soft:'#A3A8A0',line:'#2A2D2B',rule:'#1F2220',ac:'#8FA6FF',on:'#000000',hl:'#233971',sel:'#18213F',gf:'#10283A',gb:'#3D7397'};
+    return { t: this.props.dark ? D : L };
+  }
+}
+</script>
+</body>
+</html>

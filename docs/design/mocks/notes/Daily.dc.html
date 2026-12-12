@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily note</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px 16px 0 12px">
+    <button aria-label="Back" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: transparent; color: {{t.ink}}; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <div style="display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 4px; border-radius: 24px; border: 1px solid {{t.line}}; background: {{t.sf}}">
+      <button aria-label="Yesterday" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: transparent; color: {{t.ink}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <span style="font-size: 15px; font-weight: 600; padding: 0 6px">Today</span>
+      <button aria-label="Tomorrow" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: transparent; color: {{t.soft}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+    <button aria-label="More" style="width: 48px; height: 48px; border-radius: 24px; border: 1px solid {{t.line}}; background: {{t.sf}}; color: {{t.ink}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+  </div>
+  <div style="padding: 10px 24px 0">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: {{t.soft}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{t.ac}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Daily note, from your Day template</div>
+    <h1 style="margin: 6px 0 0; font: 500 34px/40px Newsreader, Georgia, serif; letter-spacing: -0.6px">Saturday, 12 December</h1>
+
+    <h2 style="margin: 20px 0 4px; font: 500 21px/28px Newsreader, Georgia, serif">Top three</h2>
+    <div style="display: flex; align-items: center; gap: 12px; height: 40px; font-size: 17px">
+      <span style="flex: none; width: 20px; height: 20px; border-radius: 6px; background: {{t.ac}}; color: {{t.on}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span style="text-decoration: line-through; color: {{t.soft}}">Send the Coorg budget to the group</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; height: 40px; font-size: 17px">
+      <span style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid {{t.soft}}"></span><span>Fix the sync bug on the old phone</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; height: 40px; font-size: 17px">
+      <span style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid {{t.soft}}"></span><span>Call the bank about the card</span>
+    </div>
+
+    <h2 style="margin: 18px 0 4px; font-size: 15px; line-height: 24px; font-weight: 600; color: {{t.soft}}">Carried from yesterday, 2</h2>
+    <div style="display: flex; align-items: center; gap: 12px; height: 40px; font-size: 17px">
+      <span style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid {{t.soft}}"></span><span style="flex: 1">Book the jeep for Mandalpatti</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; height: 40px; font-size: 17px">
+      <span style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid {{t.soft}}"></span><span style="flex: 1">Reply to the plumber</span>
+    </div>
+
+    <h2 style="margin: 18px 0 4px; font: 500 21px/28px Newsreader, Georgia, serif">Saved today, 3</h2>
+    <div style="display: flex; align-items: center; gap: 12px; height: 48px; border-bottom: 1px solid {{t.rule}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{t.ac}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
+      <span style="flex: 1; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Share sheet should remember the notebook</span><span style="font-size: 13px; color: {{t.soft}}">9:40</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; height: 48px; border-bottom: 1px solid {{t.rule}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{t.ac}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      <span style="flex: 1; font-size: 16px">Whiteboard from the planning call</span><span style="font-size: 13px; color: {{t.soft}}">11:15</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; height: 48px; border-bottom: 1px solid {{t.rule}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{t.ac}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+      <span style="flex: 1; font-size: 16px">Pour-over coffee, step by step</span><span style="font-size: 13px; color: {{t.soft}}">13:05</span>
+    </div>
+
+    <h2 style="margin: 18px 0 2px; font: 500 21px/28px Newsreader, Georgia, serif">Notes</h2>
+    <p style="margin: 0; font-size: 17px; line-height: 26px; color: {{t.soft}}">Write here</p>
+  </div>
+
+  <button aria-label="Record a voice note" style="position: absolute; right: 20px; bottom: 24px; width: 64px; height: 64px; border: 0; border-radius: 32px; background: {{t.ac}}; color: {{t.on}}; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = {bg:'#F3F4F1',sf:'#FFFFFF',ink:'#15171A',soft:'#5A5F66',line:'#D5D8D2',rule:'#DADDD6',ac:'#1F3FBF',on:'#FFFFFF',hl:'#C7DEFF',sel:'#E7ECFB',gf:'#DDEBF6',gb:'#79A9CC'};
+    const D = {bg:'#000000',sf:'#111312',ink:'#E8EAE4',soft:'#A3A8A0',line:'#2A2D2B',rule:'#1F2220',ac:'#8FA6FF',on:'#000000',hl:'#233971',sel:'#18213F',gf:'#10283A',gb:'#3D7397'};
+    return { t: this.props.dark ? D : L };
+  }
+}
+</script>
+</body>
+</html>

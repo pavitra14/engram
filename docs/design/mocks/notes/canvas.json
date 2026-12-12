@@ -1,0 +1,46 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-12T07:40:00Z"},
+  "title": "Engram note features: mocks",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 390, "h": 844, "title": "1. Editor: slash menu"},
+    "Main-Black.dc.html": {"x": 470, "y": 0, "w": 390, "h": 844, "title": "1. Editor: slash menu, black"},
+    "Editor-Table.dc.html": {"x": 940, "y": 0, "w": 390, "h": 844, "title": "2. Editor: table and picture"},
+    "Editor-Table-Black.dc.html": {"x": 1410, "y": 0, "w": 390, "h": 844, "title": "2. Editor: table and picture, black"},
+    "Link-Picker.dc.html": {"x": 0, "y": 1500, "w": 390, "h": 844, "title": "3. Typing [[ to link a note"},
+    "Link-Picker-Black.dc.html": {"x": 470, "y": 1500, "w": 390, "h": 844, "title": "3. Typing [[, black"},
+    "Note-Backlinks.dc.html": {"x": 940, "y": 1500, "w": 390, "h": 844, "title": "4. A note and what links to it"},
+    "Note-Backlinks-Black.dc.html": {"x": 1410, "y": 1500, "w": 390, "h": 844, "title": "4. Backlinks, black"},
+    "Search.dc.html": {"x": 0, "y": 3000, "w": 390, "h": 844, "title": "5. Search across pictures and voice"},
+    "Search-Black.dc.html": {"x": 470, "y": 3000, "w": 390, "h": 844, "title": "5. Search, black"},
+    "Daily.dc.html": {"x": 940, "y": 3000, "w": 390, "h": 844, "title": "6. Daily note"},
+    "Daily-Black.dc.html": {"x": 1410, "y": 3000, "w": 390, "h": 844, "title": "6. Daily note, black"},
+    "History.dc.html": {"x": 0, "y": 4500, "w": 390, "h": 844, "title": "7. Version history"},
+    "History-Black.dc.html": {"x": 470, "y": 4500, "w": 390, "h": 844, "title": "7. Version history, black"},
+    "Import.dc.html": {"x": 940, "y": 4500, "w": 390, "h": 844, "title": "8. Export and import"},
+    "Import-Black.dc.html": {"x": 1410, "y": 4500, "w": 390, "h": 844, "title": "8. Export and import, black"}
+  },
+  "order": [
+    "Main.dc.html", "Main-Black.dc.html", "Editor-Table.dc.html", "Editor-Table-Black.dc.html",
+    "Link-Picker.dc.html", "Link-Picker-Black.dc.html", "Note-Backlinks.dc.html", "Note-Backlinks-Black.dc.html",
+    "Search.dc.html", "Search-Black.dc.html", "Daily.dc.html", "Daily-Black.dc.html",
+    "History.dc.html", "History-Black.dc.html", "Import.dc.html", "Import-Black.dc.html"
+  ],
+  "notes": {
+    "t1": {"x": 0, "y": -280, "text": "Writing: a richer editor", "kind": "title1", "maxW": 1800},
+    "t2": {"x": 0, "y": 1220, "text": "Links: [[ ]] and backlinks", "kind": "title1", "maxW": 1800},
+    "t3": {"x": 0, "y": 2720, "text": "Finding and structure", "kind": "title1", "maxW": 1800},
+    "t4": {"x": 0, "y": 4220, "text": "Trust: history, export, import", "kind": "title1", "maxW": 1800},
+    "n1": {"x": 0, "y": 884, "w": 860, "fill": "blue", "text": "1. Typing / on an empty line opens a menu of blocks: headings, check list, table, picture, divider, quote, a link to a note and a template. Keeps the existing format bar; Table, Picture and Link join it. Keyboard left out so the menu reads clearly. New: slash menu, smaller heading, divider."},
+    "n2": {"x": 940, "y": 884, "w": 860, "fill": "blue", "text": "2. Tables and pictures live inside the body, not only as an attachment. A table is a plain grid you tap to edit, with a row added from the last cell. A picture keeps its \"Text in this picture\" line (OCR, already built) so it stays searchable. New: tables, inline pictures."},
+    "n3": {"x": 0, "y": 2384, "w": 860, "fill": "blue", "text": "3. [[ already makes a manual link on save. New: a picker while you type, best matches first with the group and date, and \"Create a note\" when nothing fits. The link shows as tappable words in the body (an open roadmap item)."},
+    "n4": {"x": 940, "y": 2384, "w": 860, "fill": "blue", "text": "4. Today's \"Linked thoughts\" mixes automatic and manual links. This splits them: \"Links here\" shows each note that points at this one, with the sentence around the link. \"Mentioned, not linked\" finds the title in other notes and offers one tap to link. Automatic links stay below as \"Related\". This is the pick to build first, together with screen 1."},
+    "n5": {"x": 0, "y": 3884, "w": 860, "fill": "blue", "text": "5. Search, tags and saved searches are built. New here: each result says where the words were found (in a picture, in what you said at 0:42) with the matching line, and saved searches sit as chips above the results."},
+    "n6": {"x": 940, "y": 3884, "w": 860, "fill": "blue", "text": "6. Templates and pins are built. New: a daily note, made on first open each day from a template you choose. Unticked boxes from yesterday carry over, and everything saved today is listed and linked back to it. Swipe or use the arrows for other days."},
+    "n7": {"x": 0, "y": 5384, "w": 860, "fill": "blue", "text": "7. New: every save keeps a version on the phone (kept for 90 days, then thinned to one a day). The list shows when and what changed; the preview marks added words with a highlight and an underline, removed words struck through. Restore puts it back and keeps the current text as a version too."},
+    "n8": {"x": 940, "y": 5384, "w": 860, "fill": "blue", "text": "8. Markdown export and import from Keep, Markdown and text are built (Settings, Your data). This gathers them on one screen and adds Notion: its \"Markdown and CSV\" export zip, with pages kept as notes, sub-pages as [[links]] and databases as tables."}
+  },
+  "designSystems": []
+}
