@@ -100,3 +100,17 @@ export function occurrencesBefore(text: string, needle: string, end: number): nu
   }
   return n;
 }
+
+/**
+ * How tall (dp) the list in the / menu or the [[ picker may be, so the note
+ * keeps room above it. When the menu took the whole space between the top bar
+ * and the keyboard, the note's scroll area shrank to almost nothing, the editor
+ * ended up out of sight and Android took the keyboard away (the menu never showed).
+ * `reserved` is everything else on screen: the top bar, the format bar, the menu's
+ * own header and footer, and the least room the note keeps.
+ */
+export function menuListHeight(windowHeight: number, keyboardHeight: number, reserved: number, most = 280): number {
+  const kb = keyboardHeight > 0 ? keyboardHeight : windowHeight * 0.45;
+  const room = Math.floor(windowHeight - kb - reserved);
+  return Math.max(56, Math.min(most, room));
+}

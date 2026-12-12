@@ -40,7 +40,7 @@ import { daySections, inTodayOrder, latestNote, parseTodayOrder, touchedAt } fro
 import { activeBucket, ageBucket, buildMessage, CAP, daysActiveIn, describe, localDay, notesBucket, plan, rememberDay } from '../src/lib/usage.logic';
 import { contextAround, firstPlainMention, linkFirstMention, linksTo, plainMentions } from '../src/lib/backlinks.logic';
 import { boldRuns, linkTrigger, newNoteTitle, rankLinks } from '../src/lib/linkpick.logic';
-import { matchSlash, occurrencesBefore, replaceSlashInHtml, slashTrigger, templateBody } from '../src/lib/slash.logic';
+import { matchSlash, menuListHeight, occurrencesBefore, replaceSlashInHtml, slashTrigger, templateBody } from '../src/lib/slash.logic';
 import { addColumn, addRow, deleteColumn, deleteRow, extractMarkdownTables, newTable, parseCsv, parseTables, setCell, stringifyTables, tableToMarkdown, tablesToText } from '../src/lib/tables.logic';
 import { addDays, CARRIED_HEADING, dailyHeading, dailyHtml, dailyKey, dailyTitle, dayOf, dayStart, htmlText, isDay, unticked } from '../src/lib/daily.logic';
 import { changeSummary, MAX_VERSIONS, thinVersions, tokens, versionText, wordDiff } from '../src/lib/history.logic';
@@ -1423,6 +1423,11 @@ async function editorChecks(): Promise<void> {
   assert.equal(replaceSlashInHtml('<html><p>/t</p></html>', '/t', 0, '<h2>A</h2>'), '<html><h2>A</h2></html>');
   assert.equal(replaceSlashInHtml('<html><p>/nope</p></html>', '/x', 0), null);
   assert.equal(templateBody('<html><h2>A</h2></html>'), '<h2>A</h2>');
+  // The menu leaves the note room on a phone with the keyboard up (891 dp window, 390 dp keyboard).
+  assert.equal(menuListHeight(891, 390, 360), 141);
+  assert.equal(menuListHeight(2000, 300, 360), 280, 'never taller than the most');
+  assert.equal(menuListHeight(600, 400, 360), 56, 'always at least one row');
+  assert.equal(menuListHeight(1000, 0, 360), 190, 'an unknown keyboard counts as 45% of the window');
   // tables
   const t0 = newTable(2, 2);
   let ts = setCell([t0], t0.id, 0, 0, 'Item');

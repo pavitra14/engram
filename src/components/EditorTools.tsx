@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { type RefObject, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as repo from '@/db/repo';
 import { useDb } from '@/db/provider';
@@ -9,13 +10,41 @@ import { useDataVersion } from '@/lib/bus';
 import { capture } from '@/lib/capture';
 import { boldRuns, newNoteTitle, rankLinks } from '@/lib/linkpick.logic';
 import { useNotebooks } from '@/lib/notebooks';
-import { matchSlash, type SlashKind } from '@/lib/slash.logic';
+import { matchSlash, menuListHeight, type SlashKind } from '@/lib/slash.logic';
 import { relativeTime } from '@/lib/text';
 import { font, kindLabel, type, useTheme } from '@/theme';
 
 import { type BlockKind, type EditorTrigger, FormatBar, type FormatKind, type NoteEditorHandle } from './NoteEditor';
 
 type Active = Partial<Record<FormatKind, boolean>>;
+
+// What else must fit between the status bar and the keyboard while a menu is open:
+// the screen's top bar (64), the format bar (57), the menu's header and footer (84)
+// and the least of the note that stays in sight (160). If the note's scroll area is
+// squeezed until the editor is out of sight, Android drops its focus and the keyboard.
+const RESERVED = 64 + 57 + 84 + 160;
+
+/** The keyboard's height while it is up, 0 when it is down or not known yet. */
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(() => Keyboard.metrics()?.height ?? 0);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
+}
+
+/** How tall a menu's list may be so the note keeps room above it. */
+function useMenuHeight(most: number) {
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  return menuListHeight(height, keyboard, RESERVED + insets.top, most);
+}
 
 /**
  * Everything that sits above the keyboard while a note's body is being
@@ -68,11 +97,12 @@ function LinkPicker({ editor, query, selfId }: { editor: RefObject<NoteEditorHan
   const fresh = newNoteTitle(query);
   const exact = hits.some((h) => h.title?.trim().toLowerCase() === query.trim().toLowerCase());
   const bookName = (id: string | null) => (id ? books?.find((b) => b.id === id)?.name : null);
+  const listHeight = useMenuHeight(260);
 
   return (
     <View style={[styles.sheet, { backgroundColor: c.bg, borderTopColor: c.rule }]}>
       <Text style={[type.labelStrong, styles.head, { color: c.ink }]}>Link to a note</Text>
-      <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: 260 }}>
+      <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: listHeight }}>
         {hits.map((n) => {
           const book = bookName(n.notebook_id);
           return (
@@ -123,6 +153,7 @@ function LinkPicker({ editor, query, selfId }: { editor: RefObject<NoteEditorHan
 function SlashMenu({ editor, filter, onBlock }: { editor: RefObject<NoteEditorHandle | null>; filter: string; onBlock: (kind: 'table' | 'picture' | 'template') => void }) {
   const { c } = useTheme();
   const items = matchSlash(filter);
+  const listHeight = useMenuHeight(280);
   const choose = async (kind: SlashKind) => {
     const e = editor.current;
     if (!e) return;
@@ -144,7 +175,7 @@ function SlashMenu({ editor, filter, onBlock }: { editor: RefObject<NoteEditorHa
   };
   return (
     <View style={[styles.sheet, { backgroundColor: c.bg, borderTopColor: c.rule }]}>
-      <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: 280 }}>
+      <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: listHeight }}>
         {items.map((i) => (
           <Pressable
             key={i.kind}
