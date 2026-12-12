@@ -1,0 +1,2 @@
+12-12 16:53:57.075  4596  4637 I ReactNativeJS: engram: picture read, 279 characters
+12-12 16:54:06.437  4596  4637 I ReactNativeJS: engram: picture read, 279 characters
