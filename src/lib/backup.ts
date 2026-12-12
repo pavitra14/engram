@@ -18,6 +18,7 @@ import { stringifyTables } from './tables.logic';
 import { NOTION_NOTEBOOK, type NotionFile, type NotionPlan, PICTURE_RE, placePictures, planNotion } from './notion.logic';
 import { reconcileReminders } from './reminders';
 import { titleOf } from './text';
+import { plainCopy, sealFile } from './media';
 
 /** Words, links and tags only, as one JSON file. Kept for the crash screen, where the smallest thing that can work is wanted. */
 export async function exportBackup(db: Db): Promise<number> {
@@ -49,18 +50,27 @@ export async function exportFullBackup(db: Db): Promise<{ thoughts: number; file
   let size = 0;
   for (const t of thoughts) {
     if (!t.media_path) continue;
+    let plain: File | null = null;
     try {
       const f = new File(t.media_path);
       if (!f.exists || size + (f.size ?? 0) > MEDIA_LIMIT) {
         leftOut += 1;
         continue;
       }
-      const bytes = await f.bytes();
+      // An encrypted file goes into the zip as the person knows it; the plain copy lives in the cache only until read.
+      plain = await plainCopy(t.media_path);
+      const bytes = await (plain ?? f).bytes();
       size += bytes.length;
       entries[mediaKey(t)!] = [bytes, { level: 0 }];
       files += 1;
     } catch {
       leftOut += 1;
+    } finally {
+      try {
+        if (plain?.exists) plain.delete();
+      } catch {
+        // The cache is cleared on the next launch anyway.
+      }
     }
   }
   // Pictures inside notes' bodies (#56), each file once.
@@ -146,6 +156,8 @@ export async function importBackup(db: Db): Promise<{ added: number; skipped: nu
     if (dest.exists) dest = new File(dir, `${t.id}-${name}`);
     if (!dest.exists) dest.create();
     dest.write(entry);
+    // A note's own file is kept encrypted (#51).
+    await sealFile(dest.uri);
     await yieldToScreen();
     return dest.uri;
   };

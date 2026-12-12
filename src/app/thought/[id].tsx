@@ -47,6 +47,7 @@ import { font, kindLabel, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
 import { NotebookSheet } from '@/components/NotebookSheet';
 import { useNotebooks } from '@/lib/notebooks';
+import { mediaUri } from '@/lib/media';
 
 /** "Written 4 months earlier. " for a linked note that is much older than this one, so old thinking stands out. */
 function earlier(theirs: number, mine: number): string {
@@ -578,7 +579,7 @@ export default function ThoughtScreen() {
             accessibilityLabel="View picture full screen"
             style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
           >
-            <Image source={{ uri: thought.media_path }} style={[styles.image, { backgroundColor: c.surface }]} resizeMode="contain" />
+            <Image source={{ uri: mediaUri(thought.media_path) }} style={[styles.image, { backgroundColor: c.surface }]} resizeMode="contain" />
           </Pressable>
         ) : null}
 
@@ -695,7 +696,7 @@ export default function ThoughtScreen() {
           </Pressable>
         ) : null}
 
-        {thought.kind === 'voice' && thought.media_path ? <AudioPlayer uri={thought.media_path} /> : null}
+        {thought.kind === 'voice' && thought.media_path ? <AudioPlayer uri={mediaUri(thought.media_path)} /> : null}
 
         {hasFile ? (
           <Pressable

@@ -5,13 +5,16 @@
  * sync with Postgres (Supabase, for example) by connecting a backend. Today no
  * backend is connected and every table is local-only, so nothing leaves the phone.
  */
-import { ANDROID_FILES_PATH, IOS_DOCUMENT_PATH, open } from '@op-engineering/op-sqlite';
+import { ANDROID_DATABASE_PATH, ANDROID_FILES_PATH, IOS_DOCUMENT_PATH, open } from '@op-engineering/op-sqlite';
 import { column, PowerSyncDatabase, Schema, Table } from '@powersync/react-native';
 import { randomUUID } from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
+
+import { UNREADABLE_KEY } from '@/lib/crypto.logic';
 
 import type { Db } from './db';
+import { prepareDatabase } from './encrypt';
 import { importLegacy } from './legacy';
 import * as repo from './repo';
 import { INDEXES, TABLES, type TableName } from './schema';
@@ -47,9 +50,34 @@ function wrap(r: Runner, tx: Db['tx']): Db {
   };
 }
 
+/**
+ * The folder the database file is in. PowerSync picks it the same way: the files folder
+ * for a database made by its older SDK, else the databases folder. Fixed here so the
+ * encryption step and PowerSync look at the same file.
+ */
+function databaseFolder(): string {
+  const helper = NativeModules.NativePowerSyncHelper as { resolveDefaultDatabaseLocation?: (name: string) => string | null } | undefined;
+  const old = Platform.OS === 'android' ? helper?.resolveDefaultDatabaseLocation?.(FILE) : null;
+  const dir = old || (Platform.OS === 'android' ? ANDROID_DATABASE_PATH : IOS_DOCUMENT_PATH);
+  return String(dir).replace(/\/+$/, '');
+}
+
+/** The pre-0.3 file is plain. Once its notes are in the encrypted database, it goes. */
+function removeLegacyFile(): void {
+  try {
+    const old = new File(Paths.document, 'SQLite', LEGACY_FILE);
+    for (const f of [old, new File(Paths.document, 'SQLite', `${LEGACY_FILE}-wal`), new File(Paths.document, 'SQLite', `${LEGACY_FILE}-shm`)]) if (f.exists) f.delete();
+  } catch (e) {
+    console.log('engram: the old database file stays for now', e instanceof Error ? e.message : String(e));
+  }
+}
+
 /** Carries thoughts over from the old expo-sqlite file, once. */
-async function carryOver(db: Db): Promise<void> {
-  if ((await repo.getMeta(db, 'legacy_imported')) === '1') return;
+async function carryOver(db: Db, encrypted: boolean): Promise<void> {
+  if ((await repo.getMeta(db, 'legacy_imported')) === '1') {
+    if (encrypted) removeLegacyFile();
+    return;
+  }
   try {
     const old = new File(Paths.document, 'SQLite', LEGACY_FILE);
     if (old.exists && (await repo.countThoughts(db)) === 0) {
@@ -72,7 +100,13 @@ async function carryOver(db: Db): Promise<void> {
 
 export async function openDatabase(): Promise<Db> {
   repo.setIdMaker(randomUUID);
-  const ps = new PowerSyncDatabase({ schema: schema(), database: { dbFilename: FILE } });
+  const location = databaseFolder();
+  const prepared = await prepareDatabase(location, FILE);
+  console.log(`engram: database: ${prepared.note}`);
+  const ps = new PowerSyncDatabase({
+    schema: schema(),
+    database: { dbFilename: FILE, dbLocation: location, ...(prepared.key ? { sqliteOptions: { encryptionKey: prepared.key } } : {}) },
+  });
   await ps.init();
   const db: Db = wrap(ps as unknown as Runner, (fn) =>
     ps.writeTransaction(async (t) => {
@@ -81,6 +115,7 @@ export async function openDatabase(): Promise<Db> {
     }),
   );
   await repo.prepare(db);
-  await carryOver(db);
+  if (prepared.movedAside) await repo.setMeta(db, UNREADABLE_KEY, String(Date.now()));
+  await carryOver(db, prepared.key !== null);
   return db;
 }

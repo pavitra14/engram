@@ -233,7 +233,34 @@ open "engram://todo"; sleep 5; shot 22-todo-black
 open "engram://map"; sleep 6; shot 23-map-black
 adb shell cmd uimode night no; sleep 3
 
+# 0.14 (#51): the notes are encrypted at rest. The database must not start with SQLite's
+# plain header, and every note's own file must start with Engram's ENG1 header. run-as
+# needs a debuggable build; on a release build this part is reported and skipped.
+sleep 8
+if adb shell run-as "$PKG" ls databases >/dev/null 2>&1; then
+  HEAD=$(adb shell run-as "$PKG" head -c 15 databases/engram-v3.sqlite 2>/dev/null | tr -d '\0\r')
+  echo "database starts with: $(printf '%s' "$HEAD" | od -An -c | head -1)"
+  if [ "$HEAD" = "SQLite format 3" ]; then
+    echo "The database is not encrypted."
+    adb logcat -d | grep "engram: database" | tail -5
+    exit 1
+  fi
+  for f in $(adb shell run-as "$PKG" ls files/media 2>/dev/null | tr -d '\r'); do
+    case "$f" in *.tmp) continue ;; esac
+    MAGIC=$(adb shell run-as "$PKG" head -c 4 "files/media/$f" 2>/dev/null | tr -d '\r')
+    echo "media $f: $MAGIC"
+  done > "$OUT/at-rest.txt"
+  cat "$OUT/at-rest.txt"
+  if adb shell run-as "$PKG" ls cache 2>/dev/null | grep -q "voice-joined-"; then
+    echo "A plain voice recording was left in the cache."
+    exit 1
+  fi
+else
+  echo "At-rest check skipped: this build is not debuggable." | tee "$OUT/at-rest.txt"
+fi
+
 adb logcat -d > "$OUT/logcat.txt"
+grep "engram: database" "$OUT/logcat.txt" | tail -3 || true
 if grep -E "FATAL EXCEPTION|Fatal signal" -A 25 "$OUT/logcat.txt" | grep -q "$PKG"; then
   echo "The app crashed. See smoke/logcat.txt"
   grep -E "FATAL EXCEPTION|Fatal signal" -A 25 "$OUT/logcat.txt" | head -80

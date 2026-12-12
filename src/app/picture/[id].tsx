@@ -17,6 +17,7 @@ import { useDb } from '@/db/provider';
 import type { Thought } from '@/db/types';
 import { openFile } from '@/lib/open';
 import { showToast } from '@/lib/toast';
+import { mediaUri } from '@/lib/media';
 import { type, useTheme } from '@/theme';
 
 const MAX_ZOOM = 5;
@@ -151,7 +152,7 @@ export default function PictureScreen() {
         <GestureDetector gesture={gestures}>
           <Animated.View style={[styles.fill, moved]} collapsable={false}>
             <Image
-              source={{ uri: thought.media_path }}
+              source={{ uri: mediaUri(thought.media_path) }}
               style={styles.fill}
               resizeMode="contain"
               accessibilityLabel={thought.title ? `Picture: ${thought.title}` : 'Picture'}

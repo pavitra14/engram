@@ -305,6 +305,21 @@ export async function pictureUsedElsewhere(db: Db, src: string, id: string): Pro
   return !!r;
 }
 
+/**
+ * Every note's own file (its media_path), trash included, leaving out any file that a
+ * note's body also shows as a picture: the editor reads those by path, so they stay plain (#51).
+ */
+export async function mediaPaths(db: Db): Promise<string[]> {
+  const rows = await db.all<{ media_path: string }>('SELECT DISTINCT media_path FROM thoughts WHERE media_path IS NOT NULL');
+  const out: string[] = [];
+  for (const r of rows) {
+    const like = `%${r.media_path.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+    const inBody = await db.first<{ id: string }>("SELECT id FROM thoughts WHERE body_html LIKE ? ESCAPE '\\' LIMIT 1", [like]);
+    if (!inBody) out.push(r.media_path);
+  }
+  return out;
+}
+
 /** Adds the words read from a picture in a note's body to what is already stored for the note. */
 export async function appendImageText(db: Db, id: string, text: string): Promise<void> {
   const words = text.trim();

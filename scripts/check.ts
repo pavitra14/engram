@@ -43,6 +43,7 @@ import { matchSlash, occurrencesBefore, replaceSlashInHtml, slashTrigger, templa
 import { addColumn, addRow, deleteColumn, deleteRow, extractMarkdownTables, newTable, parseCsv, parseTables, setCell, stringifyTables, tableToMarkdown, tablesToText } from '../src/lib/tables.logic';
 import { addDays, CARRIED_HEADING, dailyHeading, dailyHtml, dailyKey, dailyTitle, dayOf, dayStart, htmlText, isDay, unticked } from '../src/lib/daily.logic';
 import { changeSummary, MAX_VERSIONS, thinVersions, tokens, versionText, wordDiff } from '../src/lib/history.logic';
+import { databasePlan, mediaNameOf, plainSizeFromSealed, sameCounts, sealProgress, SQLITE_HEADER, tablesToCompare, unreadableFolder, wrongKey } from '../src/lib/crypto.logic';
 import { notionId, notionSummary, placePictures, planNotion, resolvePath, titleFromPath } from '../src/lib/notion.logic';
 import { queryWords, snippet, whereFound } from '../src/lib/searchwhere.logic';
 import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures } from '../src/lib/pictures.logic';
@@ -1477,6 +1478,52 @@ async function dailyChecks(): Promise<void> {
   assert.deepEqual(between.map((t) => t.id), [b.id]);
 }
 
+async function cryptoChecks(): Promise<void> {
+  // What happens to the database file before PowerSync opens it.
+  assert.equal(databasePlan('', true), 'fresh');
+  assert.equal(databasePlan(SQLITE_HEADER, true), 'encrypt');
+  assert.equal(databasePlan(SQLITE_HEADER, false), 'plain');
+  assert.equal(databasePlan('\u0093\u0012random bytes...', true), 'encrypted');
+  assert.deepEqual(
+    tablesToCompare([
+      { name: 'ps_data__thoughts', rootpage: 4 },
+      { name: 'thoughts_fts', rootpage: 0 },
+      { name: 'thoughts_fts_data', rootpage: 9 },
+      { name: 'sqlite_sequence', rootpage: 3 },
+    ]),
+    ['ps_data__thoughts', 'thoughts_fts_data'],
+  );
+  assert.equal(sameCounts({ a: 2, b: 0 }, { a: 2, b: 0, c: 1 }), true);
+  assert.equal(sameCounts({ a: 2 }, { a: 1 }), false);
+  assert.equal(sameCounts({ a: 2 }, {}), false);
+  assert.equal(sameCounts({}, {}), false, 'an empty count means the copy was not checked');
+  assert.equal(wrongKey('file is not a database'), true);
+  assert.equal(wrongKey('database is locked'), false);
+  // Only Engram's own media files are read through the provider.
+  const dir = 'file:///data/user/0/dev.pavitra.engram/files/media/';
+  assert.equal(mediaNameOf(`${dir}abc.jpg`, dir), 'abc.jpg');
+  assert.equal(mediaNameOf('/data/user/0/dev.pavitra.engram/files/media/abc.jpg', dir.slice(0, -1)), 'abc.jpg');
+  assert.equal(mediaNameOf(`${dir}sub/abc.jpg`, dir), null);
+  assert.equal(mediaNameOf('file:///data/user/0/dev.pavitra.engram/cache/abc.jpg', dir), null);
+  assert.equal(mediaNameOf('content://media/external/images/1', dir), null);
+  assert.equal(mediaNameOf(null, dir), null);
+  // Plain sizes from encrypted sizes, as Tink lays them out (measured with Tink 1.24).
+  for (const [plain, sealed] of [[0, 60], [1, 61], [4040, 4100], [4041, 4117], [8121, 8213], [1_000_003, 1_003_983]]) {
+    assert.equal(plainSizeFromSealed(sealed), plain, `plain size of ${sealed}`);
+  }
+  assert.equal(sealProgress(3, 3), 'All photos, recordings and files are encrypted.');
+  assert.equal(sealProgress(1, 4), 'Encrypting photos, recordings and files: 1 of 4.');
+  assert.match(unreadableFolder(Date.UTC(2026, 11, 12, 10, 5, 7)), /^unreadable\/2026-12-12-10-05-07$/);
+
+  // A picture shown in a note's body stays plain, because the editor reads it by path.
+  const db = nodeDb();
+  await repo.prepare(db);
+  await repo.insertThought(db, { kind: 'image', body: '', media_path: `${dir}own.jpg` });
+  await repo.insertThought(db, { kind: 'image', body: '', media_path: `${dir}shared.jpg` });
+  await repo.insertThought(db, { kind: 'text', body: 'x', body_html: `<p>x</p><img src="${dir}shared.jpg" width="10" height="10">` });
+  assert.deepEqual(await repo.mediaPaths(db), [`${dir}own.jpg`]);
+}
+
 async function historyChecks(): Promise<void> {
   assert.deepEqual(tokens('a  b\nc'), ['a', '  ', 'b', '\n', 'c']);
   const d = wordDiff('the quick brown fox', 'the slow brown fox jumps');
@@ -1606,6 +1653,7 @@ databaseChecks()
   .then(dailyChecks)
   .then(historyChecks)
   .then(notionChecks)
+  .then(cryptoChecks)
   .then(shareInChecks)
   .then(todayChecks)
   .then(themeChecks)

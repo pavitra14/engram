@@ -13,7 +13,7 @@ import { DbProvider, useDb } from '@/db/provider';
 import { StatusBar } from 'expo-status-bar';
 import { Accelerometer } from 'expo-sensors';
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import * as repo from '@/db/repo';
@@ -30,6 +30,8 @@ import { emptyOldTrash, relink } from '@/lib/capture';
 import { thinVersionsIfDue } from '@/lib/history';
 import { endFocus, FOCUS_DONE, FOCUS_MORE, settleFocus, startFocus } from '@/lib/focus';
 import { readOldPictures } from '@/lib/ocr';
+import { sealOldMedia, sweepCache } from '@/lib/media';
+import { UNREADABLE_KEY, UNREADABLE_MESSAGE } from '@/lib/crypto.logic';
 import { ThemeProvider, useTheme } from '@/theme';
 import { centred } from '@/lib/layout';
 import { dataChanged, useDataVersion } from '@/lib/bus';
@@ -64,13 +66,28 @@ function Screens() {
       void settleFocus(db).catch(() => {});
       void backupIfDue(db);
       void thinVersionsIfDue(db).catch(() => {});
+      sweepCache();
     };
     tidy();
     void readOldPictures(db, (id) => relink(db, id).then(() => dataChanged()));
+    // Files saved before 0.14 are encrypted one at a time once the screens are up (#51).
+    const seal = setTimeout(() => void sealOldMedia(db).catch(() => {}), 5000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') tidy();
     });
-    return () => sub.remove();
+    return () => {
+      clearTimeout(seal);
+      sub.remove();
+    };
+  }, [db]);
+
+  // Notes that came from another phone without their key were moved aside at start: say so once.
+  useEffect(() => {
+    void repo.getMeta(db, UNREADABLE_KEY).then((moved) => {
+      if (!moved) return;
+      void repo.setMeta(db, UNREADABLE_KEY, '');
+      Alert.alert('Notes from your old phone', UNREADABLE_MESSAGE);
+    });
   }, [db]);
 
   // A share that opened Engram from cold must not be lost. Expo Router gives Android only

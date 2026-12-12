@@ -36,6 +36,7 @@ import { count as countUse, M, previewUsage, readUsageAnswer, setUsage, type Usa
 import { describe } from '@/lib/usage.logic';
 import { checkForUpdate, lastChecked, readUpdatesAnswer, setUpdates, startUpdate, type UpdatesAnswer, updateChannel, useAvailableUpdate } from '@/lib/updates';
 import { relativeTime } from '@/lib/text';
+import { useEncryption } from '@/lib/useEncryption';
 import { parseTodayOrder, type TodayOrder } from '@/lib/today.logic';
 import { showToast } from '@/lib/toast';
 import { useNotebooks } from '@/lib/notebooks';
@@ -83,11 +84,15 @@ async function packInstalled(locale: string): Promise<boolean | null> {
   }
 }
 
+const ENCRYPTION_ABOUT =
+  "Engram keeps your notes, photos, recordings and the widget data encrypted, so someone who copies the app's files off the phone can't read them. The key is made on this phone and protected by its secure hardware. A copy goes to your Google account, end-to-end encrypted, only when the phone has a screen lock, so a new phone signed in to the same account can open your backup. There is no password to remember. Pictures inside a note's text stay as they are, because the editor reads them directly.";
+
 export default function SettingsScreen() {
   const db = useDb();
   const { c, appearance, theme, noteFont, setAppearance } = useTheme();
   const insets = useSafeAreaInsets();
   const version = useDataVersion();
+  const encryption = useEncryption(db, version);
   const [lang, setLang] = useState<string | null>(null);
   const [count, setCount] = useState(0);
   const [status, setStatus] = useState<string | null>(null);
@@ -771,6 +776,33 @@ export default function SettingsScreen() {
                     onPress={toggleUsage}
                   />
                   <Row title="What's sent" sub="The exact counts for today, in plain words" action="Show" onPress={() => void showUsage()} />
+                </View>
+              </Section>
+              <Section title="Encryption" terms="encrypt encrypted key secure at rest sqlcipher photos recordings old phone unreadable">
+                <View>
+                  <Row
+                    title={encryption.state.database ? 'Notes are encrypted on this phone' : 'Encryption on this phone'}
+                    sub={encryption.busy ? `Encrypting photos, recordings and files: ${encryption.state.done} of ${encryption.state.total}.` : encryption.summary}
+                    action={encryption.state.available && encryption.state.done < encryption.state.total && !encryption.busy ? 'Encrypt now' : 'About'}
+                    onPress={() => {
+                      if (encryption.state.available && encryption.state.done < encryption.state.total && !encryption.busy) void encryption.sealNow();
+                      else Alert.alert('Encryption on this phone', ENCRYPTION_ABOUT);
+                    }}
+                  />
+                  {encryption.state.unreadable ? (
+                    <Row
+                      title="Remove notes this phone can't open"
+                      sub="Notes from another phone that came without their key. They are kept aside until you remove them."
+                      action="Remove"
+                      danger
+                      onPress={() =>
+                        Alert.alert("Remove notes this phone can't open?", 'They were encrypted with another phone\'s key and can\'t be read here. This can\'t be undone.', [
+                          { text: 'Keep them', style: 'cancel' },
+                          { text: 'Remove', style: 'destructive', onPress: encryption.removeUnreadable },
+                        ])
+                      }
+                    />
+                  ) : null}
                 </View>
               </Section>
               {cloudOn ? (

@@ -15,6 +15,7 @@ import type { Db } from '@/db/db';
 import * as repo from '@/db/repo';
 
 import { joinParagraphs, type OcrLine, paragraphsFromBlocks, paragraphsFromLines } from './ocr.logic';
+import { mediaUri } from './media';
 
 /**
  * `readLines` gives every line with its place in the picture and reads a tall picture
@@ -38,6 +39,8 @@ export const canReadPictures = (): boolean => recogniser() !== null;
 export async function wordsInPicture(uri: string): Promise<string> {
   const mod = recogniser();
   if (!mod) return '';
+  // Engram's own files are read through its provider, decrypted as they are read.
+  uri = mediaUri(uri);
   if (typeof mod.readLines === 'function') {
     const lines = await mod.readLines(uri);
     return joinParagraphs(paragraphsFromLines(Array.isArray(lines) ? lines : []));

@@ -1,0 +1,86 @@
+/**
+ * The decisions behind encryption on the phone (#51), kept apart from the native
+ * module so `npm run check` can test them.
+ */
+
+/** How the key was found on this launch: kept on this phone, brought from Google Block Store, or made new. */
+export type KeyState = 'local' | 'restored' | 'new';
+
+/** The first 16 bytes of every plain SQLite file. An encrypted file starts with random bytes instead. */
+export const SQLITE_HEADER = 'SQLite format 3\u0000';
+
+/** What to do with the database file before PowerSync opens it. */
+export type DatabasePlan =
+  /** No file yet: PowerSync makes a new one, encrypted when there is a key. */
+  | 'fresh'
+  /** A plain file and a key: copy it into an encrypted file, check it and swap it in. */
+  | 'encrypt'
+  /** A plain file and no key (a build without the module, or the key couldn't be had): open it as it is. */
+  | 'plain'
+  /** Already encrypted: open it with the key. */
+  | 'encrypted';
+
+export function databasePlan(header: string, hasKey: boolean): DatabasePlan {
+  if (!header) return 'fresh';
+  if (header.startsWith(SQLITE_HEADER)) return hasKey ? 'encrypt' : 'plain';
+  return 'encrypted';
+}
+
+/** Tables whose rows are compared after the copy: real tables only, not SQLite's own or virtual ones. */
+export function tablesToCompare(rows: { name: string; rootpage: number }[]): string[] {
+  return rows
+    .filter((r) => r.rootpage > 0 && !r.name.startsWith('sqlite_'))
+    .map((r) => r.name)
+    .sort();
+}
+
+/** True when the encrypted copy has every table of the plain file with the same number of rows. */
+export function sameCounts(plain: Record<string, number>, copy: Record<string, number>): boolean {
+  const names = Object.keys(plain);
+  if (names.length === 0) return false;
+  return names.every((n) => copy[n] === plain[n]);
+}
+
+/** SQLite's "file is not a database": what a file encrypted with another key gives. Anything else may be passing. */
+export const wrongKey = (message: string): boolean => /not a database|SQLITE_NOTADB|file is encrypted/i.test(message);
+
+/**
+ * The file name of a path inside Engram's media folder, or null for anything else.
+ * `mediaDir` is the folder's file:// URI, with or without a trailing slash.
+ */
+export function mediaNameOf(path: string | null | undefined, mediaDir: string): string | null {
+  if (!path) return null;
+  const dir = mediaDir.endsWith('/') ? mediaDir : `${mediaDir}/`;
+  const plainDir = dir.replace(/^file:\/\//, '');
+  const p = path.startsWith('file://') ? path : path.startsWith('/') ? `file://${path}` : path;
+  const rest = p.startsWith(dir) ? p.slice(dir.length) : p.replace(/^file:\/\//, '').startsWith(plainDir) ? p.replace(/^file:\/\//, '').slice(plainDir.length) : null;
+  if (!rest || rest.includes('/') || rest === '.' || rest === '..') return null;
+  return decodeURIComponent(rest);
+}
+
+/** The folder a database the key can't open is moved to, never deleted. */
+export const unreadableFolder = (now: number): string => `unreadable/${new Date(now).toISOString().slice(0, 19).replace(/[:T]/g, '-')}`;
+
+/** Meta key: notes whose files are already encrypted are counted here, so the work resumes. */
+export const MEDIA_SEALED_KEY = 'media_sealed';
+/** Meta key: set when the database or files from another phone couldn't be opened and were moved aside. */
+export const UNREADABLE_KEY = 'unreadable_moved';
+
+export const UNREADABLE_MESSAGE = "Engram couldn't open the notes from your old phone. Import a backup to bring them in.";
+
+/** Progress through the files to encrypt, for Settings. */
+export function sealProgress(done: number, total: number): string {
+  if (total <= 0 || done >= total) return 'All photos, recordings and files are encrypted.';
+  return `Encrypting photos, recordings and files: ${done} of ${total}.`;
+}
+
+/**
+ * The plain size of an encrypted file from its size on disk. After the 4-byte magic comes
+ * Tink's ciphertext: 4 KB segments that each carry a 16-byte tag, the first of which also
+ * holds Tink's 40-byte header.
+ */
+export function plainSizeFromSealed(size: number): number {
+  const sealed = size - 4;
+  if (sealed <= 56) return 0;
+  return sealed - 40 - 16 * Math.ceil(sealed / 4096);
+}

@@ -7,6 +7,8 @@ import * as repo from '@/db/repo';
 import type { NewThought, Thought, ThoughtKind } from '@/db/types';
 
 import { dataChanged } from './bus';
+import { cipher, isEncryptedFile } from './crypto';
+import { plainSizeFromSealed } from './crypto.logic';
 import { splitQuick } from './capture.logic';
 import { readPictureLater } from './ocr';
 import { addTodo, cancelReminder, reconcileReminders, removeTodo } from './reminders';
@@ -237,13 +239,39 @@ function extensionOf(name: string, mimeType: string | undefined, fallback: strin
   return fallback;
 }
 
-/** Copies a file (file:// or content://) into the app's own storage and returns the new URI. */
-export async function importMedia(uri: string, mimeType: string | undefined, fallbackExt: string, name?: string): Promise<string> {
+/**
+ * Copies a file (file:// or content://) into the app's own storage and returns the new URI.
+ * A note's own file is encrypted on the way in (#51), read straight from the source so no
+ * plain copy is written. `plain` keeps it as it is: pictures inside a note's body, which the
+ * editor reads by path.
+ */
+export async function importMedia(uri: string, mimeType: string | undefined, fallbackExt: string, name?: string, { plain = false }: { plain?: boolean } = {}): Promise<string> {
   const dest = new File(mediaDir(), `${randomUUID()}.${extensionOf(name ?? uri, mimeType, fallbackExt)}`);
+  const c = plain ? null : cipher();
+  // Already Engram's own encrypted file (a duplicate): a plain copy keeps it encrypted.
+  if (c && !isEncryptedFile(uri)) {
+    try {
+      await c.encryptFile(uri, dest.uri);
+      return dest.uri;
+    } catch (e) {
+      console.log('engram: saved without encryption', e instanceof Error ? e.message : String(e));
+    }
+  }
   // The legacy copy reads content:// addresses (what the share sheet and pickers hand over);
   // File.copy only accepts real file paths.
   await copyAsync({ from: uri, to: dest.uri });
   return dest.uri;
+}
+
+/** The size of a saved file as the person knows it: the plain size, not the encrypted one. */
+export function plainSizeOf(uri: string): number | null {
+  try {
+    const size = new File(uri).size ?? null;
+    if (size === null || !isEncryptedFile(uri)) return size;
+    return plainSizeFromSealed(size);
+  } catch {
+    return null;
+  }
 }
 
 export function kindOfMime(mimeType: string | undefined, name?: string): ThoughtKind {
@@ -277,12 +305,7 @@ export async function captureFile(
   const kind = kindOfMime(mimeType, fileName ?? undefined);
   const fallback = { image: 'jpg', video: 'mp4', voice: 'm4a', file: 'bin', text: 'txt', link: 'txt' }[kind];
   const media = await importMedia(uri, mimeType, fallback, fileName ?? undefined);
-  let size: number | null = null;
-  try {
-    size = new File(media).size ?? null;
-  } catch {
-    size = null;
-  }
+  const size = plainSizeOf(media);
   return capture(db, {
     kind,
     body: '',

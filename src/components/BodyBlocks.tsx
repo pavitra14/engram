@@ -42,7 +42,8 @@ export function useBodyBlocks({
           : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
       const a = picked.canceled ? null : picked.assets[0];
       if (!a) return;
-      const uri = await importMedia(a.uri, a.mimeType ?? 'image/jpeg', 'jpg', a.fileName ?? undefined);
+      // A picture in the body stays plain: the editor reads it straight from its path.
+      const uri = await importMedia(a.uri, a.mimeType ?? 'image/jpeg', 'jpg', a.fileName ?? undefined, { plain: true });
       const size = fitPicture(a.width, a.height);
       editor.current?.insertImage(uri, size.width, size.height);
       onPicture?.(uri);

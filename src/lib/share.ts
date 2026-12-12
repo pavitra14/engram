@@ -9,6 +9,7 @@ import type { Thought } from '@/db/types';
 import { dataChanged } from './bus';
 import { capture, importMedia, relink, removeThought } from './capture';
 import { noteToMarkdown, safeFileName } from './markdown';
+import { shareMedia } from './media';
 import { duplicateOf, shareText, sharesFile } from './share.logic';
 import { titleOf } from './text';
 import { showToast } from './toast';
@@ -16,6 +17,8 @@ import { showToast } from './toast';
 /** Opens the phone's share sheet with the note's title and words, or its file if the file is the point. */
 export async function shareNote(t: Thought): Promise<void> {
   if (sharesFile(t) && t.media_path) {
+    // Engram's own files go out decrypted, through a one-time read grant.
+    if (await shareMedia(t.media_path, t.mime_type ?? 'application/octet-stream')) return;
     await Sharing.shareAsync(t.media_path, { mimeType: t.mime_type ?? undefined });
     return;
   }
