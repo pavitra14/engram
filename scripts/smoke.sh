@@ -226,6 +226,37 @@ open "engram://"; sleep 5; shot 35-home-notebook-chips
 tap_label "Recipes, 1"; sleep 3; shot 35b-home-filtered
 tap_label "Recipes, 1"; sleep 2
 
+# 0.14 (#50 to #60): one screenshot of each new screen, for the release notes. Nothing here
+# fails the run; a missing label is printed by tap_label and the walk goes on.
+open "engram://"; sleep 4
+adb shell input keyevent 4; sleep 2; shot 40-exit-prompt
+tap_label "Stay"; sleep 2
+# A note that links to Sourdough; Sourdough then lists it under Links here.
+open "engram://compose?title=Weekend%20baking&text=Try%20the%20%5B%5BSourdough%5D%5D%20loaf%20again%20on%20Sunday"; sleep 5
+tap_label "Save note"; sleep 4
+open "engram://latest"; sleep 6; shot 41-note-with-link
+tap_label "More actions"; sleep 2
+tap_label "Version history"; sleep 4; shot 42-version-history
+adb shell input keyevent 4; sleep 3
+tap_label "Sourdough"; sleep 5
+adb shell input swipe 540 1900 540 700 400; sleep 2; shot 43-links-here
+open "engram://search?q=Sunday"; sleep 5; shot 44-search-found-in
+# The slash menu and the link picker, in a note that is then thrown away.
+open "engram://compose?title=Trip%20to%20Goa"; sleep 5
+adb shell input text "/"; sleep 2; shot 45-slash-menu
+tap_label "Table"; sleep 3; shot 46-table
+adb shell input keyevent 66; sleep 1
+adb shell input text "[["; sleep 3; shot 47-link-picker
+tap_label "Close without saving"; sleep 2
+tap_label "Discard"; sleep 2
+open "engram://daily"; sleep 6; shot 48-daily-note
+open "engram://move"; sleep 4; shot 49-move-your-notes
+open "engram://settings?open=privacy"; sleep 5
+adb shell input swipe 540 1900 540 900 400; sleep 2; shot 50-settings-encryption
+open "engram://settings?open=data"; sleep 5
+adb shell input swipe 540 1900 540 900 400; sleep 2; shot 51-settings-google-backup
+open "engram://"; sleep 3
+
 # The phone switches to dark while Engram has no screen open. On return it must follow, in true black.
 adb shell cmd uimode night yes
 launch; sleep 10; shot 21-home-black
