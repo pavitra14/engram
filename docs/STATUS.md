@@ -1,12 +1,15 @@
 # Status
 
-_Last updated: 6 Dec 2026, 0.12.0 (`versionCode` 12) being released as `v0.12.0-beta.7` (issues #15, #25, #45 to #49). Update this file whenever you finish work._
+_Last updated: 12 Dec 2026, 0.14.0 (`versionCode` 14) being released as `v0.14.0-rc.1`, a pre-release (issues #50 to #60, milestone `v0.14.0-rc.1`). Update this file whenever you finish work._
 
 > **18 Nov 2026:** the `metrics` flag is switched **on** in Supabase at the owner's request. Phones whose owner said yes to usage counts now send one anonymous daily total through `record_usage`. Turn it off in `public.feature_flags` to stop all sending.
 
 ## Where things are
 
-- The app is **0.12.0** (`versionCode` 12), released as `v0.12.0-beta.7`, an ordinary release (owner asked to release it on 6 Dec 2026, then upload the AAB to Play themselves). 0.9.0 (`v0.9.0-beta.4`) was the first signed with the owner's key. `v0.8.0-beta.3` stayed a pre-release; 0.9 carried its changes. The website shows the latest ordinary release, so it moves from 0.7 to 0.9 within an hour of publishing. Work is pushed straight to `main`; every release is a `0.x` beta until the owner says otherwise.
+- **0.14.0** (`versionCode` 14) is cut as `v0.14.0-rc.1` on 12 Dec 2026 at the owner's request ("build all issues marked for next release and upload the release to github as well as play"). It is a GitHub pre-release, so the in-app update check and the website do not offer it; CI uploads its bundle to Play's closed testing track (`PLAY_TRACK`, default `alpha`). Promote it to an ordinary release and to production only after the owner has tested it. What it holds: encryption on the phone (#51, D73), the Google backup snapshot (#50, D74), and the note features from `docs/design/mocks/notes/` (#52 to #60, D72).
+- **0.14 has not been tried on a real phone.** The encryption migration (SQLCipher export of an existing database, background sealing of old files), the content provider, Block Store and the Google backup were checked by unit checks, a JVM test of the Tink format, the CI build and the emulator smoke test only. The owner's test list is in `docs/release-notes.md`. If a migration goes wrong on a phone, the log line `engram: database:` says what happened, and the plain database is kept on any failure.
+- `docs/PRIVACY.md` now describes encryption and the Google backup; the website copy (`pavitra14/engram-web`, `app/privacy/page.tsx`) still needs the same change before 0.14 goes to everyone.
+- 0.12.0 (`versionCode` 12) was released as `v0.12.0-beta.7`, an ordinary release (owner asked to release it on 6 Dec 2026, then upload the AAB to Play themselves). 0.9.0 (`v0.9.0-beta.4`) was the first signed with the owner's key. `v0.8.0-beta.3` stayed a pre-release; 0.9 carried its changes. The website shows the latest ordinary release, so it moves from 0.7 to 0.9 within an hour of publishing. Work is pushed straight to `main`; every release is a `0.x` beta until the owner says otherwise.
 - **Engram Cloud is switched off** by the `cloud` feature flag (D37). The code and the server side from 0.4 are still there. Status against issue #2 is in `CLOUD.md`.
 - **Ask your notes is switched off** by the `ask` flag. Its model is not yet in `package.json` (see "Before turning Ask on" below).
 - The old `v1.0.0`, `v2.0.0-beta.1` releases and the `redesign-diag` branch still need deleting by hand on GitHub. Branch deletion commands are in the owner's hands; the agent cannot delete them from a cloud session.

@@ -271,3 +271,19 @@ Reasons: [`DECISIONS.md`](DECISIONS.md) D37 to D40.
 - **A question a day.** Twenty-one questions in rotation. Shown on Today above the to-dos until answered (a note created today whose title is the question) or "Not today" is tapped. `meta.daily_question` = off hides it for good.
 - **Your week** (`/review`): notes captured, to-dos done, still to do, overdue; a bar per day; the group with the most new notes; then older notes one at a time with Keep, Make it a to-do, Let it go (delete). The streak counts consecutive days with a note, ending today or yesterday.
 - **Templates** when starting a note: Idea, Meeting, Book or article, Decision, Day.
+
+## 17. Version 0.14
+
+Reasons: [`DECISIONS.md`](DECISIONS.md) D72 to D74. Mocks: `docs/design/mocks/notes/`. Issues #50 to #60.
+
+- **Leaving from Today** (#52). Back on Today asks before Engram closes; `meta.exit_confirm` = off closes at once.
+- **Links here** (#53). A note lists notes with `[[its title]]` and the sentence around each, then "Mentioned, not linked" with a Link button that turns the first mention into `[[Title]]`. Engram's own finds sit under Related, closed until tapped.
+- **Link picker** (#54). `[[` opens a picker of notes, best match first, with "New note called …" last.
+- **Slash menu** (#55). `/` on an empty line: headings, check list, table, picture, link, divider, templates (Trip and Recipe added).
+- **Tables and pictures** (#56). Tables in `thoughts.tables` (phone-only), drawn under the body; tap a cell to edit, hold for rows and columns. Pictures go into the body from the camera or gallery; their words are read on the phone.
+- **Search** (#57) says where it found the words (title, text, what was said, picture, translation, table) and shows saved searches while typing.
+- **Daily note** (#58). `meta.daily_note` = on adds a Daily note button to Today: one note per day from `meta.daily_template`, with yesterday's unticked boxes and what was saved that day.
+- **Version history** (#59). Every save keeps the text it replaced in `versions`; older versions are thinned. A note's menu, Version history: a word diff against now, Restore this one, Copy as new note. Versions travel in the full backup only.
+- **Move your notes** (#60). One screen for export (full backup, Markdown) and import (Notion's Markdown & CSV zip with its pictures, Google Keep, Markdown or text).
+- **Encryption on the phone** (#51). SQLCipher database, Tink-sealed note files (`ENG1`) and widget data (`widgets.bin`), read through `MediaProvider`. Existing data is encrypted on the first launch of 0.14 (database) and in the background (files). Settings, Privacy and security, Encryption shows progress and offers to remove notes this phone can't open.
+- **Google backup snapshot** (#50). `files/backup/engram-notes.json.gz.enc`, written on leaving the app after a change (at most every ten minutes) and after imports; read into a new, empty database at start. `meta.restore_on` = off deletes it. Settings, Your data, Back up to your Google account.
