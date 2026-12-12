@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useDb } from '@/db/provider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -40,6 +40,7 @@ import { fromEarlier } from '@/lib/resurface';
 import { dismissSuggestion, suggestFor } from '@/lib/suggest';
 import { duplicateNote, shareMarkdown, shareNote } from '@/lib/share';
 import { showToast } from '@/lib/toast';
+import { takeRestored } from '@/lib/history';
 import { clampSeek, nextSpeed, speedLabel } from '@/lib/voice.logic';
 import { clock, dueLabel, endOfDay, fileSize, hostOf, repeatLabel, repeatSummary, when, wikiLinks } from '@/lib/text';
 import { font, kindLabel, type, useTheme } from '@/theme';
@@ -196,6 +197,26 @@ export default function ThoughtScreen() {
   const [inBody, setInBody] = useState(false);
   const [active, setActive] = useState({});
   const [trigger, setTrigger] = useState<EditorTrigger | null>(null);
+  // Bumped when an earlier version is put back (#59), so the editor starts again from the restored text.
+  const [edition, setEdition] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      if (!takeRestored(id)) return;
+      let live = true;
+      void repo.getThought(db, id).then((t) => {
+        if (!live || !t) return;
+        latest.current = { title: t.title ?? '', text: t.body, html: t.body_html };
+        saved.current = JSON.stringify(latest.current);
+        setThought(t);
+        setBody(t.body);
+        setTitleNow(t.title ?? '');
+        setEdition((e) => e + 1);
+      });
+      return () => {
+        live = false;
+      };
+    }, [db, id]),
+  );
   // The note's tables (#56), kept here while they are edited and saved a moment after each change.
   const [tables, setTablesNow] = useState<NoteTable[]>([]);
   const tablesLoaded = useRef(false);
@@ -478,6 +499,13 @@ export default function ThoughtScreen() {
     })),
     { label: 'Share', icon: 'share-2', onPress: () => void shareNote(thought).catch(() => setNote('This could not be shared.')) },
     { label: 'Share as a Markdown file', icon: 'file-text', onPress: () => void shareMarkdown(db, thought).catch(() => setNote('This could not be shared.')) },
+    {
+      label: 'Version history',
+      icon: 'clock',
+      onPress: () => {
+        void commit().then(() => router.push({ pathname: '/history/[id]', params: { id } }));
+      },
+    },
     { label: 'Duplicate', icon: 'copy', onPress: () => void duplicateNote(db, thought).catch(() => setNote('This could not be duplicated.')) },
     { label: 'Copy text', icon: 'clipboard', onPress: () => void Clipboard.setStringAsync([latest.current.title, latest.current.text].filter(Boolean).join('\n\n') || thought.url || thought.file_name || '') },
     { label: 'Delete', icon: 'trash-2', danger: true, onPress: () => void confirmDelete() },
@@ -555,6 +583,7 @@ export default function ThoughtScreen() {
         ) : null}
 
         <NoteEditor
+          key={edition}
           ref={editor}
           initialTitle={thought.title}
           initialText={thought.body}

@@ -27,6 +27,7 @@ import { ToastHost } from '@/components/Toast';
 import { backupIfDue } from '@/lib/backup';
 import { refreshBriefs, SPEAK } from '@/lib/briefs';
 import { emptyOldTrash, relink } from '@/lib/capture';
+import { thinVersionsIfDue } from '@/lib/history';
 import { endFocus, FOCUS_DONE, FOCUS_MORE, settleFocus, startFocus } from '@/lib/focus';
 import { readOldPictures } from '@/lib/ocr';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -62,6 +63,7 @@ function Screens() {
       void emptyOldTrash(db).catch(() => {});
       void settleFocus(db).catch(() => {});
       void backupIfDue(db);
+      void thinVersionsIfDue(db).catch(() => {});
     };
     tidy();
     void readOldPictures(db, (id) => relink(db, id).then(() => dataChanged()));

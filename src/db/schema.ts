@@ -112,6 +112,11 @@ export const TRANSLATIONS_DDL =
 /** Words read from pictures on the phone, so a photo can be found by what is written in it. Derived: never synced. */
 export const IMAGE_TEXT_DDL = 'CREATE TABLE IF NOT EXISTS image_text (thought_id TEXT PRIMARY KEY NOT NULL, text TEXT NOT NULL)';
 
+/** Earlier versions of a note's text (#59), kept on this phone only. at: when that text was written; saved_at: when it became a version. */
+export const VERSIONS_DDL =
+  'CREATE TABLE IF NOT EXISTS versions (id TEXT PRIMARY KEY NOT NULL, thought_id TEXT NOT NULL, at INTEGER NOT NULL, saved_at INTEGER NOT NULL, title TEXT, body TEXT, body_html TEXT)';
+export const VERSIONS_INDEX_DDL = 'CREATE INDEX IF NOT EXISTS versions_thought ON versions (thought_id, saved_at)';
+
 /** Pairs the person said are not related. id is "a:b" with a < b. Engram never links or suggests them again. */
 export const DISMISSED_DDL = 'CREATE TABLE IF NOT EXISTS dismissed_links (id TEXT PRIMARY KEY NOT NULL)';
 

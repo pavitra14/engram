@@ -37,7 +37,7 @@ const MEDIA_LIMIT = 400 * 1024 * 1024;
  * Returns how many thoughts went in and how many files had to be left out.
  */
 export async function exportFullBackup(db: Db): Promise<{ thoughts: number; files: number; leftOut: number }> {
-  const backup = await makeBackup(db);
+  const backup = await makeBackup(db, Date.now(), { versions: true });
   const thoughts = backup.thoughts;
   // Media is stored as it is (level 0): pictures and recordings are compressed already.
   const entries: Record<string, Uint8Array | [Uint8Array, { level: 0 }]> = { 'backup.json': strToU8(JSON.stringify(backup)) };

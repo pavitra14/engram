@@ -7,11 +7,12 @@
  * a link is stored once with a_id < b_id, deleting a thought removes what hangs
  * off it, and "insert or update" is a read followed by one or the other.
  */
+import { thinVersions, VERSION_GAP_MS, type VersionRow } from '@/lib/history.logic';
 import { tableWords } from '@/lib/tables.logic';
 import { ftsQuery } from '@/lib/text';
 
 import type { Db } from './db';
-import { DISMISSED_DDL, USAGE_DDL, EMBEDDINGS_DDL, IMAGE_TEXT_DDL, OUTBOX_DDL, REVS_DDL, SEARCH_DDL, TRANSLATIONS_DDL, SYNCED_THOUGHT_COLUMNS, THOUGHT_COLUMNS } from './schema';
+import { DISMISSED_DDL, USAGE_DDL, EMBEDDINGS_DDL, IMAGE_TEXT_DDL, VERSIONS_DDL, VERSIONS_INDEX_DDL, OUTBOX_DDL, REVS_DDL, SEARCH_DDL, TRANSLATIONS_DDL, SYNCED_THOUGHT_COLUMNS, THOUGHT_COLUMNS } from './schema';
 import type { Link, LinkKind, NewThought, Notebook, Project, Repeat, Tag, Thought, ThoughtKind, TodoList } from './types';
 
 const order = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y, x]);
@@ -40,6 +41,8 @@ export async function prepare(db: Db): Promise<void> {
   await db.run(REVS_DDL);
   await db.run(TRANSLATIONS_DDL);
   await db.run(IMAGE_TEXT_DDL);
+  await db.run(VERSIONS_DDL);
+  await db.run(VERSIONS_INDEX_DDL);
   await db.run(DISMISSED_DDL);
   await db.run(USAGE_DDL);
   try {
@@ -323,6 +326,7 @@ export async function updateThought(
   id: string,
   { title, body, body_html }: { title: string | null; body: string; body_html: string | null },
 ): Promise<void> {
+  await keepVersion(db, id, { title, body, body_html });
   await db.run('UPDATE thoughts SET title = ?, body = ?, body_html = ?, updated_at = ? WHERE id = ?', [
     title,
     body,
@@ -343,6 +347,7 @@ async function eraseThought(t: Db, id: string): Promise<void> {
   await t.run('DELETE FROM sync_revs WHERE id = ?', [id]);
   await t.run('DELETE FROM translations WHERE thought_id = ?', [id]);
   await t.run('DELETE FROM image_text WHERE thought_id = ?', [id]);
+  await t.run('DELETE FROM versions WHERE thought_id = ?', [id]);
   if (searchIndex) await t.run('DELETE FROM thoughts_fts WHERE id = ?', [id]);
   await t.run('DELETE FROM thoughts WHERE id = ?', [id]);
 }
@@ -952,6 +957,101 @@ export async function firstThoughtAt(db: Db): Promise<number | null> {
   return r?.at ?? null;
 }
 
+// ---------- version history (#59) ----------
+
+export type Version = { id: string; thought_id: string; at: number; saved_at: number; title: string | null; body: string | null; body_html: string | null };
+
+/**
+ * Before a note's text changes, keeps the text it had as a version, unless
+ * the last version is under two minutes old (the edit is still going on).
+ */
+async function keepVersion(db: Db, id: string, next: { title: string | null; body: string; body_html: string | null }): Promise<void> {
+  const now = await db.first<{ title: string | null; body: string | null; body_html: string | null; created_at: number; updated_at: number | null }>(
+    'SELECT title, body, body_html, created_at, updated_at FROM thoughts WHERE id = ?',
+    [id],
+  );
+  if (!now) return;
+  if ((now.title ?? null) === (next.title ?? null) && (now.body ?? '') === next.body && (now.body_html ?? null) === (next.body_html ?? null)) return;
+  const at = Date.now();
+  const last = await db.first<{ saved_at: number }>('SELECT saved_at FROM versions WHERE thought_id = ? ORDER BY saved_at DESC LIMIT 1', [id]);
+  if (last && at - last.saved_at < VERSION_GAP_MS) return;
+  await db.run('INSERT INTO versions (id, thought_id, at, saved_at, title, body, body_html) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+    makeId(),
+    id,
+    now.updated_at ?? now.created_at,
+    at,
+    now.title,
+    now.body,
+    now.body_html,
+  ]);
+}
+
+/** A note's versions, newest first. */
+export async function versionsOf(db: Db, id: string): Promise<Version[]> {
+  return db.all<Version>('SELECT id, thought_id, at, saved_at, title, body, body_html FROM versions WHERE thought_id = ? ORDER BY saved_at DESC, at DESC', [id]);
+}
+
+/** Every version, for the full backup. */
+export async function allVersions(db: Db): Promise<Version[]> {
+  return db.all<Version>('SELECT id, thought_id, at, saved_at, title, body, body_html FROM versions ORDER BY thought_id, saved_at');
+}
+
+/** Puts versions back from a backup, keeping any already here. */
+export async function addVersions(db: Db, rows: Version[]): Promise<void> {
+  for (const v of rows) {
+    await db.run('INSERT OR IGNORE INTO versions (id, thought_id, at, saved_at, title, body, body_html) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      v.id,
+      v.thought_id,
+      v.at,
+      v.saved_at ?? v.at,
+      v.title ?? null,
+      v.body ?? null,
+      v.body_html ?? null,
+    ]);
+  }
+}
+
+/** Puts a version's text back. The current text is kept as a version first, whatever its age. */
+export async function restoreVersion(db: Db, v: Version): Promise<void> {
+  const now = await db.first<{ title: string | null; body: string | null; body_html: string | null; created_at: number; updated_at: number | null }>(
+    'SELECT title, body, body_html, created_at, updated_at FROM thoughts WHERE id = ?',
+    [v.thought_id],
+  );
+  if (!now) return;
+  await db.run('INSERT INTO versions (id, thought_id, at, saved_at, title, body, body_html) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+    makeId(),
+    v.thought_id,
+    now.updated_at ?? now.created_at,
+    Date.now(),
+    now.title,
+    now.body,
+    now.body_html,
+  ]);
+  // The current text is already kept, so this write adds no second version.
+  await db.run('UPDATE thoughts SET title = ?, body = ?, body_html = ?, updated_at = ? WHERE id = ?', [v.title, v.body ?? '', v.body_html, Date.now(), v.thought_id]);
+  await index(db, v.thought_id, v.title, v.body ?? '');
+  await mark(db, 'thoughts', v.thought_id);
+}
+
+/** Thins every note's versions: all for 90 days, then one a day, at most 200. */
+export async function thinAllVersions(db: Db, now: number = Date.now()): Promise<number> {
+  const rows = await db.all<{ id: string; thought_id: string; saved_at: number }>('SELECT id, thought_id, saved_at FROM versions');
+  const byNote = new Map<string, VersionRow[]>();
+  for (const r of rows) {
+    const list = byNote.get(r.thought_id) ?? [];
+    list.push({ id: r.id, at: r.saved_at });
+    byNote.set(r.thought_id, list);
+  }
+  let gone = 0;
+  for (const list of byNote.values()) {
+    for (const id of thinVersions(list, now)) {
+      await db.run('DELETE FROM versions WHERE id = ?', [id]);
+      gone += 1;
+    }
+  }
+  return gone;
+}
+
 // ---------- daily note (#58) ----------
 
 /** The live note that is a day's daily note, if there is one. `key` is the meta key, `daily:YYYY-MM-DD`. */
@@ -999,7 +1099,7 @@ export async function wipeAll(db: Db): Promise<void> {
         for (const r of await t.all<{ id: string }>(`SELECT id FROM ${tbl}${where}`)) await mark(t, tbl, r.id, true);
       }
     }
-    for (const table of ['links', 'thought_tags', 'tags', 'embeddings', 'sync_revs', 'translations', 'image_text', 'dismissed_links', 'projects', 'notebooks', 'thoughts']) await t.run(`DELETE FROM ${table}`);
+    for (const table of ['links', 'thought_tags', 'tags', 'embeddings', 'sync_revs', 'translations', 'image_text', 'versions', 'dismissed_links', 'projects', 'notebooks', 'thoughts']) await t.run(`DELETE FROM ${table}`);
     if (searchIndex) await t.run('DELETE FROM thoughts_fts');
   });
 }

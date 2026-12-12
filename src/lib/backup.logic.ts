@@ -17,10 +17,12 @@ export type Backup = {
   tags: { thought_id: string; name: string }[];
   /** Since 0.12. Older backups have none, and their notes restore into Inbox. */
   notebooks?: Omit<Notebook, 'count'>[];
+  /** Since 0.14, in the full backup (.zip) only: earlier versions of notes' text. */
+  versions?: repo.Version[];
 };
 
 /** Everything in the database a backup carries: notes (the trash included), links, tags and notebooks. */
-export async function makeBackup(db: Db, now: number = Date.now()): Promise<Backup> {
+export async function makeBackup(db: Db, now: number = Date.now(), { versions = false }: { versions?: boolean } = {}): Promise<Backup> {
   const [live, trash, links, tags, books] = await Promise.all([
     repo.listThoughts(db, { limit: 100000 }),
     repo.listTrash(db),
@@ -31,7 +33,9 @@ export async function makeBackup(db: Db, now: number = Date.now()): Promise<Back
   // The alarm id belongs to this phone and means nothing on another.
   const thoughts = [...live, ...trash].map((t) => ({ ...t, notif_id: null }));
   const notebooks = books.map(({ count: _count, ...n }) => n);
-  return { app: 'engram', version: 1, exported_at: now, thoughts, links, tags, notebooks };
+  const backup: Backup = { app: 'engram', version: 1, exported_at: now, thoughts, links, tags, notebooks };
+  if (versions) backup.versions = await repo.allVersions(db);
+  return backup;
 }
 
 /** The file's own name, from the end of its path. */
@@ -109,5 +113,6 @@ export async function restoreBackup(
   for (const g of data.tags ?? []) {
     if (present.has(g.thought_id)) await repo.addTag(db, g.thought_id, g.name);
   }
+  if (Array.isArray(data.versions)) await repo.addVersions(db, data.versions.filter((v) => v && v.id && present.has(v.thought_id)));
   return { added, skipped, files, ids };
 }

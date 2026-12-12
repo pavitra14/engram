@@ -42,6 +42,7 @@ import { boldRuns, linkTrigger, newNoteTitle, rankLinks } from '../src/lib/linkp
 import { matchSlash, occurrencesBefore, replaceSlashInHtml, slashTrigger, templateBody } from '../src/lib/slash.logic';
 import { addColumn, addRow, deleteColumn, deleteRow, extractMarkdownTables, newTable, parseCsv, parseTables, setCell, stringifyTables, tableToMarkdown, tablesToText } from '../src/lib/tables.logic';
 import { addDays, CARRIED_HEADING, dailyHeading, dailyHtml, dailyKey, dailyTitle, dayOf, dayStart, htmlText, isDay, unticked } from '../src/lib/daily.logic';
+import { changeSummary, MAX_VERSIONS, thinVersions, tokens, versionText, wordDiff } from '../src/lib/history.logic';
 import { queryWords, snippet, whereFound } from '../src/lib/searchwhere.logic';
 import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures } from '../src/lib/pictures.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
@@ -1475,6 +1476,63 @@ async function dailyChecks(): Promise<void> {
   assert.deepEqual(between.map((t) => t.id), [b.id]);
 }
 
+async function historyChecks(): Promise<void> {
+  assert.deepEqual(tokens('a  b\nc'), ['a', '  ', 'b', '\n', 'c']);
+  const d = wordDiff('the quick brown fox', 'the slow brown fox jumps');
+  assert.deepEqual(d, [
+    { text: 'the ', kind: 'same' },
+    { text: 'quick', kind: 'removed' },
+    { text: 'slow', kind: 'added' },
+    { text: ' brown fox', kind: 'same' },
+    { text: ' jumps', kind: 'added' },
+  ]);
+  assert.equal(d.filter((p) => p.kind !== 'added').map((p) => p.text).join(''), 'the quick brown fox');
+  assert.equal(d.filter((p) => p.kind !== 'removed').map((p) => p.text).join(''), 'the slow brown fox jumps');
+  assert.equal(changeSummary(d), '2 words added, 1 removed');
+  assert.equal(changeSummary(wordDiff('a', 'a b')), '1 word added');
+  assert.equal(changeSummary(wordDiff('same', 'same')), 'No change to the words');
+  assert.equal(versionText({ title: 'T', body: 'b' }), 'T\nb');
+  const DAY = 86_400_000;
+  const now = new Date(2026, 11, 12, 12).getTime();
+  const recent = [{ id: 'r1', at: now - 1000 }, { id: 'r2', at: now - 2000 }];
+  const oldDay = new Date(2026, 5, 1, 9).getTime();
+  const old = [{ id: 'o1', at: oldDay }, { id: 'o2', at: oldDay + 3600_000 }, { id: 'o3', at: oldDay - DAY }];
+  assert.deepEqual(thinVersions([...recent, ...old], now), ['o1']);
+  const many = Array.from({ length: MAX_VERSIONS + 5 }, (_, i) => ({ id: `m${i}`, at: now - i * 60_000 }));
+  assert.deepEqual(thinVersions(many, now).sort(), ['m200', 'm201', 'm202', 'm203', 'm204'].sort());
+
+  const db = nodeDb();
+  await repo.prepare(db);
+  const t = await repo.insertThought(db, { kind: 'text', title: 'Plan', body: 'first' });
+  await repo.updateThought(db, t.id, { title: 'Plan', body: 'first', body_html: null });
+  assert.equal((await repo.versionsOf(db, t.id)).length, 0, 'no change, no version');
+  await repo.updateThought(db, t.id, { title: 'Plan', body: 'second', body_html: null });
+  await repo.updateThought(db, t.id, { title: 'Plan', body: 'third', body_html: null });
+  let v = await repo.versionsOf(db, t.id);
+  assert.equal(v.length, 1, 'a second save within two minutes keeps one version');
+  assert.equal(v[0].body, 'first');
+  await db.run('UPDATE versions SET saved_at = saved_at - 180000');
+  await repo.updateThought(db, t.id, { title: 'Plan', body: 'fourth', body_html: null });
+  v = await repo.versionsOf(db, t.id);
+  assert.deepEqual(v.map((x) => x.body), ['third', 'first']);
+  await repo.restoreVersion(db, v[1]);
+  assert.equal((await repo.getThought(db, t.id))!.body, 'first');
+  v = await repo.versionsOf(db, t.id);
+  assert.equal(v[0].body, 'fourth', 'restore keeps the text it replaced');
+  assert.equal(v.length, 3);
+  const backup = await makeBackup(db, Date.now(), { versions: true });
+  assert.equal(backup.versions!.length, 3);
+  assert.equal((await makeBackup(db)).versions, undefined);
+  const other = nodeDb();
+  await repo.prepare(other);
+  await restoreBackup(other, JSON.parse(JSON.stringify(backup)), async () => null);
+  assert.equal((await repo.versionsOf(other, t.id)).length, 3);
+  await db.run('UPDATE versions SET saved_at = ?', [Date.now() - 200 * 86_400_000]);
+  assert.equal(await repo.thinAllVersions(db), 2, 'old versions thin to one a day');
+  await repo.deleteThought(db, t.id);
+  assert.equal((await repo.versionsOf(db, t.id)).length, 0);
+}
+
 async function searchWhereChecks(): Promise<void> {
   assert.deepEqual(queryWords('Tide, chart!'), ['tide', 'chart']);
   assert.equal(snippet('first line\nthe tide chart here\nlast', ['tide']), 'the tide chart here');
@@ -1508,6 +1566,7 @@ databaseChecks()
   .then(backlinkChecks)
   .then(searchWhereChecks)
   .then(dailyChecks)
+  .then(historyChecks)
   .then(shareInChecks)
   .then(todayChecks)
   .then(themeChecks)
