@@ -41,6 +41,7 @@ import { contextAround, firstPlainMention, linkFirstMention, linksTo, plainMenti
 import { boldRuns, linkTrigger, newNoteTitle, rankLinks } from '../src/lib/linkpick.logic';
 import { matchSlash, occurrencesBefore, replaceSlashInHtml, slashTrigger, templateBody } from '../src/lib/slash.logic';
 import { addColumn, addRow, deleteColumn, deleteRow, extractMarkdownTables, newTable, parseCsv, parseTables, setCell, stringifyTables, tableToMarkdown, tablesToText } from '../src/lib/tables.logic';
+import { queryWords, snippet, whereFound } from '../src/lib/searchwhere.logic';
 import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures } from '../src/lib/pictures.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
 import { dayLabel, daysAgo, dueBucket, dueLabel, fileSize, firstUrl, ftsQuery, highlightRuns, hostOf, htmlToText, isFormatted, looksEnglish, nearDuplicate, nextRepeat, nextRepeatUntil, endOfDay, repeatSummary, peopleIn, renameWikiLink, textToHtml, titleOf, wikiLinks } from '../src/lib/text';
@@ -1442,9 +1443,38 @@ async function editorChecks(): Promise<void> {
   assert.equal((await repo.getThought(db, 'pic'))!.seen_text, 'first words\n\nmore words');
 }
 
+async function searchWhereChecks(): Promise<void> {
+  assert.deepEqual(queryWords('Tide, chart!'), ['tide', 'chart']);
+  assert.equal(snippet('first line\nthe tide chart here\nlast', ['tide']), 'the tide chart here');
+  const long = `${'a '.repeat(60)}tide ${'b '.repeat(60)}`;
+  const cut = snippet(long, ['tide'], 40)!;
+  assert.ok(cut.startsWith('…') && cut.endsWith('…') && cut.includes('tide'));
+  assert.equal(snippet('nothing', ['tide']), null);
+  const n = { kind: 'text', title: 'Beach', body: 'swim early' };
+  assert.equal(whereFound(n, 'beach')!.where, 'title');
+  assert.deepEqual(whereFound(n, 'swim'), { where: 'body', label: null, line: 'swim early' });
+  assert.equal(whereFound({ ...n, kind: 'voice' }, 'swim')!.label, 'Found in what you said');
+  assert.equal(whereFound({ ...n, seen_text: 'Tide table 6am' }, 'tide')!.label, 'Found in the picture');
+  assert.equal(whereFound({ ...n, en_body: 'low tide' }, 'tide')!.where, 'translation');
+  assert.equal(whereFound({ ...n, table_text: 'Day | Tide' }, 'tide')!.label, 'Found in a table');
+  assert.equal(whereFound(n, 'swim tide'), null);
+  assert.equal(whereFound(n, '  '), null);
+  const db = nodeDb();
+  await repo.prepare(db);
+  const a = await repo.insertThought(db, { kind: 'image', title: null, body: '' });
+  const b = await repo.insertThought(db, { kind: 'text', title: 'Hola', body: 'agua' });
+  await repo.saveImageText(db, a.id, 'Tide table');
+  await repo.saveTranslation(db, b.id, 'es', 'Hello', 'water');
+  const m = await repo.imageTextFor(db, [a.id, b.id, 'none']);
+  assert.equal(m.get(a.id)!.seen, 'Tide table');
+  assert.equal(m.get(b.id)!.en_body, 'water');
+  assert.equal(m.has('none'), false);
+}
+
 databaseChecks()
   .then(editorChecks)
   .then(backlinkChecks)
+  .then(searchWhereChecks)
   .then(shareInChecks)
   .then(todayChecks)
   .then(themeChecks)

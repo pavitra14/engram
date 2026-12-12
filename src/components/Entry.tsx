@@ -29,6 +29,7 @@ export function Entry({
   query,
   divider = true,
   trailing,
+  found,
 }: {
   thought: Thought;
   /** The quiet last line, e.g. "In Sourdough, linked to 3 thoughts". */
@@ -39,6 +40,8 @@ export function Entry({
   query?: string;
   divider?: boolean;
   trailing?: string;
+  /** Where a search found its words, when not in the title: a label and the matching line. */
+  found?: { label: string | null; line: string | null } | null;
 }) {
   const { c, note } = useTheme();
   const openMenu = useThoughtMenu();
@@ -92,7 +95,20 @@ export function Entry({
           In English: {(thought.en_title || thought.en_body || '').replace(/\s+/g, ' ').slice(0, 160)}
         </Text>
       ) : null}
-      {thought.title?.trim() && thought.body.trim() ? (
+      {found?.line ? (
+        <Text style={[type.small, { color: c.soft }]} numberOfLines={2}>
+          {found.label ? <Text style={{ color: c.ink }}>{found.label}: </Text> : null}
+          {(query ? highlightRuns(found.line, query) : [{ text: found.line, hit: false }]).map((r, i) =>
+            r.hit ? (
+              <Text key={i} style={{ color: c.ink, backgroundColor: c.highlight }}>
+                {r.text}
+              </Text>
+            ) : (
+              r.text
+            ),
+          )}
+        </Text>
+      ) : thought.title?.trim() && thought.body.trim() ? (
         <Text style={[type.small, { color: c.soft }]} numberOfLines={2}>
           {thought.body.trim().replace(/\s+/g, ' ').slice(0, 180)}
         </Text>

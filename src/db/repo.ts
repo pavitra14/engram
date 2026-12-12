@@ -723,6 +723,23 @@ export async function mentionsOf(db: Db, title: string, limit = 200): Promise<Th
   );
 }
 
+/**
+ * What else a search could have matched in these notes: the words read from
+ * their pictures and their English versions. One query each.
+ */
+export async function imageTextFor(db: Db, ids: string[]): Promise<Map<string, { seen: string | null; en_title: string | null; en_body: string | null }>> {
+  const out = new Map<string, { seen: string | null; en_title: string | null; en_body: string | null }>();
+  for (let i = 0; i < ids.length; i += 400) {
+    const chunk = ids.slice(i, i + 400);
+    const qs = chunk.map(() => '?').join(', ');
+    const seen = await db.all<{ thought_id: string; text: string }>(`SELECT thought_id, text FROM image_text WHERE thought_id IN (${qs})`, chunk);
+    const en = await db.all<{ thought_id: string; title: string | null; body: string | null }>(`SELECT thought_id, title, body FROM translations WHERE thought_id IN (${qs})`, chunk);
+    for (const s of seen) out.set(s.thought_id, { seen: s.text || null, en_title: null, en_body: null });
+    for (const e of en) out.set(e.thought_id, { seen: out.get(e.thought_id)?.seen ?? null, en_title: e.title, en_body: e.body });
+  }
+  return out;
+}
+
 // ---------- words read from pictures ----------
 
 export async function saveImageText(db: Db, id: string, text: string): Promise<void> {

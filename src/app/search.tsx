@@ -15,6 +15,7 @@ import { vectors } from '@/lib/vectors';
 import { Pill, RoundButton } from '@/components/ui';
 import * as repo from '@/db/repo';
 import type { Thought, ThoughtKind } from '@/db/types';
+import type { Db } from '@/db/db';
 import { placement, useBrain } from '@/lib/brain';
 import { useSelectableList } from '@/lib/selection';
 import { pickDay } from '@/lib/reminders';
@@ -40,6 +41,8 @@ import {
 } from '@/lib/searchfilters.logic';
 import { font, KINDS, type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
+import { type Found, whereFound } from '@/lib/searchwhere.logic';
+import { tableWords } from '@/lib/tables.logic';
 
 const PLURAL: Record<ThoughtKind, string> = {
   text: 'Notes',
@@ -105,6 +108,7 @@ export default function SearchScreen() {
 
   const current: SavedSearch = { q, ...filters };
   const isSaved = isSavedSearch(saved, current);
+  const savedOn = saved.map((x) => isSavedSearch([{ ...x }], current));
   const toggleSave = () => {
     const next = toggleSaved(saved, current);
     setSaved(next);
@@ -184,6 +188,7 @@ export default function SearchScreen() {
   }, [all]);
 
   const shown = all.filter((h) => !kind || h.kind === kind);
+  const foundFor = useFoundIn(db, shown.map((t) => t.id).join(','), q);
   const groups = q && brain ? brain.groups.filter((g) => g.name.toLowerCase().includes(q.toLowerCase())).slice(0, 2) : [];
   useSelectableList(useMemo(() => shown.map((t) => t.id), [shown]));
   const dateName = dateLabel(filters.from, filters.to);
@@ -254,6 +259,23 @@ export default function SearchScreen() {
         {hasAnyFilter(filters) ? <Pill label="Clear filters" onPress={() => setFilters(NO_FILTERS)} /> : null}
       </ScrollView>
 
+      {active && saved.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.row}>
+          <Text style={[type.meta, { color: c.soft, alignSelf: 'center' }]}>Saved</Text>
+          {saved.map((x, i) => (
+            <Pill
+              key={`${i}:${savedLabel(x)}`}
+              label={savedLabel(x)}
+              icon="bookmark"
+              selected={savedOn[i]}
+              onPress={() => {
+                setQuery(x.q);
+                setFilters({ ...NO_FILTERS, ...x });
+              }}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
       {active ? (
         <View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.kinds}>
@@ -345,6 +367,7 @@ export default function SearchScreen() {
             thought={item}
             size="small"
             query={q}
+            found={foundFor(item)}
             sub={merged?.byMeaning.has(item.id) ? `Similar meaning. ${brain ? placement(brain, item) : ''}`.trim() : brain ? placement(brain, item) : undefined}
             divider={index < shown.length - 1}
             onPress={() => {
@@ -371,6 +394,27 @@ export default function SearchScreen() {
       <ActionSheet visible={menu !== null} title={sheetTitle} options={sheet} onClose={() => setMenu(null)} />
     </View>
   );
+}
+
+/** Picture words and English versions of the hits, so each row can say where its words were found. */
+function useFoundIn(db: Db, shownKey: string, q: string): (t: Thought) => Found | null {
+  const [extras, setExtras] = useState<Awaited<ReturnType<typeof repo.imageTextFor>>>(new Map());
+  useEffect(() => {
+    let live = true;
+    const ids = shownKey ? shownKey.split(',') : [];
+    void repo.imageTextFor(db, ids.slice(0, 300)).then((m) => {
+      if (live) setExtras(m);
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, shownKey]);
+  return (t) => {
+    if (!q) return null;
+    const x = extras.get(t.id);
+    const f = whereFound({ ...t, seen_text: x?.seen ?? null, en_title: x?.en_title ?? null, en_body: x?.en_body ?? null, table_text: tableWords(t.tables) }, q);
+    return f && f.where !== 'title' ? f : null;
+  };
 }
 
 const styles = StyleSheet.create({
