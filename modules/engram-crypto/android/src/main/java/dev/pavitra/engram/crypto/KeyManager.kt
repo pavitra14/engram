@@ -160,7 +160,7 @@ object KeyManager {
     val client = Blockstore.getClient(context)
     val request = RetrieveBytesRequest.Builder().setKeys(listOf(BLOCKSTORE_KEY)).build()
     val response = Tasks.await(client.retrieveBytes(request), WAIT_SECONDS, TimeUnit.SECONDS)
-    return response.bytesByKey[BLOCKSTORE_KEY]?.bytes
+    return response.blockstoreDataMap[BLOCKSTORE_KEY]?.bytes
   }
 
   private fun storeBlockstore(context: Context, key: ByteArray): Boolean = try {
