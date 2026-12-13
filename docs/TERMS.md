@@ -61,6 +61,10 @@ We may update these terms. The date at the top shows the latest version, and its
 
 You can stop using Engram at any time by uninstalling it and, if you have one, deleting your Engram Cloud account. Sections 3, 7 and 8 continue to apply after that.
 
-## 10. Contact
+## 10. Governing law
+
+These terms, and any dispute about Engram, Engram Cloud or engrm.app, are governed by the laws of India, without regard to its rules on conflict of laws. The courts at Jabalpur, Madhya Pradesh, India have jurisdiction over any dispute. If you use Engram as a consumer, this does not take away the protection of the mandatory laws of the country where you live, or your right to bring a claim in its courts.
+
+## 11. Contact
 
 Questions about these terms: email [contact@engrm.app](mailto:contact@engrm.app) or open an issue at [github.com/pavitra14/engram/issues](https://github.com/pavitra14/engram/issues).
