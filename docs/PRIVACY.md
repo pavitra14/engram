@@ -137,6 +137,10 @@ Engram is not directed at children. If you are under the age at which your local
 
 When the app changes what it does with information, this page changes first. The date at the top shows the latest version, and its history is kept in this repository. Any new upload of your content will need your agreement in the app before it starts. We will never add an id, a record of individual actions, or anything you wrote to usage counts. If we add a new count, we will list it here and in METRICS.md before the version that sends it.
 
+## Governing law
+
+This policy is governed by the laws of India, as set out in the Governing law section of the [Terms of Use](https://engrm.app/terms#law). Nothing in it takes away rights that the data protection law of the place where you live gives you.
+
 ## Contact
 
 Email [contact@engrm.app](mailto:contact@engrm.app), or open an issue at [github.com/pavitra14/engram/issues](https://github.com/pavitra14/engram/issues) (please leave personal details out of public issues).

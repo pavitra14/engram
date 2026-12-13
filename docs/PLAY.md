@@ -22,7 +22,7 @@ _Written 17 Nov 2026. F-Droid was considered and dropped (D52): the code is all 
 2. **Add four GitHub secrets** (Settings, Secrets and variables, Actions): `ENGRAM_KEYSTORE_BASE64` (the base64 output), `ENGRAM_KEYSTORE_PASSWORD`, `ENGRAM_KEY_ALIAS` (`engram`), `ENGRAM_KEY_PASSWORD`.
 3. **Choose the signing arrangement** in Play Console when you create the app. Default: Play App Signing, with this key as the upload key; GitHub builds are then signed by a different key from the Play ones, so a person cannot update from one to the other. To share one signature, upload this key as the app signing key at creation (it cannot be changed later).
 4. **Play Console account.** A personal account created after 13 Nov 2023 must run a closed test with 12 or more testers, opted in for 14 continuous days, before applying for production. Testers must install from Play, not from GitHub.
-5. Add the **governing law** to the Privacy Policy and Terms (here and in `engram-web`).
+5. ~~Add the **governing law** to the Privacy Policy and Terms (here and in `engram-web`).~~ Done 13 Dec 2026: laws of India, courts at Jabalpur, chosen by the owner.
 6. **Register the package and signing fingerprint** in the Android Developer Console, which also covers Google's developer verification of sideloaded apps (enforced from 30 Sep 2026 in Brazil, Indonesia, Singapore and Thailand; global in 2027).
 
 ## Uploading from CI (6 Dec 2026)
