@@ -1,6 +1,6 @@
 # Terms of Use
 
-_Effective 17 November 2026. Applies to Engram for Android, version 0.7 and later._
+_Effective 13 December 2026. Applies to Engram for Android, version 0.7 and later._
 
 > The published version is at **[https://engrm.app/terms](https://engrm.app/terms)**, which also covers the website. Keep the two in step: the page's source is `app/terms/page.tsx` in [pavitra14/engram-web](https://github.com/pavitra14/engram-web).
 
@@ -15,7 +15,7 @@ Engram is a note-taking app that stores your notes on your phone. Engram Cloud i
 Engram is in beta (version 0.x). It may have bugs, features may change or be removed, and it may lose data.
 
 - **Keep your own backups.** Use Settings, Back up, and keep the file somewhere safe. We are not responsible for data you lose without one.
-- Builds are distributed from the project's GitHub Releases page and are signed with a development key. Install Engram only from there.
+- Builds are distributed through Google Play and the project's GitHub Releases page. Install Engram only from one of these.
 - Moving to a new build may sometimes need a backup, a reinstall and a restore. The release notes will say so.
 
 ## 3. Your content
@@ -45,7 +45,7 @@ Some optional features use other services: language models downloaded from Huggi
 
 ## 6. The app and its code
 
-You may install Engram from the official GitHub Releases page and use it for your own personal purposes. The source code is published so anyone can read how Engram works, but it is **not open source**: all rights are reserved, as set out in the [LICENSE](../LICENSE) file. Without written permission you may not copy, modify, redistribute or reuse the code or the app, or use the name "Engram" or its logo.
+You may install Engram from Google Play or the official GitHub Releases page and use it for your own personal purposes. The source code is published so anyone can read how Engram works, but it is **not open source**: all rights are reserved, as set out in the [LICENSE](../LICENSE) file. Without written permission you may not copy, modify, redistribute or reuse the code or the app, or use the name "Engram" or its logo.
 
 ## 7. No warranty
 
