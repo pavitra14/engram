@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Effective 25 November 2026, updated 12 December 2026 for version 0.14 (encryption on the phone and the Google account backup). Applies to Engram for Android, version 0.8 and later._
+_Effective 13 December 2026, updated for version 0.14 and later (encryption on the phone and the Google account backup). Applies to Engram for Android, version 0.8 and later._
 
 > The published version is at **[https://engrm.app/privacy](https://engrm.app/privacy)**, which also covers the website. Keep the two in step: the page's source is `app/privacy/page.tsx` in [pavitra14/engram-web](https://github.com/pavitra14/engram-web).
 
@@ -11,7 +11,7 @@ Engram is a note-taking app made by its developer, pavitra14 on GitHub ("we"). T
 - Engram has no advertising and no tracking. It never gives you, your phone or your install an id, never records what you do moment by moment, and never builds a profile of you. We do not sell, rent or share your information.
 - **Usage counts are your choice.** When you first open Engram, it asks whether you'd like to send an anonymous daily count of which features you used. Nothing is counted unless you say yes, it never includes your notes, and you can change your answer any time in Settings.
 - Everything you capture is stored in the app's private storage on your phone, and from version 0.14 it is encrypted there.
-- **Android's backup to your Google account is your choice.** From 0.14, Android may keep an encrypted copy of your words, tags, links and settings in your Google account, only when that backup is end-to-end encrypted with your screen lock. You can turn it off in Settings.
+- **Android's backup to your Google account is on unless you turn it off.** From 0.14, Android may keep a copy of your notes' words, tags, links and settings in your Google account, encrypted with your phone's key, and only when Android's own backup is end-to-end encrypted with your screen lock. Photos, recordings and files are not included. You can turn it off in Settings.
 - You need no account. Without one, none of your notes, recordings, photos or files leave the phone.
 - **Hearing about new versions is your choice too.** Engram asks whether it may check once a day for a newer version. The check carries nothing of yours, and you can change your answer in Settings.
 - The app makes a few network requests that carry none of your content. They are listed below.
@@ -19,7 +19,7 @@ Engram is a note-taking app made by its developer, pavitra14 on GitHub ("we"). T
 
 ## What stays on your phone
 
-Everything you put into Engram is stored in its private storage on your device: notes and their formatting, voice recordings and transcripts, photos, videos and files you attach, to-dos and reminders, tags and links, and your settings. The app also makes these from your notes on the phone, and they are never uploaded:
+Everything you put into Engram is stored in its private storage on your device: notes and their formatting, voice recordings and transcripts, photos, videos and files you attach, to-dos and reminders, tags and links, and your settings. The app also makes these from your notes on the phone. The meaning vectors and the search index never leave it. The links between notes, English translations and text read from pictures leave it only inside the encrypted Google account backup described below:
 
 - links and groups between notes;
 - "meaning" vectors used to link notes with similar meaning;
@@ -27,11 +27,19 @@ Everything you put into Engram is stored in its private storage on your device: 
 - text read from your photos and screenshots;
 - the search index.
 
-**Encryption on the phone.** From version 0.14, the database is encrypted with SQLCipher and your photos, recordings, files and the widgets' data with Tink (AES-GCM). The key is protected by Android's secure hardware (the Keystore). A copy of the key is kept in your Google account's Block Store, which Google end-to-end encrypts with your screen lock where the phone supports it, so that a new phone signed in to your account can open your notes. Engram never sees or sends the key anywhere else. Pictures placed inside a note's text are not encrypted yet.
+**Encryption on the phone.** From version 0.14, Engram encrypts what it stores. The database that holds your notes is encrypted with SQLCipher, and your photos, recordings, attached files and the widgets' data are encrypted with AES-GCM (using Google's Tink library). The key is made on your phone and protected by Android's secure hardware (the Keystore, and StrongBox where the phone has it). There is no password to remember.
 
-**Backups** are files you create and send where you choose (for example, to your own cloud drive). Once you send a backup somewhere, that service's own privacy terms apply to it. Backup files you export are not encrypted by Engram, so that you can open them anywhere.
+So that a new phone can open your notes, a copy of the key is kept in your Google account's Block Store. Engram lets Block Store send it to the cloud only when Google can end-to-end encrypt it with your screen lock. Without a screen lock, the copy stays on the phone, for a direct phone-to-phone transfer. Engram never sends the key anywhere else, and we never see it.
 
-**Android's backup to your Google account.** From version 0.14, Engram lets Android back up one file to your Google account: a copy of your words, tags, links, notebooks and settings, encrypted with your phone's key. Android sends it only when its backup is end-to-end encrypted with your screen lock, so neither Google nor we can read it. Photos, recordings and files are not included. When you set up a new phone, or a phone-to-phone transfer copies your apps, Engram reads this copy back in. A direct phone-to-phone transfer also copies the encrypted database and your files from one phone to the other. You can turn this off in Settings, Your data, "Back up to your Google account", which deletes the copy from the phone; Google removes it from your account at the next backup.
+What is not encrypted yet: pictures placed inside a note's text, which the editor reads directly, and backup files you export (see below). Encryption protects the files if someone copies them off the phone. Anyone who can use your unlocked phone can still open Engram, so use the app lock if that matters to you.
+
+**Backups you make** are files you create and send where you choose, for example to your own cloud drive, including the weekly backup to a folder. They are not encrypted by Engram, so you can open them anywhere. Once you send a backup somewhere, that service's own privacy terms apply to it.
+
+**Android's backup to your Google account.** From version 0.14, Engram lets Android back up one file to your Google account. It holds the words and formatting of your notes (the trash included), to-dos and reminders, tags, links, notebooks, words read from your pictures, English translations, and your portable settings. The app lock setting is not included. The file is encrypted with your phone's key, and Android sends it only when its backup is end-to-end encrypted with your screen lock (on Android 11 and older, only when the backup is encrypted on the phone), so neither Google nor we can read it. Photos, recordings, files, meaning vectors and the search index are not included. Engram updates the file when you leave the app after a change, at most every ten minutes. If your notes grow past 24 MB, the last copy that fit is kept and Settings tells you.
+
+When you set up a new phone signed in to the same Google account, Engram reads this copy back in. A direct phone-to-phone transfer, by cable or Wi-Fi, also copies the encrypted database and your files from one phone to the other.
+
+To stop it, turn off Settings, Your data, "Back up to your Google account". That deletes the file from the phone, and Google drops it from your account at the next backup. Delete everything in Settings also replaces the file at once with an empty one.
 
 **Uninstalling** Engram deletes everything it stored on the phone. The copy in your Google account stays until Google's own backup expires it or you delete it in your Google account.
 
@@ -122,7 +130,7 @@ Engram is not directed at children. If you are under the age at which your local
 
 - **See and export your data:** Settings, Back up, or export as Markdown.
 - **Correct it:** edit any note in the app.
-- **Delete it:** delete notes (they go to the trash for 30 days, then are removed), empty the trash, or uninstall the app. With Engram Cloud, sign out or delete your account in Settings.
+- **Delete it:** delete notes (they go to the trash for 30 days, then are removed), empty the trash, use Delete everything in Settings (which also empties the Google account copy), or uninstall the app. With Engram Cloud, sign out or delete your account in Settings.
 - **Ask us:** depending on where you live, you may have the right to access, correct or erase personal information we hold, or to complain to a data protection authority. The only personal information we can hold is an Engram Cloud account. To make a request, email [contact@engrm.app](mailto:contact@engrm.app).
 
 ## Changes to this policy
