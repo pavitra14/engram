@@ -11,8 +11,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import type { Db } from '@/db/db';
 import * as repo from '@/db/repo';
 
-import { cipher } from './crypto';
+import { cipher, isEncryptedFile } from './crypto';
 import { MEDIA_SEALED_KEY, mediaNameOf } from './crypto.logic';
+import { ownPictures } from './pictures.logic';
 
 const mediaFolder = () => new Directory(Paths.document, 'media').uri;
 
@@ -121,6 +122,21 @@ export async function sealOldMedia(db: Db, onProgress?: (done: number, total: nu
     sweeping = false;
   }
   return sealed;
+}
+
+/** How many pictures inside notes' text are on the phone unencrypted, for Settings (#65). They stay plain (D73). */
+export async function plainBodyPictures(db: Db): Promise<number> {
+  const seen = new Set<string>();
+  for (const html of await repo.bodiesWithPictures(db)) for (const src of ownPictures(html)) seen.add(src);
+  let n = 0;
+  for (const src of seen) {
+    try {
+      if (new File(src).exists && !isEncryptedFile(src)) n += 1;
+    } catch {
+      // A picture that can't be looked at isn't counted.
+    }
+  }
+  return n;
 }
 
 /** How many of a note's files are encrypted, for Settings. */

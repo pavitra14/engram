@@ -44,7 +44,25 @@ import { matchSlash, menuListHeight, occurrencesBefore, replaceSlashInHtml, slas
 import { addColumn, addRow, deleteColumn, deleteRow, extractMarkdownTables, newTable, parseCsv, parseTables, setCell, stringifyTables, tableToMarkdown, tablesToText } from '../src/lib/tables.logic';
 import { addDays, CARRIED_HEADING, dailyHeading, dailyHtml, dailyKey, dailyTitle, dayOf, dayStart, htmlText, isDay, unticked } from '../src/lib/daily.logic';
 import { changeSummary, MAX_VERSIONS, thinVersions, tokens, versionText, wordDiff } from '../src/lib/history.logic';
-import { databasePlan, KEY_WAIT_LAUNCHES, mayMakeKey, mediaNameOf, plainSizeFromSealed, sameCounts, sealProgress, SQLITE_HEADER, tablesToCompare, unreadableFolder, wrongKey } from '../src/lib/crypto.logic';
+import {
+  databasePlan,
+  databaseState,
+  ENCRYPT_TRIES,
+  encryptionSummary,
+  formatTries,
+  KEY_WAIT_LAUNCHES,
+  keyNotThereYet,
+  mayMakeKey,
+  mediaNameOf,
+  parseTries,
+  plainSizeFromSealed,
+  sameCounts,
+  sealProgress,
+  SQLITE_HEADER,
+  tablesToCompare,
+  unreadableFolder,
+  wrongKey,
+} from '../src/lib/crypto.logic';
 import { notionId, notionSummary, placePictures, planNotion, resolvePath, titleFromPath } from '../src/lib/notion.logic';
 import { queryWords, snippet, whereFound } from '../src/lib/searchwhere.logic';
 import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures, pictureName } from '../src/lib/pictures.logic';
@@ -1576,6 +1594,33 @@ async function cryptoChecks(): Promise<void> {
   assert.equal(mayMakeKey('encrypt', { snapshotWaiting: true, waited: KEY_WAIT_LAUNCHES - 1 }), false);
   assert.equal(mayMakeKey('fresh', { snapshotWaiting: true, waited: KEY_WAIT_LAUNCHES }), true, 'gives up waiting after a few launches');
   assert.equal(mayMakeKey('encrypted', { snapshotWaiting: false, waited: 0 }), false);
+  // An encrypted database with no key here waits for Block Store as long as a snapshot does (#64).
+  assert.equal(mayMakeKey('encrypted', { snapshotWaiting: false, waited: KEY_WAIT_LAUNCHES - 1 }), false);
+  assert.equal(mayMakeKey('encrypted', { snapshotWaiting: false, waited: KEY_WAIT_LAUNCHES }), true);
+  assert.equal(keyNotThereYet('java.lang.IllegalStateException: Block Store has no key for this phone yet'), true);
+  assert.equal(keyNotThereYet('Block Store is not reachable and this phone has no key yet'), false, "can't be reached is not the same as empty");
+  // Failed tries to encrypt the database count only on the version they were made on (#66).
+  assert.deepEqual(parseTries(null, '0.16.0'), { count: 0, version: '0.16.0', error: '' });
+  assert.equal(parseTries('3', '0.16.0').count, 0, 'the old bare count starts afresh after the update');
+  const tries = formatTries({ count: 2, version: '0.16.0', error: 'the encrypted copy is missing rows' });
+  assert.deepEqual(parseTries(tries, '0.16.0'), { count: 2, version: '0.16.0', error: 'the encrypted copy is missing rows' });
+  assert.equal(parseTries(tries, '0.16.1').count, 0, 'a new version tries again');
+  assert.equal(parseTries('{not json', '0.16.0').count, 0);
+  assert.equal(ENCRYPT_TRIES, 3);
+  // Settings tells the truth about where the database stands (#66) and about pictures inside notes (#65).
+  assert.equal(databaseState({ available: false, key: false, gaveUp: false, noKey: false }), 'unavailable');
+  assert.equal(databaseState({ available: true, key: true, gaveUp: false, noKey: false }), 'encrypted');
+  assert.equal(databaseState({ available: true, key: false, gaveUp: true, noKey: false }), 'gaveUp');
+  assert.equal(databaseState({ available: true, key: false, gaveUp: false, noKey: true }), 'waiting');
+  assert.equal(databaseState({ available: true, key: false, gaveUp: false, noKey: false }), 'pending');
+  assert.ok(!/next time/i.test(encryptionSummary('gaveUp', 0)), 'never promises a try it will not make');
+  assert.ok(/couldn't encrypt/i.test(encryptionSummary('gaveUp', 0)));
+  assert.ok(/next time Engram starts/.test(encryptionSummary('pending', 0)));
+  assert.ok(/waiting/.test(encryptionSummary('waiting', 0)));
+  assert.ok(!/not encrypted yet/.test(encryptionSummary('encrypted', 0)));
+  assert.ok(encryptionSummary('encrypted', 1).endsWith('1 picture placed inside a note is not encrypted yet.'));
+  assert.ok(encryptionSummary('encrypted', 4).endsWith('4 pictures placed inside notes are not encrypted yet.'));
+  assert.ok(!/photos, recordings/.test(encryptionSummary('encrypted', 4)), 'does not claim every photo is encrypted');
   // The line under "Leave Engram?" (#61): short, calm, and personal only when it's true.
   assert.ok(EXIT_LINES.length >= 4);
   for (const line of [...EXIT_LINES, savedTodayLine(1)!, savedTodayLine(12)!]) {
@@ -1596,7 +1641,7 @@ async function cryptoChecks(): Promise<void> {
   for (const [plain, sealed] of [[0, 60], [1, 61], [4040, 4100], [4041, 4117], [8121, 8213], [1_000_003, 1_003_983]]) {
     assert.equal(plainSizeFromSealed(sealed), plain, `plain size of ${sealed}`);
   }
-  assert.equal(sealProgress(3, 3), 'All photos, recordings and files are encrypted.');
+  assert.equal(sealProgress(3, 3), 'All attached photos, recordings and files are encrypted.');
   assert.equal(sealProgress(1, 4), 'Encrypting photos, recordings and files: 1 of 4.');
   assert.match(unreadableFolder(Date.UTC(2026, 11, 12, 10, 5, 7)), /^unreadable\/2026-12-12-10-05-07$/);
 
@@ -1607,6 +1652,8 @@ async function cryptoChecks(): Promise<void> {
   await repo.insertThought(db, { kind: 'image', body: '', media_path: `${dir}shared.jpg` });
   await repo.insertThought(db, { kind: 'text', body: 'x', body_html: `<p>x</p><img src="${dir}shared.jpg" width="10" height="10">` });
   assert.deepEqual(await repo.mediaPaths(db), [`${dir}own.jpg`]);
+  // Pictures inside notes are found for Settings to count (#65).
+  assert.deepEqual(await repo.bodiesWithPictures(db), [`<p>x</p><img src="${dir}shared.jpg" width="10" height="10">`]);
 }
 
 async function historyChecks(): Promise<void> {

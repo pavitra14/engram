@@ -36,6 +36,7 @@ import { count as countUse, M, previewUsage, readUsageAnswer, setUsage, type Usa
 import { describe } from '@/lib/usage.logic';
 import { checkForUpdate, lastChecked, readUpdatesAnswer, setUpdates, startUpdate, type UpdatesAnswer, updateChannel, useAvailableUpdate } from '@/lib/updates';
 import { relativeTime } from '@/lib/text';
+import { ENCRYPT_TRIES } from '@/lib/crypto.logic';
 import { useEncryption } from '@/lib/useEncryption';
 import { restorePointStatus, type RestorePointStatus, setRestorePoint } from '@/lib/restorePoint';
 import { restorePointSummary } from '@/lib/restorePoint.logic';
@@ -87,7 +88,7 @@ async function packInstalled(locale: string): Promise<boolean | null> {
 }
 
 const ENCRYPTION_ABOUT =
-  "Engram keeps your notes, photos, recordings and the widget data encrypted, so someone who copies the app's files off the phone can't read them. The key is made on this phone and protected by its secure hardware. A copy goes to your Google account, end-to-end encrypted, only when the phone has a screen lock, so a new phone signed in to the same account can open your backup. There is no password to remember. Pictures inside a note's text stay as they are, because the editor reads them directly.";
+  "Engram keeps your notes, photos, recordings and the widget data encrypted, so someone who copies the app's files off the phone can't read them. The key is made on this phone and protected by its secure hardware. A copy goes to your Google account, end-to-end encrypted, only when the phone has a screen lock, so a new phone signed in to the same account can open your backup. There is no password to remember. Pictures placed inside a note's text are not encrypted yet, because the editor reads them directly. Photos attached to a note are.";
 
 export default function SettingsScreen() {
   const db = useDb();
@@ -798,12 +799,24 @@ export default function SettingsScreen() {
                   <Row
                     title={encryption.state.database ? 'Notes are encrypted on this phone' : 'Encryption on this phone'}
                     sub={encryption.busy ? `Encrypting photos, recordings and files: ${encryption.state.done} of ${encryption.state.total}.` : encryption.summary}
-                    action={encryption.state.available && encryption.state.done < encryption.state.total && !encryption.busy ? 'Encrypt now' : 'About'}
+                    action={encryption.state.database && encryption.state.done < encryption.state.total && !encryption.busy ? 'Encrypt now' : 'About'}
                     onPress={() => {
-                      if (encryption.state.available && encryption.state.done < encryption.state.total && !encryption.busy) void encryption.sealNow();
+                      if (encryption.state.database && encryption.state.done < encryption.state.total && !encryption.busy) void encryption.sealNow();
                       else Alert.alert('Encryption on this phone', ENCRYPTION_ABOUT);
                     }}
                   />
+                  {encryption.state.status === 'gaveUp' ? (
+                    <Row
+                      title="Try encrypting again"
+                      sub={
+                        encryption.state.retryAsked
+                          ? 'Engram will try again the next time it starts. Close Engram from your recent apps and open it again.'
+                          : `Encrypting your notes failed ${ENCRYPT_TRIES} times on this version.${encryption.lastError ? ` The last error was: ${encryption.lastError}` : ''}`
+                      }
+                      action={encryption.state.retryAsked ? 'About' : 'Try again'}
+                      onPress={encryption.state.retryAsked ? () => Alert.alert('Encryption on this phone', ENCRYPTION_ABOUT) : encryption.tryAgain}
+                    />
+                  ) : null}
                   {encryption.state.unreadable ? (
                     <Row
                       title="Remove notes this phone can't open"
