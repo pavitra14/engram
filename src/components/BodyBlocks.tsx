@@ -42,8 +42,8 @@ export function useBodyBlocks({
           : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
       const a = picked.canceled ? null : picked.assets[0];
       if (!a) return;
-      // A picture in the body stays plain: the editor reads it straight from its path.
-      const uri = await importMedia(a.uri, a.mimeType ?? 'image/jpeg', 'jpg', a.fileName ?? undefined, { plain: true });
+      // Kept encrypted like any of the note's files (#65); the editor reads it through the app's provider.
+      const uri = await importMedia(a.uri, a.mimeType ?? 'image/jpeg', 'jpg', a.fileName ?? undefined);
       const size = fitPicture(a.width, a.height);
       editor.current?.insertImage(uri, size.width, size.height);
       onPicture?.(uri);

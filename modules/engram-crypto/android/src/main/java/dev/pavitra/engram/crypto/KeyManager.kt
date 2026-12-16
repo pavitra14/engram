@@ -59,9 +59,10 @@ object KeyManager {
    * The master key, found or made. Safe to call from any thread but the main one (Block
    * Store waits on a Task).
    *
-   * `allowNew` says there is nothing encrypted yet on this phone. Without it, a phone with
-   * no key of its own whose Block Store can't be reached right now gets an error rather than
-   * a new key, because a new key could never open what the old one encrypted.
+   * `allowNew` says there is nothing encrypted yet on this phone and no old phone's snapshot
+   * is waiting. Without it, a phone with no key of its own gets an error rather than a new
+   * key when Block Store can't be reached or has no key yet, because a new key could never
+   * open what the old one encrypted.
    */
   fun master(context: Context, allowNew: Boolean = false): ByteArray {
     master?.let { return it }
@@ -116,7 +117,14 @@ object KeyManager {
       return cloudKey
     }
 
-    if (fromCloud == null && !allowNew) throw IllegalStateException("Block Store is not reachable and this phone has no key yet")
+    // Without `allowNew`, no key is made, whether Block Store couldn't be read or answered
+    // with no key (#64). On a new phone Block Store can answer empty for a while after setup,
+    // before Google has put the old phone's key back; a key made then could never open the
+    // old phone's snapshot, and storing it would take the old key's place.
+    if (!allowNew) {
+      if (fromCloud == null) throw IllegalStateException("Block Store is not reachable and this phone has no key yet")
+      throw IllegalStateException("Block Store has no key for this phone yet")
+    }
     val made = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
     // Write the new key to Block Store only when it was read and found empty. If the read
     // failed, the cloud may still hold the key of an older phone, and overwriting it would

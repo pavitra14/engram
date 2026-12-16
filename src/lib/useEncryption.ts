@@ -7,30 +7,45 @@ import { Directory, Paths } from 'expo-file-system';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Db } from '@/db/db';
-import { databaseEncrypted } from '@/db/encrypt';
+import { databaseEncrypted, databaseStatus, lastEncryptError, tryEncryptingAgain } from '@/db/encrypt';
 
 import { canEncrypt } from './crypto';
-import { sealProgress } from './crypto.logic';
-import { sealCounts, sealOldMedia } from './media';
+import { type DatabaseState, encryptionSummary, sealProgress } from './crypto.logic';
+import { plainBodyPictures, sealCounts, sealOldMedia } from './media';
 
 export type EncryptionState = {
   available: boolean;
   database: boolean;
+  /** Where the database stands on this launch (#66). */
+  status: DatabaseState;
   done: number;
   total: number;
+  /** Pictures inside notes' text, which stay unencrypted (#65). */
+  bodyPictures: number;
   unreadable: boolean;
+  /** True once the person asked for another try; it happens on the next start. */
+  retryAsked: boolean;
 };
 
 const unreadableDir = () => new Directory(Paths.document, 'unreadable');
 
 export function useEncryption(db: Db, version: number) {
-  const [state, setState] = useState<EncryptionState>({ available: canEncrypt(), database: databaseEncrypted(), done: 0, total: 0, unreadable: false });
+  const [state, setState] = useState<EncryptionState>({
+    available: canEncrypt(),
+    database: databaseEncrypted(),
+    status: databaseStatus(),
+    done: 0,
+    total: 0,
+    bodyPictures: 0,
+    unreadable: false,
+    retryAsked: false,
+  });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void sealCounts(db).then(({ done, total }) => {
-      if (live) setState((s) => ({ ...s, done, total, unreadable: unreadableDir().exists }));
+    void Promise.all([sealCounts(db), plainBodyPictures(db)]).then(([{ done, total }, bodyPictures]) => {
+      if (live) setState((s) => ({ ...s, done, total, bodyPictures, unreadable: unreadableDir().exists }));
     });
     return () => {
       live = false;
@@ -54,9 +69,15 @@ export function useEncryption(db: Db, version: number) {
     setState((s) => ({ ...s, unreadable: false }));
   }, []);
 
-  const summary = !state.available
-    ? "Not in this build. Your notes are protected by the phone's own encryption."
-    : `${state.database ? 'Your notes, photos and recordings are stored encrypted. The key is kept by this phone and in your Google account, so a new phone can open your backup.' : 'Your notes will be encrypted the next time Engram starts.'} ${sealProgress(state.done, state.total)}`;
+  /** Lets the next start try to encrypt the database again, after it gave up (#66). */
+  const tryAgain = useCallback(() => {
+    tryEncryptingAgain();
+    setState((s) => ({ ...s, retryAsked: true }));
+  }, []);
 
-  return { state, busy, summary, sealNow, removeUnreadable };
+  const status: DatabaseState = state.retryAsked && state.status === 'gaveUp' ? 'pending' : state.status;
+  const files = state.available && status === 'encrypted' ? ` ${sealProgress(state.done, state.total)}` : '';
+  const summary = `${encryptionSummary(status, state.bodyPictures)}${files}`;
+
+  return { state, busy, summary, sealNow, removeUnreadable, tryAgain, lastError: lastEncryptError() };
 }
