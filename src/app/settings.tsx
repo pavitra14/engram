@@ -88,7 +88,7 @@ async function packInstalled(locale: string): Promise<boolean | null> {
 }
 
 const ENCRYPTION_ABOUT =
-  "Engram keeps your notes, photos, recordings and the widget data encrypted, so someone who copies the app's files off the phone can't read them. The key is made on this phone and protected by its secure hardware. A copy goes to your Google account, end-to-end encrypted, only when the phone has a screen lock, so a new phone signed in to the same account can open your backup. There is no password to remember. Pictures placed inside a note's text are not encrypted yet, because the editor reads them directly. Photos attached to a note are.";
+  "Engram keeps your notes, photos, recordings and the widget data encrypted, so someone who copies the app's files off the phone can't read them. The key is made on this phone and protected by its secure hardware. A copy goes to your Google account, end-to-end encrypted, only when the phone has a screen lock, so a new phone signed in to the same account can open your backup. There is no password to remember. Pictures placed inside a note's text before version 0.16 are not encrypted yet; ones placed since are.";
 
 export default function SettingsScreen() {
   const db = useDb();

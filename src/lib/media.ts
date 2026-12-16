@@ -88,8 +88,8 @@ let sweeping = false;
 
 /**
  * Encrypts the files saved before 0.14, one at a time, after the app has drawn. Only a
- * note's own file (its `media_path`) is encrypted: pictures inside a note's body are read
- * by the editor straight from their path, so they stay as they are. Resumable: each file
+ * note's own file (its `media_path`) is encrypted here. Pictures placed inside a note's body
+ * from 0.16 on are encrypted as they are added (#65); older ones stay plain for now. Resumable: each file
  * is checked before it replaces the plain one, and the count of done notes is kept.
  * Returns how many files it encrypted.
  */
@@ -124,7 +124,7 @@ export async function sealOldMedia(db: Db, onProgress?: (done: number, total: nu
   return sealed;
 }
 
-/** How many pictures inside notes' text are on the phone unencrypted, for Settings (#65). They stay plain (D73). */
+/** How many pictures inside notes' text are on the phone unencrypted, for Settings (#65): those placed before 0.16. */
 export async function plainBodyPictures(db: Db): Promise<number> {
   const seen = new Set<string>();
   for (const html of await repo.bodiesWithPictures(db)) for (const src of ownPictures(html)) seen.add(src);

@@ -65,7 +65,7 @@ import {
 } from '../src/lib/crypto.logic';
 import { notionId, notionSummary, placePictures, planNotion, resolvePath, titleFromPath } from '../src/lib/notion.logic';
 import { queryWords, snippet, whereFound } from '../src/lib/searchwhere.logic';
-import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures, pictureName } from '../src/lib/pictures.logic';
+import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures, pictureName, showPictures } from '../src/lib/pictures.logic';
 import { decodeSafely, isPlainName, safeFileName } from '../src/lib/names.logic';
 import { EXIT_LINES, exitLine, savedToday, savedTodayLine } from '../src/lib/exitPrompt.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
@@ -1497,6 +1497,13 @@ async function editorChecks(): Promise<void> {
   assert.deepEqual(ownPictures(html), ['file:///data/files/media/x%201.jpg']);
   assert.equal(bodyPictureKey('file:///data/files/media/x%201.jpg'), 'media/body/x 1.jpg');
   assert.ok(movePictures(html, new Map([['file:///data/files/media/x%201.jpg', 'file:///new/media/x.jpg']])).includes('src="file:///new/media/x.jpg" width'));
+  // The editor is shown Engram's own pictures through the provider, and the note keeps the file's address (#65).
+  const shownPics = showPictures(html, (src) => src.replace('file:///data/files/media/', 'content://dev.pavitra.engram.media/'));
+  assert.equal(bodyPictures(shownPics.html).filter((s) => s.startsWith('content://')).length, 1);
+  assert.ok(shownPics.html.includes('src="https://e.com/y.png"'));
+  assert.equal(movePictures(shownPics.html, shownPics.back), html);
+  assert.equal(showPictures(html, (src) => src).html, html);
+  assert.equal(showPictures(html, (src) => src).back.size, 0);
   assert.deepEqual(fitPicture(1000, 500), { width: 320, height: 160 });
   assert.deepEqual(fitPicture(100, 50), { width: 100, height: 50 });
   await repo.insertThought(db, { id: 'pic', kind: 'text', title: null, body: 'x', body_html: html });
@@ -1618,8 +1625,8 @@ async function cryptoChecks(): Promise<void> {
   assert.ok(/next time Engram starts/.test(encryptionSummary('pending', 0)));
   assert.ok(/waiting/.test(encryptionSummary('waiting', 0)));
   assert.ok(!/not encrypted yet/.test(encryptionSummary('encrypted', 0)));
-  assert.ok(encryptionSummary('encrypted', 1).endsWith('1 picture placed inside a note is not encrypted yet.'));
-  assert.ok(encryptionSummary('encrypted', 4).endsWith('4 pictures placed inside notes are not encrypted yet.'));
+  assert.ok(encryptionSummary('encrypted', 1).endsWith('1 picture placed inside a note before version 0.16 is not encrypted yet.'));
+  assert.ok(encryptionSummary('encrypted', 4).endsWith('4 pictures placed inside notes before version 0.16 are not encrypted yet.'));
   assert.ok(!/photos, recordings/.test(encryptionSummary('encrypted', 4)), 'does not claim every photo is encrypted');
   // The line under "Leave Engram?" (#61): short, calm, and personal only when it's true.
   assert.ok(EXIT_LINES.length >= 4);

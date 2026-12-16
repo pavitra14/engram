@@ -121,17 +121,17 @@ export function databaseState({ available, key, gaveUp, noKey }: { available: bo
 
 /**
  * What Settings says about encryption. True to the phone: pictures placed inside a note's
- * text are stored plain (D73), so it never says every picture is encrypted (#65).
+ * text before 0.16 are still stored plain (#65), so it says how many while there are any.
  */
 export function encryptionSummary(state: DatabaseState, bodyPictures: number): string {
   if (state === 'unavailable') return "Not in this build. Your notes are protected by the phone's own encryption.";
   const pictures =
     bodyPictures > 0
-      ? ` ${bodyPictures === 1 ? '1 picture placed inside a note is' : `${bodyPictures} pictures placed inside notes are`} not encrypted yet.`
+      ? ` ${bodyPictures === 1 ? '1 picture placed inside a note before version 0.16 is' : `${bodyPictures} pictures placed inside notes before version 0.16 are`} not encrypted yet.`
       : '';
   switch (state) {
     case 'encrypted':
-      return `Your notes, recordings and attached photos and files are stored encrypted. The key is kept by this phone and in your Google account, so a new phone can open your backup.${pictures}`;
+      return `Your notes, recordings, pictures and files are stored encrypted. The key is kept by this phone and in your Google account, so a new phone can open your backup.${pictures}`;
     case 'waiting':
       return "Your notes are not encrypted yet. Engram is waiting for this phone's key from your Google account, and will encrypt them once it arrives.";
     case 'gaveUp':
