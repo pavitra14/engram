@@ -1,12 +1,12 @@
 # Status
 
-_Last updated: 16 Dec 2026, work for milestone `v0.16.0` (#48, #64, #65, #66) on branch `claude/project-thread-173agq`, not yet on `main` or released. Update this file whenever you finish work._
+_Last updated: 19 Dec 2026, milestone `v0.16.0` work merged to `main` (PR #67), not yet released. Update this file whenever you finish work._
 
 > **18 Nov 2026:** the `metrics` flag is switched **on** in Supabase at the owner's request. Phones whose owner said yes to usage counts now send one anonymous daily total through `record_usage`. Turn it off in `public.feature_flags` to stop all sending.
 
 ## Where things are
 
-- **Milestone `v0.16.0` (16 Dec 2026, owner asked "Fix all 4"):** made on 16 Dec with #48 moved in and #64 to #66 filed from the 14 Dec code scan. On branch `claude/project-thread-173agq`, not merged. See D76.
+- **Milestone `v0.16.0` (16 Dec 2026, owner asked "Fix all 4"):** made on 16 Dec with #48 moved in and #64 to #66 filed from the 14 Dec code scan. Merged to `main` on 19 Dec 2026 (PR #67, which closed #64 and #66; the build and emulator test passed). Still open in the milestone: #65 (moving pictures placed before 0.16 over to encryption) and #48 (the Expo SDK upgrade). Not released. See D76.
   - **#64:** `KeyManager.resolve` makes no key when `allowNew` is false, also when Block Store answers with no key yet. An encrypted database with no key here waits five launches for it (`mayMakeKey('encrypted', ...)`, only Block Store's "no key yet" answers count).
   - **#66:** failed tries to encrypt the database are kept per app version with the last error; Settings says when it gave up and has "Try encrypting again".
   - **#65:** pictures placed inside a note from now on are encrypted. A `patch-package` patch lets the editor read `content://` through `MediaProvider`; the note keeps the file's own address and `NoteEditor` swaps it while the note is on screen (D76). Notion imports and restored body pictures are encrypted too; a full backup decrypts them into the zip. Pictures placed before 0.16 stay plain and Settings counts them; moving them over is left for a later release, so #65 stays open for that part. The emulator test now places a picture inside a note from the photo picker, saves it and opens it again (`47c` to `47e`), and fails if the editor logs that it couldn't read one.
