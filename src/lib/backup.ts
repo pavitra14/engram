@@ -80,18 +80,27 @@ export async function exportFullBackup(db: Db): Promise<{ thoughts: number; file
     for (const src of ownPictures(t.body_html)) {
       const key = bodyPictureKey(src);
       if (entries[key] || !isOwnMedia(src)) continue;
+      let plain: File | null = null;
       try {
         const f = new File(src);
         if (!f.exists || size + (f.size ?? 0) > MEDIA_LIMIT) {
           leftOut += 1;
           continue;
         }
-        const bytes = await f.bytes();
+        // Pictures placed from 0.16 on are encrypted (#65); the zip holds them as the person knows them.
+        plain = await plainCopy(src);
+        const bytes = await (plain ?? f).bytes();
         size += bytes.length;
         entries[key] = [bytes, { level: 0 }];
         files += 1;
       } catch {
         leftOut += 1;
+      } finally {
+        try {
+          if (plain?.exists) plain.delete();
+        } catch {
+          // The cache is cleared on the next launch anyway.
+        }
       }
     }
   }
@@ -177,6 +186,8 @@ export async function importBackup(db: Db): Promise<{ added: number; skipped: nu
         if (!dest.exists) {
           dest.create();
           dest.write(entry);
+          // Kept encrypted, like a picture placed on this phone (#65).
+          await sealFile(dest.uri);
         }
         uri = dest.uri;
         await yieldToScreen();
@@ -379,6 +390,8 @@ export async function importNotion(db: Db, exp: NotionExport, relinkAll: (db: Db
         dest.create();
         dest.write(data);
         const size = await sizeOf(dest.uri);
+        // Kept encrypted once its size is known, like a picture placed on this phone (#65).
+        await sealFile(dest.uri);
         placed.push({ uri: dest.uri, ...fitPicture(size.width, size.height) });
         pictures += 1;
       }

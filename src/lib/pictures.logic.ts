@@ -37,6 +37,24 @@ export function movePictures(html: string, moved: Map<string, string>): string {
   });
 }
 
+/**
+ * The same HTML with Engram's own pictures moved to the address `shown` gives them, and the
+ * map back. The editor reads an encrypted picture through the app's provider (#65), so it is
+ * shown a content:// address while the note keeps the file's own one.
+ */
+export function showPictures(html: string, shown: (src: string) => string): { html: string; back: Map<string, string> } {
+  const to = new Map<string, string>();
+  const back = new Map<string, string>();
+  for (const src of ownPictures(html)) {
+    const s = shown(src);
+    if (s && s !== src) {
+      to.set(src, s);
+      back.set(s, src);
+    }
+  }
+  return { html: movePictures(html, to), back };
+}
+
 /** A picture's size in the note: as wide as `max` at most, keeping its shape. */
 export function fitPicture(width: number, height: number, max = 320): { width: number; height: number } {
   if (!(width > 0) || !(height > 0)) return { width: max, height: Math.round((max * 3) / 4) };

@@ -4,6 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { EnrichedTextInput, type EnrichedTextInputInstance, type OnChangeStateEvent } from 'react-native-enriched-html';
 
 import { linkTrigger } from '@/lib/linkpick.logic';
+import { mediaUri } from '@/lib/media';
+import { movePictures, showPictures } from '@/lib/pictures.logic';
 import { occurrencesBefore, replaceSlashInHtml, slashTrigger } from '@/lib/slash.logic';
 import { htmlToText, isFormatted, textToHtml } from '@/lib/text';
 import { type, useTheme } from '@/theme';
@@ -75,8 +77,12 @@ export function NoteEditor({
     text: initialText ?? '',
     html: initialHtml ?? null,
   });
-  // Read once: the editor keeps its own text after it is first shown.
-  const [start] = useState(() => initialHtml ?? textToHtml(initialText ?? ''));
+  // Read once: the editor keeps its own text after it is first shown. Engram's own pictures are
+  // shown through the app's provider, which decrypts them (#65); what the note keeps is the file's
+  // own address, so every way out of the editor moves them back.
+  const [start] = useState(() => showPictures(initialHtml ?? textToHtml(initialText ?? ''), mediaUri));
+  const back = useRef(start.back);
+  const stored = (html: string) => movePictures(html, back.current);
 
   const emit = (patch: Partial<NoteValue>) => {
     now.current = { ...now.current, ...patch };
@@ -118,8 +124,9 @@ export function NoteEditor({
   useImperativeHandle(ref, () => ({
     value: async () => {
       try {
-        const html = await body.current?.getHTML();
-        if (typeof html === 'string') {
+        const shownHtml = await body.current?.getHTML();
+        if (typeof shownHtml === 'string') {
+          const html = stored(shownHtml);
           now.current = { ...now.current, html: isFormatted(html) ? html : null, text: htmlToText(html) };
         }
       } catch {
@@ -177,7 +184,11 @@ export function NoteEditor({
       e.setSelection(t.start, t.start);
       return true;
     },
-    insertImage: (uri, width, height) => body.current?.setImage(uri, width, height),
+    insertImage: (uri, width, height) => {
+      const shownUri = mediaUri(uri);
+      if (shownUri !== uri) back.current.set(shownUri, uri);
+      body.current?.setImage(shownUri, width, height);
+    },
     insertText: (text) => {
       const at = caret.current;
       swap(at, at, text);
@@ -221,7 +232,7 @@ export function NoteEditor({
       />
       <EnrichedTextInput
         ref={body}
-        defaultValue={start}
+        defaultValue={start.html}
         autoFocus={autoFocus === 'body'}
         placeholder={bodyPlaceholder}
         placeholderTextColor={c.faint}
@@ -236,7 +247,10 @@ export function NoteEditor({
           caret.current = e.nativeEvent.end;
           check();
         }}
-        onChangeHtml={(e) => emit({ html: isFormatted(e.nativeEvent.value) ? e.nativeEvent.value : null })}
+        onChangeHtml={(e) => {
+          const html = stored(e.nativeEvent.value);
+          emit({ html: isFormatted(html) ? html : null });
+        }}
         onChangeState={(e) => state(e.nativeEvent)}
         onFocus={() => onFocusBody?.(true)}
         onBlur={() => {

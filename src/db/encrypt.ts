@@ -10,10 +10,25 @@
  * is moved to `unreadable/`, never deleted, and the app starts empty with a message.
  */
 import { open } from '@op-engineering/op-sqlite';
+import Constants from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { cipher } from '@/lib/crypto';
-import { databasePlan, mayMakeKey, sameCounts, tablesToCompare, unreadableFolder, wrongKey } from '@/lib/crypto.logic';
+import {
+  databasePlan,
+  databaseState,
+  type DatabaseState,
+  ENCRYPT_TRIES,
+  type EncryptTries,
+  formatTries,
+  keyNotThereYet,
+  mayMakeKey,
+  parseTries,
+  sameCounts,
+  tablesToCompare,
+  unreadableFolder,
+  wrongKey,
+} from '@/lib/crypto.logic';
 import { SNAPSHOT_SEALED } from '@/lib/restorePoint.logic';
 
 type Conn = ReturnType<typeof open>;
@@ -25,6 +40,10 @@ export type Prepared = {
   movedAside: boolean;
   /** What happened, for the log. */
   note: string;
+  /** True when encrypting failed on every try with this version, so the file stays plain (#66). */
+  gaveUp?: boolean;
+  /** True when no key could be had on this launch, so a plain file opened plain. */
+  noKey?: boolean;
 };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -146,8 +165,37 @@ function counter(name: string, set?: number): number {
   }
 }
 
-/** How many launches tried to encrypt the database and failed. */
-const failedTries = (set?: number) => counter('db-encrypt-tries', set);
+const TRIES_FILE = 'db-encrypt-tries';
+const appVersion = (): string => Constants.expoConfig?.version ?? '';
+
+/** The launches that tried to encrypt the database and failed, on this app version (#66). */
+function readTries(): EncryptTries {
+  try {
+    const f = new File(Paths.document, TRIES_FILE);
+    return parseTries(f.exists ? f.textSync() : null, appVersion());
+  } catch {
+    return parseTries(null, appVersion());
+  }
+}
+
+function writeTries(t: EncryptTries): void {
+  try {
+    const f = new File(Paths.document, TRIES_FILE);
+    if (t.count === 0) {
+      if (f.exists) f.delete();
+      return;
+    }
+    if (!f.exists) f.create();
+    f.write(formatTries(t));
+  } catch (e) {
+    console.log('engram: could not keep the count of encryption tries', message(e));
+  }
+}
+
+/** Lets the next launch try to encrypt the database again, after it gave up (#66). */
+export function tryEncryptingAgain(): void {
+  writeTries({ count: 0, version: appVersion(), error: '' });
+}
 /** How many launches waited for Block Store to hand back the key for a waiting snapshot. */
 const keyWaits = (set?: number) => counter('key-wait-tries', set);
 
@@ -161,13 +209,22 @@ function sealedSnapshotWaiting(): boolean {
 }
 
 let encrypted = false;
+let state: DatabaseState = 'pending';
+let lastError = '';
 
 /** Whether the database was opened encrypted on this launch. */
 export const databaseEncrypted = (): boolean => encrypted;
 
+/** Where the database stands on this launch, for Settings (#66). */
+export const databaseStatus = (): DatabaseState => state;
+
+/** Why encrypting the database last failed, for Settings when it gave up. */
+export const lastEncryptError = (): string => lastError;
+
 export async function prepareDatabase(location: string, name: string): Promise<Prepared> {
   const done = await prepare(location, name);
   encrypted = done.key !== null;
+  state = databaseState({ available: cipher() !== null, key: encrypted, gaveUp: done.gaveUp === true, noKey: done.noKey === true });
   return done;
 }
 
@@ -179,32 +236,43 @@ async function prepare(location: string, name: string): Promise<Prepared> {
 
   let key: string;
   const snapshotWaiting = plan !== 'encrypted' && sealedSnapshotWaiting();
-  const waited = snapshotWaiting ? keyWaits() : 0;
+  // An encrypted file with no key on this phone waits for Block Store too (#64).
+  const waited = snapshotWaiting || plan === 'encrypted' ? keyWaits() : 0;
   try {
     // A new key may be made only while nothing is encrypted yet, and not while the old
-    // phone's snapshot waits for the old key from Block Store.
+    // phone's snapshot or database waits for the old key from Block Store.
     key = await c.databaseKey(mayMakeKey(plan, { snapshotWaiting, waited }));
   } catch (e) {
     // No key right now. A plain or missing file opens plain; an encrypted one can't open,
     // and is left exactly where it is for the next launch.
-    if (plan === 'encrypted') throw new Error(`The key for your notes is not available right now (${message(e)}). Try again in a moment.`);
+    if (plan === 'encrypted') {
+      // Only Block Store's "no key yet" counts toward giving up: while it can't be reached
+      // at all, the old key may still be there.
+      if (keyNotThereYet(message(e))) keyWaits(waited + 1);
+      throw new Error(`The key for your notes is not available right now (${message(e)}). Try again in a moment.`);
+    }
     if (snapshotWaiting) keyWaits(waited + 1);
-    return { key: null, movedAside: false, note: `no key: ${message(e)}` };
+    return { key: null, movedAside: false, note: `no key: ${message(e)}`, noKey: true };
   }
   if (waited) keyWaits(0);
 
   if (plan === 'fresh') return { key, movedAside: false, note: 'new encrypted database' };
   if (plan === 'encrypt') {
-    const tries = failedTries();
-    // A copy that fails the same way every time would cost a full copy on every launch; stop after three.
-    if (tries >= 3) return { key: null, movedAside: false, note: 'left plain after three failed tries' };
+    const tries = readTries();
+    lastError = tries.error;
+    // A copy that fails the same way every time would cost a full copy on every launch; stop
+    // after three on this version. Settings says so and can let the next launch try again.
+    if (tries.count >= ENCRYPT_TRIES) return { key: null, movedAside: false, note: `left plain after ${ENCRYPT_TRIES} failed tries: ${tries.error}`, gaveUp: true };
     try {
       const done = await encryptInPlace(location, name, key);
+      if (done) writeTries({ count: 0, version: tries.version, error: '' });
       return done ? { key, movedAside: false, note: 'database encrypted' } : { key: null, movedAside: false, note: 'left plain' };
     } catch (e) {
       remove(`${location}/${name}.enc`);
-      failedTries(tries + 1);
-      return { key: null, movedAside: false, note: `left plain: ${message(e)}` };
+      const next = { count: tries.count + 1, version: tries.version, error: message(e) };
+      writeTries(next);
+      lastError = next.error;
+      return { key: null, movedAside: false, note: `left plain: ${message(e)}`, gaveUp: next.count >= ENCRYPT_TRIES };
     }
   }
   if (await opensWithKey(location, name, key)) return { key, movedAside: false, note: 'encrypted database' };

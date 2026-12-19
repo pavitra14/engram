@@ -267,6 +267,27 @@ adb shell input keyevent 66; sleep 1
 adb shell input text "[["; sleep 3; shot 47-link-picker
 tap_label "Close without saving"; sleep 2
 tap_label "Discard"; sleep 2
+# 0.16 (#65): a picture placed inside a note is stored encrypted and the editor reads it
+# through Engram's own provider. Placed from the gallery (the picture shared in above), saved,
+# then opened again, so both the new picture and one read back from the saved note are shown.
+if [ -n "${IMG_ID:-}" ]; then
+  open "engram://compose?title=Picture%20inside"; sleep 5
+  adb shell input text "/pic"; sleep 2
+  tap_label "Picture"; sleep 2
+  tap_label "Choose from your pictures"; sleep 5; shot 47c-photo-picker
+  # Android's photo picker names each picture "Photo taken on …"; the first is the newest.
+  if [ "$(tap_label '(Photo|Image) taken on[^"]*')" = "" ]; then :; else tap 180 650; fi
+  sleep 6; shot 47d-picture-inside-note
+  tap_label "Save note"; sleep 4
+  open "engram://latest"; sleep 6; shot 47e-picture-inside-saved
+  adb shell input keyevent 4; sleep 2
+  # The editor logs this when it can't read a picture through the provider.
+  if adb logcat -d -s EnrichedImageSpan | grep -q "Failed to load content image"; then
+    echo "The note editor could not show a picture inside a note."
+    adb logcat -d -s EnrichedImageSpan | tail -20
+    exit 1
+  fi
+fi
 # 0.15: the phone's back button on a new note with words in it asks before dropping them.
 open "engram://compose?title=Back%20button"; sleep 5
 adb shell input text "Milk"; sleep 1

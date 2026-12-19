@@ -1,0 +1,70 @@
+diff --git a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/ResourceManager.kt b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/ResourceManager.kt
+index 46bb365..a8351d9 100644
+--- a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/ResourceManager.kt
++++ b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/ResourceManager.kt
+@@ -14,6 +14,9 @@ object ResourceManager {
+     this.appContext = context.applicationContext
+   }
+ 
++  // Engram: lets a picture be read from a content:// address (its own decrypting provider).
++  fun context(): Context? = appContext
++
+   @SuppressLint("UseCompatLoadingForDrawables")
+   fun getDrawableResource(id: Int): Drawable {
+     val context = appContext ?: throw IllegalStateException("ResourceManager not initialized! Call init() first.")
+diff --git a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt
+index ba09436..116ba4e 100644
+--- a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt
++++ b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt
+@@ -130,6 +130,39 @@ open class EnrichedImageSpan :
+   fun getHeight(): Int = height
+ 
+   companion object {
++    private fun drawableFromContent(
++      src: String,
++      width: Int,
++      height: Int,
++    ): Drawable? {
++      val context = com.swmansion.enriched.common.ResourceManager.context() ?: return null
++      return try {
++        val bytes =
++          context.contentResolver.openInputStream(android.net.Uri.parse(src))?.use { it.readBytes() }
++            ?: return null
++        val density = Resources.getSystem().displayMetrics.density
++        val targetWidthPx = (width * density).toInt()
++        val targetHeightPx = (height * density).toInt()
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++          try {
++            val source = ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
++            return ImageDecoder.decodeDrawable(source) { decoder, _, _ ->
++              if (targetWidthPx > 0 && targetHeightPx > 0) decoder.setTargetSize(targetWidthPx, targetHeightPx)
++            }
++          } catch (e: Exception) {
++            Log.w("EnrichedImageSpan", "ImageDecoder failed for content image, falling back to Bitmap", e)
++          }
++        }
++        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
++        val drawable = bitmap.toDrawable(context.resources)
++        drawable.setBounds(0, 0, bitmap.width, bitmap.height)
++        drawable
++      } catch (e: Exception) {
++        Log.e("EnrichedImageSpan", "Failed to load content image", e)
++        null
++      }
++    }
++
+     fun prepareDrawableForImage(
+       src: String,
+       width: Int,
+@@ -141,6 +174,11 @@ open class EnrichedImageSpan :
+         return AsyncDrawable(cleanPath)
+       }
+ 
++      // Engram: a content:// picture is read through its provider, which decrypts it as it is read.
++      if (cleanPath.startsWith("content://")) {
++        return drawableFromContent(cleanPath, width, height)
++      }
++
+       if (cleanPath.startsWith("file://")) {
+         cleanPath = cleanPath.substring(7)
+       }
