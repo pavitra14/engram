@@ -1,0 +1,2 @@
+    RTC_WAKEUP #48: Alarm{5d7a3e6 type 0 origWhen 1798362000000 whenElapsed 608170585 dev.pavitra.engram}
+      operation=PendingIntent{aa50d27: PendingIntentRecord{572abd4 dev.pavitra.engram broadcastIntent}}
