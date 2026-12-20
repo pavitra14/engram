@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Effective 13 December 2026, updated for version 0.14 and later (encryption on the phone and the Google account backup). Applies to Engram for Android, version 0.8 and later._
+_Effective 20 December 2026, updated for version 0.16 (pictures placed inside a note are now encrypted; 0.14 added encryption on the phone and the Google account backup). Applies to Engram for Android, version 0.8 and later._
 
 > The published version is at **[https://engrm.app/privacy](https://engrm.app/privacy)**, which also covers the website. Keep the two in step: the page's source is `app/privacy/page.tsx` in [pavitra14/engram-web](https://github.com/pavitra14/engram-web).
 
