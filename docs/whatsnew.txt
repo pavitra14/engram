@@ -1,8 +1,7 @@
 <en-US>
-New in 0.15:
-• A calm line when you leave Engram from Today
-• The / menu stays above the keyboard
-• Edits are saved when you leave the app with a note open
-• Delete everything also removes photos and reminders
-• Safer backups and imports, and a new phone waits for your old key
+New in 0.16:
+• Pictures placed inside a note are now encrypted
+• Settings says where encryption stands, and can try again if it gave up
+• A new phone waits for your old key, so your Google backup still opens
+• An update tries encrypting again after a failed try
 </en-US>
