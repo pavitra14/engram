@@ -52,6 +52,7 @@ src/
     handle-share.tsx   sheet shown when another app shares to Engram
     ask.tsx            Ask your notes (behind the `ask` flag)
     recap.tsx          the month in review
+    widget.tsx         chooses what a "Note or notebook" widget shows
     licenses.tsx       the open source libraries in the app, each with its license
     trash.tsx          deleted thoughts, kept 30 days
     tile.tsx           engram://tile, where the Quick Settings tile lands
@@ -146,7 +147,7 @@ You do not need the Android SDK locally. CI builds the APK.
 - **`react-native-executorch` is loaded with a lazy `require`** inside `semantic.ts`, never a top-level import, so a fault in its native library cannot stop the app from starting. Its native libraries are fetched by its postinstall script, limited to text embeddings by the `react-native-executorch.features` key in `package.json`.
 - **A note's body is stored twice**: `body` is its plain words (what search, linking and lists read) and `body_html` its formatting, or null when it has none. Always write both through `repo.updateThought` or `capture`.
 - **Screens choose their own transition** in `_layout.tsx`: going deeper pushes from the side, glance-and-leave screens fade, things you start and finish rise from the bottom. Sheets slide up. Keep durations at or under 240 ms.
-- **Widgets cannot use app components or the theme.** They are drawn by `react-native-android-widget` from `src/widgets/widgets.tsx` and read `widgets.json`, which `refreshWidgets` writes on every data change.
+- **Widgets cannot use app components or the theme.** They are drawn by `react-native-android-widget` from `src/widgets/widgets.tsx` and read `widgets.json`, which `refreshWidgets` writes on every data change. The note widget (`notewidget.logic.ts`, D79) shows a different note per placed widget; its words never go in that file while app lock is on.
 - **Themes live in `src/lib/themes.ts`** (D68). Add one with `makeTheme`; `npm run check` fails it if contrast is too low. Read the theme in use with `useTheme()` (`c`, `dark`, `theme`); outside React, use `resolveTheme(parseAppearance(...), systemDark, parseNightTheme(...))`.
 - **Notebooks are phone-only** (D71): the `notebooks` table and `thoughts.notebook_id` (a `LOCAL_THOUGHT_COLUMN`, written without `mark()` or `updated_at`). Null or a missing notebook means Inbox. `capture()` puts new notes in `captureNotebook()` unless the input says otherwise.
 - **Nothing large stays in memory while Engram is hidden** (#68, D78): Google Play limits what an app holds in the background. The meaning model is held by `ModelKeeper` (`modelkeeper.logic.ts`) and goes when Engram leaves the screen, so `modelReady()` can be false at any time: fall back to words, and let `startSmartLinking` fill in what was missed. `scripts/memory.sh` measures each state on an emulator (the Memory workflow); run it after adding a model, a cache or a large native library.

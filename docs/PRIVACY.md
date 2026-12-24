@@ -31,7 +31,7 @@ Everything you put into Engram is stored in its private storage on your device: 
 
 So that a new phone can open your notes, a copy of the key is kept in your Google account's Block Store. Engram lets Block Store send it to the cloud only when Google can end-to-end encrypt it with your screen lock. Without a screen lock, the copy stays on the phone, for a direct phone-to-phone transfer. Engram never sends the key anywhere else, and we never see it.
 
-What is not encrypted yet: pictures placed inside a note's text before version 0.16 (ones placed since are encrypted), and backup files you export (see below). Encryption protects the files if someone copies them off the phone. Anyone who can use your unlocked phone can still open Engram, so use the app lock if that matters to you.
+What is not encrypted yet: pictures placed inside a note's text before version 0.16 (ones placed since are encrypted), the picture of each widget on your home screen, and backup files you export (see below). Android draws a widget from a picture, so whatever a widget shows, including a note you choose for it, is kept as a picture in Engram's private storage until the widget is redrawn or removed. With app lock on, the note or notebook widget shows none of your words. Encryption protects the files if someone copies them off the phone. Anyone who can use your unlocked phone can still open Engram, so use the app lock if that matters to you.
 
 **Backups you make** are files you create and send where you choose, for example to your own cloud drive, including the weekly backup to a folder. They are not encrypted by Engram, so you can open them anywhere. Once you send a backup somewhere, that service's own privacy terms apply to it.
 

@@ -142,6 +142,18 @@
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 10800000
+            },
+            {
+              "name": "Note",
+              "label": "Note or notebook",
+              "description": "One note you choose, like a shopping list, or a notebook's latest notes",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 3,
+              "resizeMode": "horizontal|vertical",
+              "widgetFeatures": "reconfigurable",
+              "updatePeriodMillis": 0
             }
           ]
         }

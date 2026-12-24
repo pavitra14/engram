@@ -304,7 +304,9 @@ tap_label '(Photo|Image|GIF|Animated)[^"]* taken on[^"]*'; sleep 6; shot 47g-gif
 SEEN=""
 for i in $(seq 1 12); do
   SEEN="$SEEN $(adb exec-out screencap | python3 scripts/red-or-blue.py)"
-  sleep 0.3
+  # Uneven waits: with even ones the pictures can fall in step with the GIF and always
+  # catch the same frame.
+  sleep "0.$(( i * 7 % 10 ))"
 done
 echo "GIF inside a note showed:$SEEN" | tee "$OUT/gif.txt"
 case "$SEEN" in
@@ -332,6 +334,29 @@ scroll_to "Rate Engram"; shot 52-settings-help
 open "engram://licenses"; sleep 5; shot 53-licenses
 tap 540 900; sleep 2; shot 53b-license-open
 open "engram://"; sleep 3
+
+# 0.17 (#77): the note widget. Added from Settings through the launcher's own dialog, then
+# pointed at a note with check boxes. Screenshots of the home screen show it before and after.
+# Android lists the widget with its number.
+open "engram://widget"; sleep 4; shot 55-widget-add
+tap_label "Add the widget"; sleep 4; shot 55b-widget-dialog
+tap_label "(Add automatically|Add to home screen|Add)"; sleep 6
+adb shell input keyevent 3; sleep 3; shot 55c-widget-unchosen
+NUM=$(adb shell dumpsys appwidget | tr -d '\r' | grep -B12 "$PKG.widget.Note" | grep -oE "^ *\[[0-9]+\] id=[0-9]+|appWidgetId=[0-9]+" | grep -oE "[0-9]+$" | tail -1)
+echo "note widget number: ${NUM:-none}" | tee "$OUT/notewidget.txt"
+if [ -n "${NUM:-}" ]; then
+  open "engram://widget?number=$NUM"; sleep 5; shot 55d-widget-choose
+  tap_label "Search your notes"; sleep 1; adb shell input text "Before"; sleep 3
+  adb shell input keyevent 4; sleep 1
+  # Choosing puts Engram away, which leaves the home screen's page with the widget in front.
+  tap_label "Before the Hampi trip.*"; sleep 6; shot 55e-widget-note
+  # Android's own way in, as when the widget is dragged from the launcher's list or changed by
+  # holding it. The same choosing screen must open, with the note it shows now marked.
+  adb shell am start -W -a android.appwidget.action.APPWIDGET_CONFIGURE -n "$PKG/.WidgetConfigurationActivity" --ei appWidgetId "$NUM" | grep -iE "error|status"
+  sleep 8; shot 55f-widget-change
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb exec-out cat /sdcard/ui.xml | grep -o "What should the widget show?" | head -1 | tee -a "$OUT/notewidget.txt"
+fi
 
 # 0.17 (#76): a weekly backup whose folder is gone. Pick a folder, delete it, move the phone's
 # clock on eight days and open Engram again: Today must say the backup has stopped.

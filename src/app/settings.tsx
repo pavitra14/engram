@@ -89,7 +89,7 @@ async function packInstalled(locale: string): Promise<boolean | null> {
 }
 
 const ENCRYPTION_ABOUT =
-  "Engram keeps your notes, photos, recordings and the widget data encrypted, so someone who copies the app's files off the phone can't read them. The key is made on this phone and protected by its secure hardware. A copy goes to your Google account, end-to-end encrypted, only when the phone has a screen lock, so a new phone signed in to the same account can open your backup. There is no password to remember. Pictures placed inside a note's text before version 0.16 are not encrypted yet; ones placed since are.";
+  "Engram keeps your notes, photos, recordings and the widget data encrypted, so someone who copies the app's files off the phone can't read them. The key is made on this phone and protected by its secure hardware. A copy goes to your Google account, end-to-end encrypted, only when the phone has a screen lock, so a new phone signed in to the same account can open your backup. There is no password to remember. Pictures placed inside a note's text before version 0.16 are not encrypted yet; ones placed since are. What a widget shows on your home screen is kept as a picture that isn't encrypted.";
 
 export default function SettingsScreen() {
   const db = useDb();
@@ -562,6 +562,7 @@ export default function SettingsScreen() {
                       void repo.setMeta(db, 'tile_opens', next);
                     }}
                   />
+                  <Row title="Note or notebook widget" sub="One note, like a shopping list, or a notebook's latest notes, on your home screen" action="Add" onPress={() => router.push('/widget')} />
                 </View>
                 <Extra><Text style={[type.meta, { color: c.soft }]}>
                   Hold the Engram icon on your home screen for shortcuts to a voice note, a new note and your to-dos. On a Pixel, Quick Tap

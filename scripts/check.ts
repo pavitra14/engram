@@ -35,6 +35,7 @@ import { DECISION_STEP, decisionRecall, dueRecalls, firstRecall, habitDoneToday,
 import { joinParagraphs, MAX_TEXT, type OcrLine, paragraphsFromBlocks, paragraphsFromLines } from '../src/lib/ocr.logic';
 import { runSummary, translateArgs } from '../src/lib/translate';
 import { backupWarning, DAY, hide, parseFailure, parseHidden, weeklyDue } from '../src/lib/backupwarning.logic';
+import { headAndLines, howManyFit, MAX_ROWS_EACH, noteLines, parsePicks, prunePicks, rowsFor } from '../src/widgets/notewidget.logic';
 import { reportUrl, versionLine } from '../src/lib/feedback.logic';
 import { channelFor, checkDue, CHECK_EVERY_MS, compareVersions, newerRelease, parseVersion, plainNotes } from '../src/lib/updates.logic';
 import { parseWhen } from '../src/lib/when';
@@ -1151,6 +1152,51 @@ async function keeperChecks() {
   });
   await assert.rejects(broken.load(), /no model/);
   await assert.rejects(broken.load(), /no model/, 'a failed load can be tried again');
+}
+
+// --- the note or notebook widget (#77) ---
+{
+  const list = '<html><p>Before Saturday</p><ul data-type="checkbox"><li checked>Milk &amp; eggs</li><li>Bread</li><li></li></ul><ul><li>one</li></ul><ol><li>first</li><li><b>second</b></li></ol><p><img src="file:///x/media/a.jpg" /></p><p>End</p></html>';
+  assert.deepEqual(noteLines(list, 'ignored'), [
+    { text: 'Before Saturday' },
+    { text: 'Milk & eggs', box: 'done' },
+    { text: 'Bread', box: 'open' },
+    { text: '• one' },
+    { text: '1. first' },
+    { text: '2. second' },
+    { text: 'End' },
+  ]);
+  assert.deepEqual(noteLines(null, 'a\n\n  b  '), [{ text: 'a' }, { text: 'b' }]);
+  assert.deepEqual(noteLines(null, ''), []);
+  assert.equal(noteLines(null, 'x\n'.repeat(100)).length, 40, 'only as much as a widget can hold is kept');
+  assert.ok(noteLines(null, 'word '.repeat(200))[0].text.endsWith('…'));
+
+  const picks = parsePicks('{"12":{"kind":"note","id":"n1","at":5},"13":{"kind":"notebook","id":"inbox","at":5},"x":{"kind":"note","id":"n"},"14":{"kind":"file","id":"n"},"15":{"kind":"note"}}');
+  assert.deepEqual(Object.keys(picks), ['12', '13'], 'two widgets, two choices; anything else is dropped');
+  assert.deepEqual(parsePicks('not json'), {});
+  assert.deepEqual(parsePicks(null), {});
+  assert.deepEqual(Object.keys(prunePicks(picks, [13], 10 * 3_600_000)), ['13'], 'a removed widget is forgotten');
+  assert.deepEqual(Object.keys(prunePicks(picks, [], 1000)), ['12', '13'], 'one just chosen may not be on the home screen yet');
+
+  const ten = Array.from({ length: 10 }, (_, i) => `Thing ${i}`);
+  assert.equal(howManyFit(ten, 250, 400), 10);
+  const some = howManyFit(ten, 250, 180);
+  assert.ok(some >= 3 && some < 10, `a small widget shows some, got ${some}`);
+  assert.ok(howManyFit(ten, 250, 180, 1.5) < some, 'large text leaves room for fewer');
+  assert.equal(howManyFit(ten, 250, 40), 1, 'never none');
+  assert.equal(howManyFit([], 250, 180), 0);
+  assert.ok(howManyFit(ten, 250, 180, 1, false) > some, 'no heading leaves room for more rows');
+
+  const long = 'A first line that is far too long to be a heading on a widget';
+  const named = (title: string | null, body: string) => headAndLines(title, title ?? body.split('\n')[0], noteLines(null, body));
+  assert.deepEqual(named('Trip', 'Pack\nBook'), { title: 'Trip', lines: [{ text: 'Pack' }, { text: 'Book' }] });
+  assert.deepEqual(named(null, 'Shopping\nMilk'), { title: 'Shopping', lines: [{ text: 'Milk' }] }, 'a short first line is the heading, said once');
+  assert.deepEqual(named(null, `${long}\nMilk`), { title: '', lines: [{ text: long }, { text: 'Milk' }] }, 'a long first line keeps its words');
+  assert.deepEqual(named(null, 'Milk'), { title: '', lines: [{ text: 'Milk' }] }, 'a one-line note is all rows');
+  assert.deepEqual(headAndLines(null, 'Milk', [{ text: 'Milk', box: 'open' }, { text: 'Eggs' }]).lines.length, 2, 'a box is never a heading');
+  assert.deepEqual(named('Trip', ''), { title: 'Trip', lines: [] });
+  assert.equal(rowsFor('short', 250), 1);
+  assert.equal(rowsFor('long '.repeat(100), 250), MAX_ROWS_EACH);
 }
 
 // --- new versions ---
