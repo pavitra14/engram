@@ -287,6 +287,26 @@ if [ -n "${IMG_ID:-}" ]; then
     adb logcat -d -s EnrichedImageSpan | tail -20
     exit 1
   fi
+  # 0.17 (#65): a picture from before 0.16 is a plain file. Put one in the encrypted one's
+  # place, as root, with Engram closed. The next start must encrypt it, and it must still show.
+  MEDIA=/data/data/$PKG/files/media
+  PIC=$(adb shell "su 0 ls -t $MEDIA" 2>/dev/null | tr -d '\r' | grep -v '\.tmp$' | head -1)
+  starts() { adb shell "su 0 head -c 4 $MEDIA/$PIC" | od -An -c | tr -d ' \n'; }
+  if [ -n "$PIC" ]; then
+    NEW=$(starts)
+    adb shell am force-stop "$PKG"; sleep 1
+    adb shell "su 0 sh -c 'cat /data/media/0/Pictures/engram-test.png > $MEDIA/$PIC'"
+    OLD=$(starts)
+    launch; sleep 20
+    NOW=$(starts)
+    echo "picture inside a note starts with: $NEW as placed, $OLD as an old one, $NOW after a start" | tee "$OUT/old-picture.txt"
+    open "engram://latest"; sleep 6; shot 47h-old-picture-encrypted
+    adb shell input keyevent 4; sleep 2
+    if [ "$OLD" != "ENG1" ] && [ "$NOW" != "ENG1" ]; then echo "An older picture inside a note was not encrypted."; exit 1; fi
+    if adb logcat -d -s EnrichedImageSpan | grep -q "Failed to load content image"; then echo "An older picture no longer shows."; exit 1; fi
+  else
+    echo "The media folder can't be read here, so older pictures were not checked."
+  fi
 fi
 # 0.17 (#70): a GIF inside a note moves. The test picture turns from red to blue and back
 # every 0.4 s, so screenshots taken over a few seconds must show both colours.

@@ -11,9 +11,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import type { Db } from '@/db/db';
 import * as repo from '@/db/repo';
 
-import { cipher, isEncryptedFile } from './crypto';
+import { cipher } from './crypto';
 import { MEDIA_SEALED_KEY, mediaNameOf } from './crypto.logic';
-import { ownPictures } from './pictures.logic';
+import { filesToEncrypt } from './pictures.logic';
 
 const mediaFolder = () => new Directory(Paths.document, 'media').uri;
 
@@ -86,11 +86,14 @@ export async function sealFile(path: string): Promise<void> {
 
 let sweeping = false;
 
+/** Every file of the notes' in Engram's media folder: their own, and the pictures inside their text (#65). */
+const noteFiles = async (db: Db): Promise<string[]> => filesToEncrypt(await repo.mediaPaths(db), await repo.bodiesWithPictures(db), mediaFolder());
+
 /**
- * Encrypts the files saved before 0.14, one at a time, after the app has drawn. Only a
- * note's own file (its `media_path`) is encrypted here. Pictures placed inside a note's body
- * from 0.16 on are encrypted as they are added (#65); older ones stay plain for now. Resumable: each file
- * is checked before it replaces the plain one, and the count of done notes is kept.
+ * Encrypts the files saved before Engram encrypted them, one at a time, after the app has
+ * drawn: notes' own files from before 0.14, and pictures placed inside a note's text before
+ * 0.16 (#65). The files keep their names, so no note changes. Resumable: each file is
+ * checked before it replaces the plain one, and one already encrypted is passed over.
  * Returns how many files it encrypted.
  */
 export async function sealOldMedia(db: Db, onProgress?: (done: number, total: number) => void): Promise<number> {
@@ -99,9 +102,7 @@ export async function sealOldMedia(db: Db, onProgress?: (done: number, total: nu
   sweeping = true;
   let sealed = 0;
   try {
-    const all = await repo.mediaPaths(db);
-    const folder = mediaFolder();
-    const ours = all.filter((p) => mediaNameOf(p, folder));
+    const ours = await noteFiles(db);
     let done = 0;
     for (const path of ours) {
       try {
@@ -124,26 +125,10 @@ export async function sealOldMedia(db: Db, onProgress?: (done: number, total: nu
   return sealed;
 }
 
-/** How many pictures inside notes' text are on the phone unencrypted, for Settings (#65): those placed before 0.16. */
-export async function plainBodyPictures(db: Db): Promise<number> {
-  const seen = new Set<string>();
-  for (const html of await repo.bodiesWithPictures(db)) for (const src of ownPictures(html)) seen.add(src);
-  let n = 0;
-  for (const src of seen) {
-    try {
-      if (new File(src).exists && !isEncryptedFile(src)) n += 1;
-    } catch {
-      // A picture that can't be looked at isn't counted.
-    }
-  }
-  return n;
-}
-
-/** How many of a note's files are encrypted, for Settings. */
+/** How many of the notes' files are encrypted, for Settings. */
 export async function sealCounts(db: Db): Promise<{ done: number; total: number }> {
   const c = cipher();
-  const folder = mediaFolder();
-  const ours = (await repo.mediaPaths(db)).filter((p) => mediaNameOf(p, folder));
+  const ours = await noteFiles(db);
   if (!c) return { done: 0, total: ours.length };
   let done = 0;
   for (const p of ours) {

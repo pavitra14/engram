@@ -89,7 +89,7 @@ async function packInstalled(locale: string): Promise<boolean | null> {
 }
 
 const ENCRYPTION_ABOUT =
-  "Engram keeps your notes, photos, recordings and the widget data encrypted, so someone who copies the app's files off the phone can't read them. The key is made on this phone and protected by its secure hardware. A copy goes to your Google account, end-to-end encrypted, only when the phone has a screen lock, so a new phone signed in to the same account can open your backup. There is no password to remember. Pictures placed inside a note's text before version 0.16 are not encrypted yet; ones placed since are. What a widget shows on your home screen is kept as a picture that isn't encrypted.";
+  "Engram keeps your notes, photos, recordings and the widget data encrypted, so someone who copies the app's files off the phone can't read them. The key is made on this phone and protected by its secure hardware. A copy goes to your Google account, end-to-end encrypted, only when the phone has a screen lock, so a new phone signed in to the same account can open your backup. There is no password to remember. What a widget shows on your home screen is kept as a picture that isn't encrypted.";
 
 export default function SettingsScreen() {
   const db = useDb();
@@ -801,7 +801,7 @@ export default function SettingsScreen() {
                 <View>
                   <Row
                     title={encryption.state.database ? 'Notes are encrypted on this phone' : 'Encryption on this phone'}
-                    sub={encryption.busy ? `Encrypting photos, recordings and files: ${encryption.state.done} of ${encryption.state.total}.` : encryption.summary}
+                    sub={encryption.busy ? `Encrypting pictures, recordings and files: ${encryption.state.done} of ${encryption.state.total}.` : encryption.summary}
                     action={encryption.state.database && encryption.state.done < encryption.state.total && !encryption.busy ? 'Encrypt now' : 'About'}
                     onPress={() => {
                       if (encryption.state.database && encryption.state.done < encryption.state.total && !encryption.busy) void encryption.sealNow();

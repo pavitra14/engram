@@ -469,3 +469,11 @@ Issue #68. From 15 Feb 2027 Google Play limits what an app may hold in the backg
 ## D79. The note widget shows no words while app lock is on (24 Dec 2026)
 
 Issue #77 left this open. App lock says "Reading anything needs the unlock", and this widget would put a whole note on the home screen, so with app lock on it says "Engram is locked" and a tap unlocks. The words are not even written to the widget file then. The older widgets show only titles and are unchanged.
+
+## D80. Pictures placed inside notes before 0.16 are encrypted (24 Dec 2026)
+
+Issue #65, the last step of D76. `sealOldMedia`, which has encrypted notes' own files since 0.14, now also takes the pictures inside notes' text, trash and earlier versions included.
+
+- **Same file, same name.** The file is encrypted beside the plain one, read back, and moved over it in one step. No note, link or backup changes, and a picture that fails stays plain and readable, to be tried again on the next start.
+- **One count.** Settings no longer has a separate sentence for these pictures: "Encrypting pictures, recordings and files: 3 of 4" covers every file, and says so until none is left.
+- **No way back to 0.15 or earlier.** Those versions read pictures by path and would show them as broken. 0.16 reads them. That is why this waited a release, and for the owner's check on a real phone.

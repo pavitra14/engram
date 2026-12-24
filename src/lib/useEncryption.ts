@@ -11,7 +11,7 @@ import { databaseEncrypted, databaseStatus, encryptRetryAsked, lastEncryptError,
 
 import { canEncrypt } from './crypto';
 import { type DatabaseState, encryptionSummary, sealProgress } from './crypto.logic';
-import { plainBodyPictures, sealCounts, sealOldMedia } from './media';
+import { sealCounts, sealOldMedia } from './media';
 
 export type EncryptionState = {
   available: boolean;
@@ -20,8 +20,6 @@ export type EncryptionState = {
   status: DatabaseState;
   done: number;
   total: number;
-  /** Pictures inside notes' text, which stay unencrypted (#65). */
-  bodyPictures: number;
   unreadable: boolean;
   /** True once the person asked for another try; it happens on the next start. */
   retryAsked: boolean;
@@ -36,7 +34,6 @@ export function useEncryption(db: Db, version: number) {
     status: databaseStatus(),
     done: 0,
     total: 0,
-    bodyPictures: 0,
     unreadable: false,
     retryAsked: encryptRetryAsked(),
   });
@@ -44,8 +41,8 @@ export function useEncryption(db: Db, version: number) {
 
   useEffect(() => {
     let live = true;
-    void Promise.all([sealCounts(db), plainBodyPictures(db)]).then(([{ done, total }, bodyPictures]) => {
-      if (live) setState((s) => ({ ...s, done, total, bodyPictures, unreadable: unreadableDir().exists }));
+    void sealCounts(db).then(({ done, total }) => {
+      if (live) setState((s) => ({ ...s, done, total, unreadable: unreadableDir().exists }));
     });
     return () => {
       live = false;
@@ -77,7 +74,7 @@ export function useEncryption(db: Db, version: number) {
 
   const status: DatabaseState = state.retryAsked && state.status === 'gaveUp' ? 'pending' : state.status;
   const files = state.available && status === 'encrypted' ? ` ${sealProgress(state.done, state.total)}` : '';
-  const summary = `${encryptionSummary(status, state.bodyPictures)}${files}`;
+  const summary = `${encryptionSummary(status)}${files}`;
 
   return { state, busy, summary, sealNow, removeUnreadable, tryAgain, lastError: lastEncryptError() };
 }
