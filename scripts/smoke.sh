@@ -441,7 +441,7 @@ fi
 # opens anywhere, and encrypted again once restored, the one inside a note's text too (#65).
 DATA=/data/data/$PKG
 open "engram://settings?open=data"; sleep 5
-scroll_to "Restore"; tap_label "Export"; sleep 20; shot 56-backup-share
+scroll_to "Export"; tap_label "Export"; sleep 20; shot 56-backup-share
 ZIP=$(adb shell "su 0 ls $DATA/cache" 2>/dev/null | tr -d '\r' | grep -E '^engram-backup-.*\.zip$' | tail -1)
 if [ -n "$ZIP" ]; then
   adb exec-out "su 0 cat $DATA/cache/$ZIP" > "$OUT/backup.zip"
@@ -455,6 +455,7 @@ print(f"backup: {len(media)} files, {len(body)} of them inside notes' text, {len
 PY
   adb shell input keyevent 4; sleep 1
   adb push "$OUT/backup.zip" /sdcard/Download/engram-test-backup.zip >/dev/null; rm -f "$OUT/backup.zip"
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/engram-test-backup.zip >/dev/null
   adb logcat -d > "$OUT/logcat-before-restore.txt"
   adb shell pm clear "$PKG" >/dev/null; adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
   launch; sleep 20
@@ -462,9 +463,11 @@ PY
   for _ in 1 2 3; do tap 300 2290; sleep 2; done
   open "engram://settings?metrics=off"; sleep 5
   open "engram://settings?open=data"; sleep 5
-  scroll_to "Restore"; tap_label "Import"; sleep 5; shot 56b-restore-picker
-  tap_label "Show roots"; sleep 2; tap_label "Downloads"; sleep 3
-  tap_label "engram-test-backup.zip"; sleep 20; shot 56c-restored
+  scroll_to "Import"; tap_label "Import"; sleep 5; shot 56b-restore-picker
+  # Android's file picker opens where it was last; go to the phone's own storage by hand.
+  tap_label "Show roots"; sleep 2; shot 56b2-picker-places
+  tap_label "sdk_gphone[^\"]*"; sleep 3; tap_label "Download"; sleep 3; shot 56b3-picker-folder
+  tap_label "engram-test-backup.zip"; sleep 25; shot 56c-restored
   BAD=0; N=0
   for f in $(adb shell "su 0 ls $DATA/files/media" 2>/dev/null | tr -d '\r'); do
     N=$((N + 1))
@@ -474,6 +477,7 @@ PY
   open "engram://search?q=Picture%20inside"; sleep 5
   adb shell input keyevent 4; sleep 1
   tap_label "Picture inside"; sleep 6; shot 56d-restored-picture
+  if [ "$N" = 0 ]; then echo "Nothing was restored, so restoring was not checked."; fi
   if [ "$BAD" -gt 0 ]; then echo "A restored file was not encrypted."; exit 1; fi
   if adb logcat -d -s EnrichedImageSpan | grep -q "Failed to load content image"; then echo "A restored picture does not show."; exit 1; fi
 else
