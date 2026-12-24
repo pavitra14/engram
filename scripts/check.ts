@@ -17,6 +17,7 @@ import { groupKeyPoints, keyPoints, splitSentences } from '../src/lib/keypoints.
 import { addDismissed, parseDismissed, suggestTags } from '../src/lib/suggest.logic';
 import { likelyRepeat, longEnoughToRepeat, olderForRecent, olderRelated, pairKeys } from '../src/lib/resurface.logic';
 import { mergeResults } from '../src/lib/search.logic';
+import { ModelKeeper } from '../src/lib/modelkeeper.logic';
 import { barsFor, BARS, MODEL_ID, nearest, pickBar, spread } from '../src/lib/meaning.logic';
 import { clampSeek, joinSections, joinWav, nextSpeed } from '../src/lib/voice.logic';
 import { dateLabel, dateRange, effectiveSort, hasAnyFilter, isSavedSearch, NO_FILTERS, parseRecent, parseSaved, pushRecent, savedLabel, toggleSaved } from '../src/lib/searchfilters.logic';
@@ -1075,6 +1076,83 @@ assert.match(runSummary({ made: 2, checked: 2, failed: 1, problem: { kind: 'pack
   assert.equal(parseFailure('{'), null);
 }
 
+// --- the language model is in memory only while Engram is on screen (#68) ---
+async function keeperChecks() {
+  let made = 0;
+  let gone = 0;
+  const log: boolean[] = [];
+  let letMake: (() => void) | null = null;
+  let slow = false;
+  const keeper = new ModelKeeper(
+    async () => {
+      if (slow) await new Promise<void>((r) => (letMake = r));
+      made += 1;
+      const n = made;
+      return { n, dispose: () => void (gone += 1) };
+    },
+    (loaded) => log.push(loaded),
+  );
+  assert.equal(await keeper.use(async () => 'x'), null, 'nothing to use before it is loaded');
+  await Promise.all([keeper.load(), keeper.load()]);
+  assert.equal(made, 1, 'two asks load it once');
+  assert.equal(await keeper.use(async (m) => m.n), 1);
+
+  // Hidden while it works: it goes only when the work is done, and takes no new work meanwhile.
+  let finish: () => void = () => {};
+  const work = keeper.use(() => new Promise<string>((r) => (finish = () => r('done'))));
+  keeper.hide();
+  assert.equal(gone, 0, 'never let go in the middle of its work');
+  assert.equal(keeper.ready, false);
+  assert.equal(await keeper.use(async () => 'new'), null);
+  finish();
+  assert.equal(await work, 'done');
+  assert.equal(gone, 1);
+  await keeper.load();
+  assert.equal(made, 1, 'not loaded while hidden');
+
+  keeper.show();
+  assert.equal(keeper.ready, false, 'back, but only a load brings it in');
+  await keeper.load();
+  assert.equal(made, 2);
+
+  // Left and back before its work ended: it stays.
+  const stays = keeper.use(() => new Promise<string>((r) => (finish = () => r('done'))));
+  keeper.hide();
+  keeper.show();
+  finish();
+  assert.equal(await stays, 'done');
+  assert.equal(gone, 1);
+  assert.ok(keeper.ready);
+
+  // Hidden while it loads: it goes as soon as it arrives.
+  keeper.hide();
+  keeper.show();
+  assert.equal(gone, 2);
+  slow = true;
+  const loading = keeper.load();
+  keeper.hide();
+  letMake!();
+  await loading;
+  assert.equal(gone, 3);
+  assert.equal(keeper.ready, false);
+  slow = false;
+
+  // Switched off, then on again.
+  keeper.show();
+  await keeper.load();
+  keeper.drop();
+  assert.equal(gone, 4);
+  await keeper.load();
+  assert.ok(keeper.ready, 'switching on again loads it');
+  assert.deepEqual(log, [true, false, true, false, false, true, false, true]);
+
+  const broken = new ModelKeeper<{ dispose: () => void }>(async () => {
+    throw new Error('no model');
+  });
+  await assert.rejects(broken.load(), /no model/);
+  await assert.rejects(broken.load(), /no model/, 'a failed load can be tried again');
+}
+
 // --- new versions ---
 {
   assert.deepEqual(parseVersion('v0.10.0-beta.5'), { major: 0, minor: 10, patch: 0 });
@@ -1876,6 +1954,7 @@ databaseChecks()
   .then(backupChecks)
   .then(searchChecks)
   .then(usageChecks)
+  .then(keeperChecks)
   .then(() => console.log(`ok: backup round trip, usage counts, database, trash and local marks, projects, dates in plain words, check boxes, recall, Markdown, old-database import, cloud sync between two phones, search, text helpers, formatted notes, linker, meaning, groups and reminders (${all.length} links in fixture)`))
   .catch((e) => {
     console.error(e);

@@ -47,13 +47,20 @@ async function corpus(db: Db): Promise<Doc[]> {
   }));
 }
 
-/** Refreshes a thought's meaning vector, when the language model is switched on and loaded. */
+/** The words a note's meaning is taken from. */
+export const meaningText = (t: Pick<Thought, 'title' | 'body' | 'seen_text'>): string => `${t.title ?? ''} ${t.body} ${t.seen_text ?? ''}`.trim();
+
+/**
+ * Refreshes a thought's meaning vector, when the language model is switched on and loaded.
+ * While it is not (Engram has just come back, #68), the old vector goes, so that
+ * startSmartLinking finds the note and gives it a new one.
+ */
 async function understand(db: Db, id: string): Promise<void> {
-  if (!modelReady()) return;
   try {
     const t = await repo.getThought(db, id);
-    const vec = t ? await embedText(`${t.title ?? ''} ${t.body} ${t.seen_text ?? ''}`.trim()) : null;
+    const vec = t && modelReady() ? await embedText(meaningText(t)) : null;
     if (vec) await repo.saveEmbedding(db, id, MODEL_ID, vec);
+    else await repo.forgetEmbedding(db, id);
   } catch {
     // Linking falls back to words for this thought.
   }

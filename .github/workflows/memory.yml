@@ -1,0 +1,72 @@
+name: Memory
+
+# How much memory Engram uses in each state Google Play measures (#68), on an Android 16
+# emulator with 4 GB. Started by hand (Actions, Memory, Run workflow), or by pushing a
+# branch named memory-*. The table is in the job's log and summary. Nothing here fails a
+# build: it is a measurement. scripts/memory.sh says what is counted.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['memory-**']
+
+concurrency:
+  group: memory-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # the screenshots, to the branch smoke-shots-memory
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+
+jobs:
+  measure:
+    name: Build and measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          ccache-key: ccache-x86_64
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the emulator APK (x86_64)
+        working-directory: android
+        run: |
+          ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=x86_64 \
+            || { echo "The build failed; trying once more."; ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=x86_64; }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 8G
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096
+          script: bash scripts/memory.sh android/app/build/outputs/apk/release/app-release.apk
+      - name: Put the table in the summary
+        if: always()
+        run: cat memory/table.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: memory
+          path: memory
+          if-no-files-found: warn
+      - name: Publish the screenshots and table to the smoke-shots-memory branch
+        if: always()
+        run: |
+          cd memory && rm -f logcat.txt
+          git init -q -b smoke-shots-memory
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Memory test for ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" smoke-shots-memory

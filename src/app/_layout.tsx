@@ -18,7 +18,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import * as repo from '@/db/repo';
 import { ACTION_DONE, ACTION_LATER, ACTION_TOMORROW, actionFrom, reconcileReminders, setDone, snooze, snoozeToTomorrow, thoughtIdFrom } from '@/lib/reminders';
-import { startSmartLinking } from '@/lib/smart';
+import { pauseSmartLinking, resumeSmartLinking } from '@/lib/smart';
 import { CrashScreen } from '@/components/CrashScreen';
 import { LockGate } from '@/components/LockGate';
 import { SelectionBar } from '@/components/SelectionBar';
@@ -185,9 +185,25 @@ function Screens() {
     return () => sub.remove();
   }, [db]);
 
-  // Load the language model in the background if meaning-based linking is on.
+  // Load the language model once the screens are up, if meaning-based linking is on. It is
+  // in memory only while Engram is on screen: Google Play limits what an app may hold in
+  // the background (#68).
   useEffect(() => {
-    void startSmartLinking(db);
+    // Android can end the screens and keep the app, or start them while Engram is already
+    // hidden again, so where things stand is read here and not remembered.
+    let left = AppState.currentState === 'background';
+    if (left) pauseSmartLinking();
+    else resumeSmartLinking(db);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        left = true;
+        pauseSmartLinking();
+      } else if (state === 'active' && left) {
+        left = false;
+        resumeSmartLinking(db);
+      }
+    });
+    return () => sub.remove();
   }, [db]);
 
   // Tapping a reminder opens its thought. Its two buttons finish it or move it an hour on.
