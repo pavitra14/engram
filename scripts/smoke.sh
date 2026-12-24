@@ -348,6 +348,12 @@ if [ -n "${NUM:-}" ]; then
   adb shell input keyevent 4; sleep 1
   # Choosing puts Engram away, which leaves the home screen's page with the widget in front.
   tap_label "Before the Hampi trip.*"; sleep 6; shot 55e-widget-note
+  # Android's own way in, as when the widget is dragged from the launcher's list or changed by
+  # holding it. The same choosing screen must open, with the note it shows now marked.
+  adb shell am start -W -a android.appwidget.action.APPWIDGET_CONFIGURE -n "$PKG/.WidgetConfigurationActivity" --ei appWidgetId "$NUM" | grep -iE "error|status"
+  sleep 8; shot 55f-widget-change
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb exec-out cat /sdcard/ui.xml | grep -o "What should the widget show?" | head -1 | tee -a "$OUT/notewidget.txt"
 fi
 
 # 0.17 (#76): a weekly backup whose folder is gone. Pick a folder, delete it, move the phone's
