@@ -562,6 +562,7 @@ export default function SettingsScreen() {
                       void repo.setMeta(db, 'tile_opens', next);
                     }}
                   />
+                  <Row title="Note or notebook widget" sub="One note, like a shopping list, or a notebook's latest notes, on your home screen" action="Add" onPress={() => router.push('/widget')} />
                 </View>
                 <Extra><Text style={[type.meta, { color: c.soft }]}>
                   Hold the Engram icon on your home screen for shortcuts to a voice note, a new note and your to-dos. On a Pixel, Quick Tap

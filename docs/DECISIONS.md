@@ -465,3 +465,6 @@ Issue #68. From 15 Feb 2027 Google Play limits what an app may hold in the backg
 - A note saved or edited while it is away loses its old vector and gets a new one on return. Up to ten such notes are linked one by one; after a longer run all links are worked out afresh, and `meta.meaning_links_due` makes sure of that when the run is cut short.
 - **Words in pictures are read one picture at a time.** Each picture is opened whole to be read, and every shared photo used to start at once: thirty 12-megapixel photos took 2.1 GB on the test emulator, 1.8 GB of it still there with Engram hidden. `EngramOcrModule` now queues them, gives each picture's memory back as soon as it is read, and opens one larger than 16 megapixels at half size.
 - The picture-reading models (ML Kit) and React Native's cache of decoded pictures go at the same moment (`EngramOcrModule`), never while a picture is being read.
+## D79. The note widget shows no words while app lock is on (24 Dec 2026)
+
+Issue #77 left this open. App lock says "Reading anything needs the unlock", and this widget would put a whole note on the home screen, so with app lock on it says "Engram is locked" and a tap unlocks. The words are not even written to the widget file then. The older widgets show only titles and are unchanged.
