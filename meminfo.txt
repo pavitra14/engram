@@ -1,0 +1,757 @@
+== Today, idle, meaning off
+Applications Memory Usage (in Kilobytes):
+Uptime: 174508 Realtime: 174508
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    59997    59916       40     2612    63732    86856    66487    16077
+  Dalvik Heap    15584    15476        0       16    23184    21543    10772    10771
+ Dalvik Other     2855     2628        0       56     3864                           
+        Stack      884      884        0       92      892                           
+       Ashmem       10        0        0        0      620                           
+    Other dev      137        0      136        0      380                           
+     .so mmap     3024      196       92       92    43988                           
+    .jar mmap     1646        0       72        0    42308                           
+    .apk mmap    31373      972    29856      136    34820                           
+    .ttf mmap     2160        0     1872        0     3212                           
+    .dex mmap     9608        0     9528        0    10572                           
+    .oat mmap      549        0        0        0    12744                           
+    .art mmap     1193      756        0       56    32004                           
+   Other mmap      314        4      108        0     2236                           
+      Unknown    27211    27208        0       92    28128                           
+        TOTAL   159697   108040    41704     3152   302684   108399    77259    26848
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    16232                          55188
+         Native Heap:    59916                          63732
+                Code:    42588                         148084
+               Stack:      884                            892
+            Graphics:        0                              0
+       Private Other:    30124
+              System:     9953
+             Unknown:                                   34788
+ 
+           TOTAL PSS:   159697            TOTAL RSS:   302684       TOTAL SWAP PSS:     3152
+ 
+ Objects
+               Views:      751         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       21        AssetManagers:        0
+       Local Binders:       39        Proxy Binders:       69
+       Parcel memory:       15         Parcel count:       54
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     4429                            422
+ Other (nonmalloced):      119                             85
+   Bitmap (malloced):       10                            150
+ 
+ SQL
+         MEMORY_USED:      307
+  PAGECACHE_OVERFLOW:      169          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9    84     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    24     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           112           126  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+== Scrolled past 30 photos
+Applications Memory Usage (in Kilobytes):
+Uptime: 381952 Realtime: 381952
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   318880   318608      232      864   322604   397360   362278    28727
+  Dalvik Heap    14242    14120       16        0    21832    26527    13328    13199
+ Dalvik Other     3900     3364        4       12     5160                           
+        Stack     3936     3936        0       72     3944                           
+       Ashmem       10        0        0        0      620                           
+    Other dev      146        0      144        0      412                           
+     .so mmap     4534      316      400       68    47760                           
+    .jar mmap     1822        0       68        0    44408                           
+    .apk mmap    40833     1732    38548      128    44260                           
+    .ttf mmap     2160        0     1872        0     3212                           
+    .dex mmap    10495        0    10416        0    11460                           
+    .oat mmap      567        0        0        0    13280                           
+    .art mmap     1429      960       24       20    32128                           
+   Other mmap      493       24      108        0     2600                           
+      Unknown    28927    28916        8       60    29816                           
+        TOTAL   433598   371976    51840     1224   583496   423887   375606    41926
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    15104                          53960
+         Native Heap:   318608                         322604
+                Code:    53352                         165432
+               Stack:     3936                           3944
+            Graphics:        0                              0
+       Private Other:    32816
+              System:     9782
+             Unknown:                                   37556
+ 
+           TOTAL PSS:   433598            TOTAL RSS:   583496       TOTAL SWAP PSS:     1224
+ 
+ Objects
+               Views:      559         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       21        AssetManagers:        0
+       Local Binders:       49        Proxy Binders:       66
+       Parcel memory:       19         Parcel count:       76
+    Death Recipients:        2             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     3849                            366
+ Other (nonmalloced):      123                             83
+   Bitmap (malloced):       26                          61598
+ 
+ SQL
+         MEMORY_USED:      486
+  PAGECACHE_OVERFLOW:      249          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9    89     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    27     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4       68            123  1185   304    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           120           134  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           1185           305          1490  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+== One photo full screen
+Applications Memory Usage (in Kilobytes):
+Uptime: 394353 Realtime: 394353
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   311680   311412      228      864   315404   409464   355279    47915
+  Dalvik Heap    17590    17468       16        0    25180    27062    13531    13531
+ Dalvik Other     3942     3404        4       12     5204                           
+        Stack     3960     3960        0       72     3968                           
+       Ashmem       10        0        0        0      620                           
+    Other dev      146        0      144        0      412                           
+     .so mmap     4534      316      400       68    47760                           
+    .jar mmap     1831        0       68        0    44536                           
+    .apk mmap    40925     1736    38636       96    44352                           
+    .ttf mmap     2160        0     1872        0     3212                           
+    .dex mmap    10495        0    10416        0    11460                           
+    .oat mmap      567        0        0        0    13280                           
+    .art mmap     1429      960       24       20    32128                           
+   Other mmap      495       16      116        0     2604                           
+      Unknown    34843    34832        8       60    35732                           
+        TOTAL   435799   374104    51932     1192   585852   436526   368810    61446
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    18452                          57308
+         Native Heap:   311412                         315404
+                Code:    53444                         165656
+               Stack:     3960                           3968
+            Graphics:        0                              0
+       Private Other:    38768
+              System:     9763
+             Unknown:                                   43516
+ 
+           TOTAL PSS:   435799            TOTAL RSS:   585852       TOTAL SWAP PSS:     1192
+ 
+ Objects
+               Views:      612         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       21        AssetManagers:        0
+       Local Binders:       52        Proxy Binders:       64
+       Parcel memory:       19         Parcel count:       77
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     4268                            406
+ Other (nonmalloced):      123                             82
+   Bitmap (malloced):       33                          76322
+ 
+ SQL
+         MEMORY_USED:      486
+  PAGECACHE_OVERFLOW:      249          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9    94     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    30     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4       68            123  1253   319    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           128           142  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           1253           320          1573  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+== In the background for 60 s, after photos, meaning off
+Applications Memory Usage (in Kilobytes):
+Uptime: 454730 Realtime: 454730
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   290580   290312      228      864   294304   408576   328065    74257
+  Dalvik Heap    14022    13900       16        0    21612    17823    13368     4455
+ Dalvik Other     4000     3452        4       12     5272                           
+        Stack     3964     3964        0       72     3972                           
+       Ashmem       10        0        0        0      620                           
+    Other dev      146        0      144        0      412                           
+     .so mmap     4534      316      400       68    47760                           
+    .jar mmap     1831        0       68        0    44536                           
+    .apk mmap    40846     1736    38632       96    44352                           
+    .ttf mmap     2160        0     1872        0     3212                           
+    .dex mmap    10495        0    10416        0    11460                           
+    .oat mmap      567        0        0        0    13280                           
+    .art mmap     1433      964       24       20    32128                           
+   Other mmap      505       16      116        0     2624                           
+      Unknown    34847    34836        8       60    35736                           
+        TOTAL   411132   349496    51928     1192   561280   426399   341433    78712
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    14888                          53740
+         Native Heap:   290312                         294304
+                Code:    53448                         165684
+               Stack:     3964                           3972
+            Graphics:        0                              0
+       Private Other:    38812
+              System:     9708
+             Unknown:                                   43580
+ 
+           TOTAL PSS:   411132            TOTAL RSS:   561280       TOTAL SWAP PSS:     1192
+ 
+ Objects
+               Views:      609         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       21        AssetManagers:        0
+       Local Binders:       51        Proxy Binders:       58
+       Parcel memory:       19         Parcel count:       77
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     4195                            399
+ Other (nonmalloced):      123                             81
+   Bitmap (malloced):       33                          76322
+ 
+ SQL
+         MEMORY_USED:      498
+  PAGECACHE_OVERFLOW:      262          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9    99     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    33     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4       80            123  1593   382    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           136           150  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           1593           383          1976  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+== Indexing notes by meaning
+Applications Memory Usage (in Kilobytes):
+Uptime: 482017 Realtime: 482017
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   328124   327856      228      860   331848   468504   369821    92334
+  Dalvik Heap    19114    18992       16        0    26696    30707    15354    15353
+ Dalvik Other     4296     3704        4       12     5612                           
+        Stack     5348     5348        0       72     5356                           
+       Ashmem       10        0        0        0      620                           
+    Other dev       14        0       12        0      284                           
+     .so mmap     4547      316      400       68    47868                           
+    .jar mmap     1900        0      128        0    44720                           
+    .apk mmap    59739     2448    51316       92    78372                           
+    .ttf mmap     2160        0     1872        0     3212                           
+    .dex mmap    10561        0    10460        0    11620                           
+    .oat mmap      578        0        0        0    13344                           
+    .art mmap     1437      968       24       20    32128                           
+   Other mmap    14545       24    13932        0    17224                           
+      Unknown    33979    33972        4       52    34856                           
+        TOTAL   487528   393628    78396     1176   653760   499211   385175   107687
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    19984                          58824
+         Native Heap:   327856                         331848
+                Code:    66960                         200320
+               Stack:     5348                           5356
+            Graphics:        0                              0
+       Private Other:    51876
+              System:    15504
+             Unknown:                                   57412
+ 
+           TOTAL PSS:   487528            TOTAL RSS:   653760       TOTAL SWAP PSS:     1176
+ 
+ Objects
+               Views:      861         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       23        AssetManagers:        0
+       Local Binders:       60        Proxy Binders:       65
+       Parcel memory:       21         Parcel count:       85
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     5785                            552
+ Other (nonmalloced):      136                             88
+   Bitmap (malloced):       39                         123273
+ 
+ SQL
+         MEMORY_USED:      503
+  PAGECACHE_OVERFLOW:      266          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9   104     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    36     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4       84            123  1695   403    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           144           158  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           1695           404          2099  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+== Today, idle, meaning on
+Applications Memory Usage (in Kilobytes):
+Uptime: 740434 Realtime: 740434
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   361108   360840      228      860   364832   504896   402675    95483
+  Dalvik Heap    36882    36760       16        0    44460    35409    17705    17704
+ Dalvik Other     4428     3712        4       12     5864                           
+        Stack     4312     4312        0       64     4320                           
+       Ashmem       10        0        0        0      620                           
+    Other dev      142        0      140        0      412                           
+     .so mmap     4547      316      400       68    47868                           
+    .jar mmap     1896        0      128        0    44680                           
+    .apk mmap    59739     2448    51316       92    78372                           
+    .ttf mmap     2160        0     1872        0     3212                           
+    .dex mmap    10561        0    10460        0    11620                           
+    .oat mmap      578        0        0        0    13344                           
+    .art mmap     1437      968       24       20    32128                           
+   Other mmap      876       24      208        0     3608                           
+      Unknown    52859    52852        4       52    53736                           
+        TOTAL   542703   462232    64800     1168   709076   540305   420380   113187
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    37752                          76588
+         Native Heap:   360840                         364832
+                Code:    66944                         200512
+               Stack:     4312                           4320
+            Graphics:        0                              0
+       Private Other:    57184
+              System:    15671
+             Unknown:                                   62824
+ 
+           TOTAL PSS:   542703            TOTAL RSS:   709076       TOTAL SWAP PSS:     1168
+ 
+ Objects
+               Views:     1282         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       23        AssetManagers:        0
+       Local Binders:       62        Proxy Binders:       65
+       Parcel memory:       19         Parcel count:       77
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     7944                            758
+ Other (nonmalloced):      137                             89
+   Bitmap (malloced):       63                          91121
+ 
+ SQL
+         MEMORY_USED:      528
+  PAGECACHE_OVERFLOW:      292          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9   109     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    39     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4      108            123  3055   646    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           152           166  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           3055           647          3702  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+== Search by meaning
+Applications Memory Usage (in Kilobytes):
+Uptime: 749105 Realtime: 749105
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   371232   370964      228     2840   374956   504380   410872    87158
+  Dalvik Heap    22514    22392       16        0    30088    38684    19342    19342
+ Dalvik Other     4430     3712        4       12     5864                           
+        Stack     4328     4328        0      112     4336                           
+       Ashmem       10        0        0        0      620                           
+    Other dev      142        0      140        0      412                           
+     .so mmap     4383      284      400      100    47832                           
+    .jar mmap     1936        0      128        0    45248                           
+    .apk mmap    59559     2268    51316      272    78192                           
+    .ttf mmap     2105        0     1872        0     3212                           
+    .dex mmap    10561        0    10460        0    11620                           
+    .oat mmap      572        0        0        0    13344                           
+    .art mmap     1448      980       24       20    32128                           
+   Other mmap      874        4      228        0     3612                           
+      Unknown    52691    52684        4      252    53568                           
+        TOTAL   540393   457616    64820     3608   705032   543064   430214   106500
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    23396                          62216
+         Native Heap:   370964                         374956
+                Code:    66732                         200868
+               Stack:     4328                           4336
+            Graphics:        0                              0
+       Private Other:    57016
+              System:    17957
+             Unknown:                                   62656
+ 
+           TOTAL PSS:   540393            TOTAL RSS:   705032       TOTAL SWAP PSS:     3608
+ 
+ Objects
+               Views:     1591         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       23        AssetManagers:        0
+       Local Binders:       67        Proxy Binders:       66
+       Parcel memory:       20         Parcel count:       81
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     9489                            906
+ Other (nonmalloced):      144                             93
+   Bitmap (malloced):       68                          91197
+ 
+ SQL
+         MEMORY_USED:      528
+  PAGECACHE_OVERFLOW:      292          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9   114     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    42     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4      108            123  3055   649    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           160           174  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           3055           650          3705  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+== In the background for 60 s, meaning on
+Applications Memory Usage (in Kilobytes):
+Uptime: 809493 Realtime: 809493
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   331112   330844      228     2840   334836   472880   366746    99890
+  Dalvik Heap    21382    21260       16        0    28956    25368    19026     6342
+ Dalvik Other     4456     3736        4       12     5892                           
+        Stack     4200     4200        0      108     4208                           
+       Ashmem       10        0        0        0      620                           
+    Other dev      142        0      140        0      412                           
+     .so mmap     4383      284      400      100    47832                           
+    .jar mmap     1932        0      128        0    45248                           
+    .apk mmap    59631     2268    51324      272    78192                           
+    .ttf mmap     2105        0     1872        0     3212                           
+    .dex mmap    10561        0    10460        0    11620                           
+    .oat mmap      572        0        0        0    13344                           
+    .art mmap     1452      984       24       20    32128                           
+   Other mmap      800       16      140        0     3540                           
+      Unknown    52687    52680        4      252    53564                           
+        TOTAL   499029   416272    64740     3604   663604   498248   385772   106232
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    22268                          61084
+         Native Heap:   330844                         334836
+                Code:    66740                         200872
+               Stack:     4200                           4208
+            Graphics:        0                              0
+       Private Other:    56960
+              System:    18017
+             Unknown:                                   62604
+ 
+           TOTAL PSS:   499029            TOTAL RSS:   663604       TOTAL SWAP PSS:     3604
+ 
+ Objects
+               Views:     1591         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       23        AssetManagers:        0
+       Local Binders:       67        Proxy Binders:       59
+       Parcel memory:       20         Parcel count:       81
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     9484                            906
+ Other (nonmalloced):      142                             91
+   Bitmap (malloced):       68                          91197
+ 
+ SQL
+         MEMORY_USED:      532
+  PAGECACHE_OVERFLOW:      296          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9   119     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    45     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4      112            123  3395   712    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           168           182  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           3395           713          4108  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+== In the background for 5 min, meaning on
+Applications Memory Usage (in Kilobytes):
+Uptime: 1049827 Realtime: 1049827
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap     3776      776     2956   322584     7496   466676   357011   103491
+  Dalvik Heap      110        0        0    19428     7680    25085    18814     6271
+ Dalvik Other      724        8        0     3736     2160                           
+        Stack       48       36       12     4196       56                           
+       Ashmem       10        0        0        0      620                           
+    Other dev      142        0      140        0      412                           
+     .so mmap     4067        0      324      380    47472                           
+    .jar mmap     1921        0       68        0    45188                           
+    .apk mmap    55562        0    49520     2580    74120                           
+    .ttf mmap     2105        0     1872        0     3212                           
+    .dex mmap      102        0        0        0     1160                           
+    .oat mmap      583        0        0        0    13344                           
+    .art mmap      482        0       24     1004    31144                           
+   Other mmap      799        0      152        4     3536                           
+      Unknown      144       16      124    48708     1020                           
+        TOTAL   473195      836    55192   402620   238620   491761   375825   109762
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:       24                          38824
+         Native Heap:      776                           7496
+                Code:    51788                         185920
+               Stack:       36                             56
+            Graphics:        0                              0
+       Private Other:     3404
+              System:   417167
+             Unknown:                                    6324
+ 
+           TOTAL PSS:   473195            TOTAL RSS:   238620       TOTAL SWAP PSS:   402620
+ 
+ Objects
+               Views:     1591         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       23        AssetManagers:        0
+       Local Binders:       47        Proxy Binders:       59
+       Parcel memory:       19         Parcel count:       79
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     9484                            906
+ Other (nonmalloced):      122                             81
+   Bitmap (malloced):       68                          91197
+ 
+ SQL
+         MEMORY_USED:      537
+  PAGECACHE_OVERFLOW:      301          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9   124     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    48     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4      116            123  3463   727    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           176           190  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           3463           728          4191  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+== Back in Engram, search by meaning
+Applications Memory Usage (in Kilobytes):
+Uptime: 1076834 Realtime: 1076834
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   267652   240184    27424   128856   271372   534164   432715    94249
+  Dalvik Heap    31867    31560      196       28    39436    46857    23429    23428
+ Dalvik Other     4454     3348      380       92     5900                           
+        Stack     1720     1596      124     2532     1728                           
+       Ashmem       10        0        0        0      620                           
+    Other dev      142        0      140        0      412                           
+     .so mmap     4224       76      404      224    47628                           
+    .jar mmap     1930        0       68        0    45252                           
+    .apk mmap    56815       24    50736     1792    75364                           
+    .ttf mmap     2105        0     1872        0     3212                           
+    .dex mmap     9999        0     9896        0    11056                           
+    .oat mmap      595        0        0        0    13344                           
+    .art mmap     1357      408      484      136    32012                           
+   Other mmap      889       16      216        0     3636                           
+      Unknown    46496    38640     7852    10312    47372                           
+        TOTAL   574227   315852    99792   143972   598344   581021   456144   117677
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    32452                          71448
+         Native Heap:   240184                         271372
+                Code:    63084                         197304
+               Stack:     1596                           1728
+            Graphics:        0                              0
+       Private Other:    78328
+              System:   158583
+             Unknown:                                   56492
+ 
+           TOTAL PSS:   574227            TOTAL RSS:   598344       TOTAL SWAP PSS:   143972
+ 
+ Objects
+               Views:     2321         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       23        AssetManagers:        0
+       Local Binders:       62        Proxy Binders:       67
+       Parcel memory:       22         Parcel count:       81
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):    13444                           1285
+ Other (nonmalloced):      140                             92
+   Bitmap (malloced):       98                         105996
+ 
+ SQL
+         MEMORY_USED:      537
+  PAGECACHE_OVERFLOW:      301          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9   129     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    51     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4      116            123  3633   760    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           184           198  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           3633           761          4394  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+== In the background again, 60 s
+Applications Memory Usage (in Kilobytes):
+Uptime: 1155337 Realtime: 1155337
+
+** MEMINFO in pid 3119 [dev.pavitra.engram] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   274096   245444    28608   121036   277816   526704   430414    89804
+  Dalvik Heap    26711    26504       96       28    34272    33920    25792     8128
+ Dalvik Other     4604     3528      308       88     6092                           
+        Stack     2196     2084      112     2052     2204                           
+       Ashmem       10        0        0        0      636                           
+    Other dev      142        0      140        0      412                           
+     .so mmap     4292       76      416      224    47788                           
+    .jar mmap     1931        0       68        0    45316                           
+    .apk mmap    56756       24    50752     1772    75384                           
+    .ttf mmap     2133        0     1900        0     3240                           
+    .dex mmap    10187        0    10084        0    11244                           
+    .oat mmap      593        0        0        0    13344                           
+    .art mmap     1385      644      276      124    32024                           
+   Other mmap      833        4      152        0     3596                           
+      Unknown    55340    47812     7524     9920    56216                           
+        TOTAL   576453   326120   100436   135244   609584   560624   456206    97932
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    27424                          66296
+         Native Heap:   245444                         277816
+                Code:    63336                         197856
+               Stack:     2084                           2204
+            Graphics:        0                              0
+       Private Other:    88268
+              System:   149897
+             Unknown:                                   65412
+ 
+           TOTAL PSS:   576453            TOTAL RSS:   609584       TOTAL SWAP PSS:   135244
+ 
+ Objects
+               Views:     2769         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       23        AssetManagers:        0
+       Local Binders:       77        Proxy Binders:       59
+       Parcel memory:       23         Parcel count:       83
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):    16122                           1541
+ Other (nonmalloced):      158                             99
+   Bitmap (malloced):      128                         120795
+ 
+ SQL
+         MEMORY_USED:      545
+  PAGECACHE_OVERFLOW:      309          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104             12     9   134     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             21     5    54     1  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb (1)
+         4      124            123  3973   823    22  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             14           192           206  /data/user/0/dev.pavitra.engram/no_backup/androidx.work.workdb
+           3973           824          4797  /data/user/0/dev.pavitra.engram/databases/com.google.android.datatransport.events
