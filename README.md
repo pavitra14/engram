@@ -10,7 +10,7 @@ A second brain for your Android phone. Everything stays on the phone, and there'
 ![Android 7+](https://img.shields.io/badge/Android-7%2B%20·%2064--bit-1F3FBF)
 ![Local-first](https://img.shields.io/badge/data-stays%20on%20your%20phone-15171A)
 ![No account](https://img.shields.io/badge/account-not%20needed-15171A)
-![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-5A5F66)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-1F3FBF)](LICENSE)
 [![Website](https://img.shields.io/badge/website-engrm.app-1F3FBF)](https://engrm.app)
 
 **[engrm.app](https://engrm.app)** &nbsp;·&nbsp; [Download the APK](../../releases/latest) &nbsp;·&nbsp; [What works today](docs/STATUS.md) &nbsp;·&nbsp; [Privacy](https://engrm.app/privacy) &nbsp;·&nbsp; [Terms](https://engrm.app/terms) &nbsp;·&nbsp; [Contact](https://engrm.app/contact)
@@ -153,7 +153,20 @@ Start with **[AGENTS.md](AGENTS.md)**, the guide for anyone, human or AI, changi
 
 ## License
 
-Engram's source is published so you can see how it works, but it is **not open source**. You're welcome to install the app from [Releases](../../releases/latest), use it and [report issues](../../issues/new). Questions: [contact@engrm.app](mailto:contact@engrm.app). Copying, modifying or redistributing the code needs written permission. See [LICENSE](LICENSE).
+Engram is **open source** under the [Apache License 2.0](LICENSE). Copyright 2026 [Pavitra Behre](https://github.com/pavitra14).
+
+You may use, change, share and sell the code, in open or closed projects. When you share Engram or something built from it, **keep the credit**:
+
+- include a copy of [LICENSE](LICENSE) and the credit in [NOTICE](NOTICE);
+- keep the copyright notices in the source, and say which files you changed.
+
+A line such as "Based on [Engram](https://github.com/pavitra14/engram) by Pavitra Behre" in your app or README is not required, but very welcome.
+
+**Not covered:** the name "Engram", its logo and its icons. If you publish your own version, give it its own name and icon. See [assets/LICENSE.md](assets/LICENSE.md).
+
+**Other people's work:** the libraries, fonts and models Engram uses keep their own licenses. Google's ML Kit and Play libraries, which the build downloads, are not open source. The patch in `patches/` changes [`react-native-enriched-html`](https://www.npmjs.com/package/react-native-enriched-html), copyright 2025 Software Mansion, MIT License.
+
+**Contributing:** [report issues](../../issues/new) or open a pull request. You keep the copyright in what you send, and it comes in under the same Apache License 2.0 (section 5) unless you say otherwise. Questions: [contact@engrm.app](mailto:contact@engrm.app).
 
 <br>
 

@@ -305,13 +305,13 @@ The owner did not want behaviour that depends on the device, so Android's built-
 
 The owner wants 0.7 usable by several people. CI marks only `-alpha` and `-rc` names as pre-releases. The APK is still signed with the template debug key; the release notes say to install only from the releases page, and a real key will force one more reinstall.
 
-## D51. All rights reserved, not open source (17 Nov 2026)
+## D51. All rights reserved, not open source (17 Nov 2026; superseded by D77)
 
 The owner wants people to read the code and use the app, but not copy, modify or reuse the code. `LICENSE` says so explicitly rather than leaving the repository without a licence, which means the same in law but is easy to misread. It allows installing from the official releases for personal use, issues, and the viewing and forking that GitHub's terms already allow on GitHub; it takes rights to any contribution sent in. `docs/TERMS.md` section 6 and the README match it. Do not add an open-source licence, or code under a licence that would force one, without the owner's say-so.
 
 ## D52. Google Play only; no F-Droid (17 Nov 2026)
 
-The owner chose to skip F-Droid. The code stays all rights reserved (D51), which F-Droid's main repository does not accept, and ML Kit (text in pictures, translation) is proprietary. Distribution is the GitHub releases page and Google Play. Release builds are signed with an owner-held key supplied by CI secrets, and also produce an AAB for Play. Steps and open checks are in `docs/PLAY.md`.
+The owner chose to skip F-Droid. The code was all rights reserved then (D51, since changed by D77), which F-Droid's main repository does not accept, and ML Kit (text in pictures, translation) is proprietary. Distribution is the GitHub releases page and Google Play. Release builds are signed with an owner-held key supplied by CI secrets, and also produce an AAB for Play. Steps and open checks are in `docs/PLAY.md`.
 
 
 ## D53. Anonymous usage counts, opt-in, counts not events (0.8)
@@ -443,3 +443,15 @@ Issues #64, #65 and #66, from the daily code scan of 14 Dec 2026.
 - **New pictures inside a note are encrypted (#65, owner: "Add it and open").** The editor (`react-native-enriched-html` 1.2.0) loaded a picture by file path and could not open a `content://` address. A patch in `patches/react-native-enriched-html+1.2.0.patch`, applied by `patch-package` from `postinstall`, makes `EnrichedImageSpan.prepareDrawableForImage` read `content://` through the app's content resolver, so through `MediaProvider`, which decrypts as it reads; nothing plain is written. The note still stores each picture's own `file://` address: `NoteEditor` hands the editor the `mediaUri()` address (`showPictures`) and moves every address back (`movePictures`) in `onChangeHtml`, `value()` and on insert, so backups, deletes and sync see the same HTML as before. From the gallery or camera, a Notion import and a backup restore, a picture is now encrypted; a full backup decrypts it into the zip with `plainCopy`. Patching was chosen over forking the library or waiting for an upstream change: it is 40 lines, and a version bump that drops it fails visibly (the emulator test checks for the editor's error line).
 - **Pictures placed before 0.16 stay plain for now.** Moving them over is a later step (the sweep that seals old files can take them once the patch has been on phones for a release); Settings counts them until then.
 
+## D77. Open source under Apache 2.0, with the name and logo kept back (24 Dec 2026)
+
+The owner, 24 Dec 2026: "Let's make engram open source. Update the license accordingly. I just want attribution and fame." This replaces D51.
+
+- **Apache License 2.0**, the official text unaltered in `LICENSE`. Anyone may use, change, share and sell the code, including in closed products. MIT was the simpler alternative; Apache was chosen because section 4 makes whoever shares a copy pass on the credit in `NOTICE`, and section 6 keeps the name out. It also grants patent rights. A copyleft licence (GPL, AGPL) would force changes to be shared, which the owner did not ask for, and sits badly with the closed ML Kit and Play libraries.
+- **What the credit does and doesn't do.** The `NOTICE` text must travel with every shared copy, but its place is the sharer's choice: a notice file, the documentation, or a screen. The licence can't make anyone show it inside their app. Keep `NOTICE` to the owner's credit; everything in it binds everyone downstream.
+- **The name, logo and icons are not covered** (`assets/LICENSE.md`), so a copy can't pass itself off as Engram.
+- **Contributions** come in under the same licence (section 5), with no separate agreement. Contributors keep their copyright, so moving to a different licence later would need their consent. The old clause that let the owner use contributions under any terms is gone.
+- **It can't be taken back** for versions already published under it. Later versions could change.
+- **Third-party code.** Every npm package in the lockfile is under a permissive or file-level licence that allows this. ML Kit and Google Play libraries are proprietary and are downloaded by the build, not kept here. Models are downloaded on the phone under their own licences. Don't copy GPL or AGPL code into this repository without the owner's say-so: it would force that licence on the app.
+- The git history was scanned for keys, tokens and passwords before the change; none were found. Release signing, Play and Supabase values are CI secrets and are not in the repository.
+- `docs/TERMS.md` section 6, the README and engrm.app say the same. The website's own code (`engram-web`) is not covered.

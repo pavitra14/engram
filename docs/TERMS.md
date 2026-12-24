@@ -1,6 +1,6 @@
 # Terms of Use
 
-_Effective 13 December 2026. Applies to Engram for Android, version 0.7 and later._
+_Effective 24 December 2026. Applies to Engram for Android, version 0.7 and later._
 
 > The published version is at **[https://engrm.app/terms](https://engrm.app/terms)**, which also covers the website. Keep the two in step: the page's source is `app/terms/page.tsx` in [pavitra14/engram-web](https://github.com/pavitra14/engram-web).
 
@@ -45,7 +45,7 @@ Some optional features use other services: language models downloaded from Huggi
 
 ## 6. The app and its code
 
-You may install Engram from Google Play or the official GitHub Releases page and use it for your own personal purposes. The source code is published so anyone can read how Engram works, but it is **not open source**: all rights are reserved, as set out in the [LICENSE](../LICENSE) file. Without written permission you may not copy, modify, redistribute or reuse the code or the app, or use the name "Engram" or its logo.
+You may install Engram from Google Play or the official GitHub Releases page and use it free of charge. The source code is **open source** under the Apache License 2.0, as set out in the [LICENSE](../LICENSE) file. That licence decides what you may do with the code, including copying, changing and sharing it, and nothing in these terms limits the rights it gives you. It does not cover the name "Engram", its logo or its icons: if you publish your own version, give it its own name and icon.
 
 ## 7. No warranty
 
