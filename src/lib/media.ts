@@ -89,7 +89,7 @@ let sweeping = false;
 /**
  * Every file in Engram's media folder that should be encrypted: the notes' own, the pictures
  * inside their text (#65), and any other that has been there for a day. No note points at
- * those last ones (0.13 to 0.16 could save a note without its picture), but they are still
+ * those last ones (0.14 to 0.16 could save a note without its picture), but they are still
  * the person's. A newer one may still be being written, by a restore say.
  */
 async function noteFiles(db: Db): Promise<string[]> {

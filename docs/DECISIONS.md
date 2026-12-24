@@ -476,5 +476,5 @@ Issue #65, the last step of D76. `sealOldMedia`, which has encrypted notes' own 
 
 - **Same file, same name.** The file is encrypted beside the plain one, read back, and moved over it in one step. No note, link or backup changes, and a picture that fails stays plain and readable, to be tried again on the next start.
 - **One count.** Settings no longer has a separate sentence for these pictures: "Encrypting pictures, recordings and files: 3 of 4" covers every file, and says so until none is left.
-- **No way back to 0.15 or earlier.** Those versions read pictures by path and would show them as broken. 0.16 reads them. That is why this waited a release, and for the owner's check on a real phone.
-- **Files no note points at are encrypted too, once they are a day old.** A note saved without its picture (0.13 to 0.16) left the picture's file behind. A newer file may still be being written, so it is left for the next start.
+- **No way back to 0.15 or earlier.** Those versions read pictures by path and would show them as broken. 0.16 reads them. That is why this waited a release.
+- **Files no note points at are encrypted too, once they are a day old.** A note saved without its picture (0.14 to 0.16) left the picture's file behind. A newer file may still be being written, so it is left for the next start.

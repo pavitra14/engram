@@ -1,7 +1,10 @@
 <en-US>
-New in 0.16:
-• Pictures placed inside a note are now encrypted
-• Settings says where encryption stands, and can try again if it gave up
-• A new phone waits for your old key, so your Google backup still opens
-• An update tries encrypting again after a failed try
+New in 0.17:
+• A home screen widget for one note or a notebook
+• Today tells you when a backup has stopped working
+• Report a problem and rate Engram from Settings
+• Fixed: a picture could vanish from a note when you saved it
+• Pictures inside older notes are now encrypted
+• Much less memory used when you share many photos
+• GIFs inside a note move
 </en-US>
