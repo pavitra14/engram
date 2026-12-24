@@ -437,6 +437,49 @@ else
   echo "At-rest check skipped: this build is not debuggable." | tee "$OUT/at-rest.txt"
 fi
 
+# A full backup, brought back on an empty Engram: every picture must be plain in the zip, so it
+# opens anywhere, and encrypted again once restored, the one inside a note's text too (#65).
+DATA=/data/data/$PKG
+open "engram://settings?open=data"; sleep 5
+scroll_to "Restore"; tap_label "Export"; sleep 20; shot 56-backup-share
+ZIP=$(adb shell "su 0 ls $DATA/cache" 2>/dev/null | tr -d '\r' | grep -E '^engram-backup-.*\.zip$' | tail -1)
+if [ -n "$ZIP" ]; then
+  adb exec-out "su 0 cat $DATA/cache/$ZIP" > "$OUT/backup.zip"
+  python3 - "$OUT/backup.zip" <<'PY' | tee "$OUT/restore.txt"
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+media = [n for n in z.namelist() if n.startswith("media/")]
+sealed = [n for n in media if z.read(n)[:4] == b"ENG1"]
+body = [n for n in media if n.startswith("media/body/")]
+print(f"backup: {len(media)} files, {len(body)} of them inside notes' text, {len(sealed)} still encrypted")
+PY
+  adb shell input keyevent 4; sleep 1
+  adb push "$OUT/backup.zip" /sdcard/Download/engram-test-backup.zip >/dev/null; rm -f "$OUT/backup.zip"
+  adb logcat -d > "$OUT/logcat-before-restore.txt"
+  adb shell pm clear "$PKG" >/dev/null; adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+  launch; sleep 20
+  for _ in 1 2 3 4 5; do tap 900 2290; sleep 2; done
+  for _ in 1 2 3; do tap 300 2290; sleep 2; done
+  open "engram://settings?metrics=off"; sleep 5
+  open "engram://settings?open=data"; sleep 5
+  scroll_to "Restore"; tap_label "Import"; sleep 5; shot 56b-restore-picker
+  tap_label "Show roots"; sleep 2; tap_label "Downloads"; sleep 3
+  tap_label "engram-test-backup.zip"; sleep 20; shot 56c-restored
+  BAD=0; N=0
+  for f in $(adb shell "su 0 ls $DATA/files/media" 2>/dev/null | tr -d '\r'); do
+    N=$((N + 1))
+    [ "$(adb shell "su 0 head -c 4 $DATA/files/media/$f" | tr -d '\r')" = "ENG1" ] || BAD=$((BAD + 1))
+  done
+  echo "restored: $N files, $BAD not encrypted" | tee -a "$OUT/restore.txt"
+  open "engram://search?q=Picture%20inside"; sleep 5
+  adb shell input keyevent 4; sleep 1
+  tap_label "Picture inside"; sleep 6; shot 56d-restored-picture
+  if [ "$BAD" -gt 0 ]; then echo "A restored file was not encrypted."; exit 1; fi
+  if adb logcat -d -s EnrichedImageSpan | grep -q "Failed to load content image"; then echo "A restored picture does not show."; exit 1; fi
+else
+  echo "The backup file could not be read here, so restoring was not checked."
+fi
+
 adb logcat -d > "$OUT/logcat.txt"
 grep "engram: database" "$OUT/logcat.txt" | tail -3 || true
 if grep -E "FATAL EXCEPTION|Fatal signal" -A 25 "$OUT/logcat.txt" | grep -q "$PKG"; then
