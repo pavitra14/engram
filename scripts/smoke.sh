@@ -32,7 +32,7 @@ tap_label() {
 # Swipes up until an element whose text or description is exactly $1 is on screen.
 scroll_to() {
   local i
-  for i in 1 2 3 4 5 6 7 8 9 10; do
+  for i in $(seq 1 18); do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep -qiE "(text|content-desc)=\"$1\"" && return 0
     adb shell input swipe 540 1700 540 1000 400; sleep 2
