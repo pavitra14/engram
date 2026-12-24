@@ -86,8 +86,26 @@ export async function sealFile(path: string): Promise<void> {
 
 let sweeping = false;
 
-/** Every file of the notes' in Engram's media folder: their own, and the pictures inside their text (#65). */
-const noteFiles = async (db: Db): Promise<string[]> => filesToEncrypt(await repo.mediaPaths(db), await repo.bodiesWithPictures(db), mediaFolder());
+/**
+ * Every file in Engram's media folder that should be encrypted: the notes' own, the pictures
+ * inside their text (#65), and any other that has been there for a day. No note points at
+ * those last ones (0.13 to 0.16 could save a note without its picture), but they are still
+ * the person's. A newer one may still be being written, by a restore say.
+ */
+async function noteFiles(db: Db): Promise<string[]> {
+  const folder = mediaFolder();
+  const byName = new Map(filesToEncrypt(await repo.mediaPaths(db), await repo.bodiesWithPictures(db), folder).map((p) => [mediaNameOf(p, folder), p]));
+  try {
+    for (const f of new Directory(folder).list()) {
+      if (!(f instanceof File) || f.name.endsWith('.tmp') || Date.now() - (f.modificationTime ?? Date.now()) < 86_400_000) continue;
+      const name = mediaNameOf(f.uri, folder);
+      if (name && !byName.has(name)) byName.set(name, f.uri);
+    }
+  } catch {
+    // No folder yet: nothing has been saved.
+  }
+  return [...byName.values()];
+}
 
 /**
  * Encrypts the files saved before Engram encrypted them, one at a time, after the app has

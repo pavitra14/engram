@@ -538,6 +538,7 @@ assert.deepEqual(splitQuick('x'.repeat(200)), { title: null, body: 'x'.repeat(20
 assert.equal(htmlToText('<html><h2>Plan</h2><ul><li>Buy <b>rye</b> &amp; salt</li><li>Bake</li></ul><p>Done</p></html>'), 'Plan\nBuy rye & salt\nBake\nDone');
 assert.equal(isFormatted('<html><p>plain words</p><br></html>'), false, 'paragraphs alone are not formatting');
 assert.equal(isFormatted('<html><p>some <b>bold</b></p></html>'), true);
+assert.equal(isFormatted('<html><p>plain words</p><img src="file:///data/media/a.jpg" width="10" height="10"/></html>'), true, 'a picture is kept, also when the words around it are plain');
 assert.equal(htmlToText(textToHtml('one <two>\n\nthree & four')), 'one <two>\n\nthree & four', 'plain words survive a round trip');
 
 // --- repeating reminders and the parts of the to-do list ---

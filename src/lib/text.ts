@@ -172,9 +172,9 @@ export function textToHtml(text: string): string {
   return `<html>${text.split('\n').map((line) => (line ? `<p>${esc(line)}</p>` : '<br>')).join('')}</html>`;
 }
 
-/** Whether a note uses any formatting. Plain notes are stored as words alone. */
+/** Whether a note has anything words alone can't hold: formatting, or a picture. Only then is its HTML kept. */
 export function isFormatted(html: string | null | undefined): boolean {
-  return !!html && /<(b|i|u|s|strong|em|h[1-6]|ul|ol|li|blockquote|code|codeblock|a)\b/i.test(html);
+  return !!html && /<(b|i|u|s|strong|em|h[1-6]|ul|ol|li|blockquote|code|codeblock|a|img)\b/i.test(html);
 }
 
 // ---------- to-dos ----------

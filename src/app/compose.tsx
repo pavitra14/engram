@@ -13,6 +13,7 @@ import { TEMPLATES } from '@/lib/habits';
 import { useDb } from '@/db/provider';
 import { markDecision } from '@/lib/actions';
 import { captureNote } from '@/lib/capture';
+import { bodyPictures } from '@/lib/pictures.logic';
 import { showToast } from '@/lib/toast';
 import { when } from '@/lib/text';
 import { type, useTheme } from '@/theme';
@@ -80,7 +81,7 @@ export default function ComposeScreen() {
     setSaving(true);
     try {
       const note = await editor.current.value();
-      if (!note.title.trim() && !note.text.trim() && tables.length === 0) {
+      if (!note.title.trim() && !note.text.trim() && tables.length === 0 && bodyPictures(note.html).length === 0) {
         setSaving(false);
         return;
       }
@@ -146,7 +147,7 @@ export default function ComposeScreen() {
           bodyPlaceholder="Write here. Lists, headings and check boxes are in the bar above the keyboard."
           onChange={(v) => {
             setTyped(true);
-            setHas(v.title.trim().length > 0 || v.text.trim().length > 0 || tables.length > 0);
+            setHas(v.title.trim().length > 0 || v.text.trim().length > 0 || tables.length > 0 || bodyPictures(v.html).length > 0);
           }}
           onFocusBody={setInBody}
           onActive={setActive}
