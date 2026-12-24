@@ -333,6 +333,26 @@ open "engram://licenses"; sleep 5; shot 53-licenses
 tap 540 900; sleep 2; shot 53b-license-open
 open "engram://"; sleep 3
 
+# 0.17 (#76): a weekly backup whose folder is gone. Pick a folder, delete it, move the phone's
+# clock on eight days and open Engram again: Today must say the backup has stopped.
+adb shell mkdir -p /sdcard/Documents/EngramBackups
+open "engram://settings?open=data"; sleep 5
+scroll_to "Back up every week"; tap_label "Choose"; sleep 4
+tap_label "Documents"; sleep 2; tap_label "EngramBackups"; sleep 2; shot 54-backup-folder
+tap_label "Use this folder"; sleep 2; tap_label "Allow"; sleep 5; shot 54b-backup-on
+echo "Weekly backup files: $(adb shell ls /sdcard/Documents/EngramBackups | tr -d '\r' | tr '\n' ' ')" | tee "$OUT/backup.txt"
+adb shell rm -r /sdcard/Documents/EngramBackups
+adb shell settings put global auto_time 0
+adb shell am force-stop "$PKG"
+adb shell su 0 date "@$(( $(adb shell date +%s | tr -d '\r') + 8 * 86400 ))" >/dev/null; sleep 2
+launch; sleep 12; shot 54c-backup-stopped
+adb logcat -d -s ReactNativeJS | grep "engram: weekly backup not written" | tail -1 | tee -a "$OUT/backup.txt"
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb exec-out cat /sdcard/ui.xml | grep -o "Your weekly backup has stopped" | head -1 | tee -a "$OUT/backup.txt"
+open "engram://settings?open=data"; sleep 5
+scroll_to "Choose the backup folder again"; shot 54d-settings-backup-failed
+open "engram://"; sleep 4; tap_label "Not now"; sleep 2; shot 54e-backup-hidden
+
 # The phone switches to dark while Engram has no screen open. On return it must follow, in true black.
 adb shell cmd uimode night yes
 launch; sleep 10; shot 21-home-black

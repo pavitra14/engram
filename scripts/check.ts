@@ -33,6 +33,7 @@ import { dueIn, matchProjects, orphaned } from '../src/lib/projects';
 import { DECISION_STEP, decisionRecall, dueRecalls, firstRecall, habitDoneToday, habitStreak, milestone, monthRecap, nextRecall, onThisDay, surprise, toggleHabit } from '../src/lib/recall';
 import { joinParagraphs, MAX_TEXT, type OcrLine, paragraphsFromBlocks, paragraphsFromLines } from '../src/lib/ocr.logic';
 import { runSummary, translateArgs } from '../src/lib/translate';
+import { backupWarning, DAY, hide, parseFailure, parseHidden, weeklyDue } from '../src/lib/backupwarning.logic';
 import { reportUrl, versionLine } from '../src/lib/feedback.logic';
 import { channelFor, checkDue, CHECK_EVERY_MS, compareVersions, newerRelease, parseVersion, plainNotes } from '../src/lib/updates.logic';
 import { parseWhen } from '../src/lib/when';
@@ -1033,6 +1034,43 @@ assert.match(runSummary({ made: 2, checked: 2, failed: 1, problem: { kind: 'pack
     assert.ok(l.license && l.texts.length > 0, `${l.name} has no license`);
     for (const n of l.texts) assert.ok(texts[n]?.length > 100, `${l.name} has no license text`);
   }
+}
+
+// --- the backup warning on Today (#76) ---
+{
+  const now = Date.UTC(2026, 11, 24);
+  const ok = { weeklyOn: true, last: now - 3 * DAY, failure: null, notes: 40, googleOn: true, googleBig: false, hidden: null, now, day: () => '1 December' };
+  const failure = { at: now, message: 'not writable' };
+  assert.equal(backupWarning(ok), null, 'nothing while backups work');
+  assert.equal(backupWarning({ ...ok, weeklyOn: false, last: 0, googleOn: false }), null, 'nothing for someone with no backups');
+  assert.equal(backupWarning({ ...ok, weeklyOn: false, last: now - 90 * DAY, failure }), null, 'an old failure does not nag once it is switched off');
+  assert.equal(backupWarning({ ...ok, failure })?.kind, 'weekly');
+  assert.ok(backupWarning({ ...ok, failure })?.body.includes('The last backup is from 1 December.'));
+  assert.ok(backupWarning({ ...ok, last: 0, failure })?.body.includes('No backup has been written yet.'));
+  assert.equal(backupWarning({ ...ok, last: now - 8 * DAY }), null, 'a day late is not a problem yet');
+  assert.equal(backupWarning({ ...ok, last: now - 11 * DAY })?.kind, 'weekly', 'well over a week old');
+  assert.equal(backupWarning({ ...ok, last: now - 11 * DAY, notes: 0 }), null, 'with no notes there is nothing to back up');
+  assert.equal(backupWarning({ ...ok, googleBig: true })?.kind, 'google');
+  assert.equal(backupWarning({ ...ok, googleBig: true, googleOn: false }), null);
+  assert.equal(backupWarning({ ...ok, googleBig: true, failure })?.kind, 'weekly', 'one card at a time, the folder first');
+
+  // "Not now" hides that card for a while, and only that one.
+  const hidden = parseHidden(hide('weekly', now));
+  assert.equal(backupWarning({ ...ok, failure, hidden }), null);
+  assert.equal(backupWarning({ ...ok, failure, hidden, now: now + 6 * DAY }), null);
+  assert.equal(backupWarning({ ...ok, failure, hidden, now: now + 8 * DAY })?.kind, 'weekly', 'back if it still fails');
+  assert.equal(backupWarning({ ...ok, failure, hidden, googleBig: true })?.kind, 'google');
+  assert.equal(backupWarning({ ...ok, failure, hidden, now: now - 400 * DAY })?.kind, 'weekly', 'a clock put right does not hide it for a year');
+  assert.equal(parseHidden('nonsense'), null);
+
+  assert.ok(weeklyDue(0, now, 1));
+  assert.ok(!weeklyDue(now - 6 * DAY, now, 1));
+  assert.ok(weeklyDue(now - 7 * DAY, now, 1));
+  assert.ok(!weeklyDue(0, now, 0), 'nothing to write');
+  assert.ok(weeklyDue(now + 300 * DAY, now, 1), 'a last backup dated in the future does not stop new ones');
+  assert.deepEqual(parseFailure(JSON.stringify(failure)), failure);
+  assert.equal(parseFailure(''), null);
+  assert.equal(parseFailure('{'), null);
 }
 
 // --- new versions ---

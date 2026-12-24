@@ -31,6 +31,7 @@ import { inFilter, type NotebookFilter, setCaptureNotebook, useNotebooks } from 
 import { daySections, inTodayOrder, latestNote, parseTodayOrder, type TodayOrder } from '@/lib/today.logic';
 import { daysAgo, longDate, timeOfDay, titleOf, when } from '@/lib/text';
 import { font, type, useTheme } from '@/theme';
+import { BackupNotice } from '@/components/BackupNotice';
 import { UpdateNotice } from '@/components/UpdateNotice';
 import { UpdateQuestion } from '@/components/UpdateQuestion';
 import { UsageQuestion } from '@/components/UsageQuestion';
@@ -255,6 +256,7 @@ export default function HomeScreen() {
 
   const agenda = (
     <>
+      <BackupNotice />
       <UpdateNotice />
       {dailyOn ? (
         <Pressable
