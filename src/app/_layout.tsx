@@ -18,7 +18,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import * as repo from '@/db/repo';
 import { ACTION_DONE, ACTION_LATER, ACTION_TOMORROW, actionFrom, reconcileReminders, setDone, snooze, snoozeToTomorrow, thoughtIdFrom } from '@/lib/reminders';
-import { pauseSmartLinking, resumeSmartLinking, startSmartLinking } from '@/lib/smart';
+import { pauseSmartLinking, resumeSmartLinking } from '@/lib/smart';
 import { CrashScreen } from '@/components/CrashScreen';
 import { LockGate } from '@/components/LockGate';
 import { SelectionBar } from '@/components/SelectionBar';
@@ -189,8 +189,11 @@ function Screens() {
   // in memory only while Engram is on screen: Google Play limits what an app may hold in
   // the background (#68).
   useEffect(() => {
-    void startSmartLinking(db);
-    let left = false;
+    // Android can end the screens and keep the app, or start them while Engram is already
+    // hidden again, so where things stand is read here and not remembered.
+    let left = AppState.currentState === 'background';
+    if (left) pauseSmartLinking();
+    else resumeSmartLinking(db);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background') {
         left = true;

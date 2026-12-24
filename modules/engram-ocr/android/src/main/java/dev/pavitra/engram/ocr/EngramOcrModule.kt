@@ -223,11 +223,11 @@ class EngramOcrModule : Module() {
     }
 
     AsyncFunction("read") { uriString: String, promise: Promise ->
+      begin()
       try {
         val context = appContext.reactContext ?: throw Exception("The app is not ready")
         val uri = toUri(uriString)
         val image = InputImage.fromFilePath(context, uri)
-        begin()
         val latin = latin()
         val devanagari = devanagari()
 
@@ -249,6 +249,7 @@ class EngramOcrModule : Module() {
             promise.reject(CodedException("OCR_FAILED", error.message ?: "The picture could not be read", error))
           }
       } catch (error: Exception) {
+        end()
         promise.reject(CodedException("OCR_FAILED", error.message ?: "The picture could not be read", error))
       }
     }

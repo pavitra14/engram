@@ -1120,7 +1120,7 @@ async function keeperChecks() {
   keeper.hide();
   keeper.show();
   finish();
-  await again;
+  assert.equal(await stays, 'done');
   assert.equal(gone, 1);
   assert.ok(keeper.ready);
 
