@@ -35,7 +35,7 @@ A second brain for your Android phone. Everything stays on the phone, and there'
 </div>
 
 > [!NOTE]
-> **Beta.** Engram is at version 0.x and installs from an APK, not the Play Store. Check [what works and what doesn't](docs/STATUS.md) before you rely on it.
+> Engram is on [Google Play](https://play.google.com/store/apps/details?id=dev.pavitra.engram). It's still at version 0.x, so check [what works and what doesn't](docs/STATUS.md) before you rely on it.
 
 <br>
 
@@ -112,8 +112,9 @@ To be clear about what it is: the cloud copy is encrypted in transit and at rest
 
 ## Install
 
-1. On an Android phone (Android 7 or newer, 64-bit), go to **[engrm.app](https://engrm.app)** and tap **Download for Android**, or open **[the latest release](../../releases/latest)** directly, and download the `engram-…apk` file.
-2. Open the file and allow the install.
+On an Android phone (Android 7 or newer, 64-bit), open **[Engram on Google Play](https://play.google.com/store/apps/details?id=dev.pavitra.engram)** and tap **Install**.
+
+If you'd rather not use Play, download the `engram-…apk` file from **[the latest release](../../releases/latest)**, open it and allow the install.
 
 > [!IMPORTANT]
 > **Coming from 0.6 or earlier?** 0.7 has a new app id, so it installs beside the old app and starts empty. In the old app go to Settings, Back up. In the new one go to Settings, Restore, then uninstall the old app. Builds are signed with a development key for now, so one more reinstall will be needed when the real key arrives.
