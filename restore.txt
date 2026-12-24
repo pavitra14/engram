@@ -1,0 +1,2 @@
+backup: 3 files, 2 of them inside notes' text, 0 still encrypted
+restored: 3 files, 0 not encrypted, 3 whole
