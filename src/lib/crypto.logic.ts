@@ -119,19 +119,12 @@ export function databaseState({ available, key, gaveUp, noKey }: { available: bo
   return 'pending';
 }
 
-/**
- * What Settings says about encryption. True to the phone: pictures placed inside a note's
- * text before 0.16 are still stored plain (#65), so it says how many while there are any.
- */
-export function encryptionSummary(state: DatabaseState, bodyPictures: number): string {
+/** What Settings says about the notes' encryption. `sealProgress` follows it, with what the files on the phone show. */
+export function encryptionSummary(state: DatabaseState): string {
   if (state === 'unavailable') return "Not in this build. Your notes are protected by the phone's own encryption.";
-  const pictures =
-    bodyPictures > 0
-      ? ` ${bodyPictures === 1 ? '1 picture placed inside a note before version 0.16 is' : `${bodyPictures} pictures placed inside notes before version 0.16 are`} not encrypted yet.`
-      : '';
   switch (state) {
     case 'encrypted':
-      return `Your notes, recordings, pictures and files are stored encrypted. The key is kept by this phone and in your Google account, so a new phone can open your backup.${pictures}`;
+      return 'Your notes are stored encrypted. The key is kept by this phone and in your Google account, so a new phone can open your backup.';
     case 'waiting':
       return "Your notes are not encrypted yet. Engram is waiting for this phone's key from your Google account, and will encrypt them once it arrives.";
     case 'gaveUp':
@@ -169,10 +162,10 @@ export const UNREADABLE_KEY = 'unreadable_moved';
 
 export const UNREADABLE_MESSAGE = "Engram couldn't open the notes from your old phone. Import a backup to bring them in.";
 
-/** Progress through a note's own files to encrypt, for Settings. Pictures inside a note's text are not among them. */
+/** Progress through the notes' files to encrypt, for Settings. */
 export function sealProgress(done: number, total: number): string {
-  if (total <= 0 || done >= total) return 'All attached photos, recordings and files are encrypted.';
-  return `Encrypting photos, recordings and files: ${done} of ${total}.`;
+  if (total <= 0 || done >= total) return 'All your pictures, recordings and files are encrypted too.';
+  return `Encrypting pictures, recordings and files: ${done} of ${total}.`;
 }
 
 /**

@@ -3,6 +3,7 @@
  * in the HTML. Pure functions, tested in scripts/check.ts.
  */
 
+import { mediaNameOf } from './crypto.logic';
 import { safeFileName } from './names.logic';
 
 /** The picture addresses in a body's HTML, each once, in order. */
@@ -19,6 +20,15 @@ export function bodyPictures(html: string | null | undefined): string[] {
 /** The pictures that live in the app's own media folder, so a backup or a delete may touch them. */
 export function ownPictures(html: string | null | undefined): string[] {
   return bodyPictures(html).filter((s) => s.startsWith('file://') && /\/media\/[^/]+$/.test(s));
+}
+
+/**
+ * Every file in Engram's media folder that notes point at, each once: their own files and
+ * the pictures inside their text (#65). `mediaDir` is the folder's file:// address.
+ */
+export function filesToEncrypt(media: string[], bodies: string[], mediaDir: string): string[] {
+  const all = new Set([...media, ...bodies.flatMap(ownPictures)]);
+  return [...all].filter((p) => mediaNameOf(p, mediaDir));
 }
 
 /** The file's own name, the last part of its address. */

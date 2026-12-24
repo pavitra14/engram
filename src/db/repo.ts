@@ -305,27 +305,18 @@ export async function pictureUsedElsewhere(db: Db, src: string, id: string): Pro
   return !!r;
 }
 
-/** The formatted bodies that hold a picture, trashed notes included, for counting pictures inside notes (#65). */
+/** The formatted bodies that hold a picture, trashed notes and earlier versions included, to find the pictures inside notes (#65). */
 export async function bodiesWithPictures(db: Db): Promise<string[]> {
-  const rows = await db.all<{ body_html: string }>("SELECT body_html FROM thoughts WHERE body_html LIKE '%<img%'");
+  const rows = await db.all<{ body_html: string }>(
+    "SELECT body_html FROM thoughts WHERE body_html LIKE '%<img%' UNION SELECT body_html FROM versions WHERE body_html LIKE '%<img%'",
+  );
   return rows.map((r) => r.body_html);
 }
 
-/**
- * Every note's own file (its media_path), trash included, leaving out any file that a
- * note's body also shows as a picture. Those count as body pictures: new ones are
- * encrypted when they are placed (0.16), and ones from before 0.16 stay plain until
- * they are moved over (#65).
- */
+/** Every note's own file (its media_path), trash included. */
 export async function mediaPaths(db: Db): Promise<string[]> {
   const rows = await db.all<{ media_path: string }>('SELECT DISTINCT media_path FROM thoughts WHERE media_path IS NOT NULL');
-  const out: string[] = [];
-  for (const r of rows) {
-    const like = `%${r.media_path.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
-    const inBody = await db.first<{ id: string }>("SELECT id FROM thoughts WHERE body_html LIKE ? ESCAPE '\\' LIMIT 1", [like]);
-    if (!inBody) out.push(r.media_path);
-  }
-  return out;
+  return rows.map((r) => r.media_path);
 }
 
 /** Adds the words read from a picture in a note's body to what is already stored for the note. */

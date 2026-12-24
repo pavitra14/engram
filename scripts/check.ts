@@ -70,7 +70,7 @@ import {
 } from '../src/lib/crypto.logic';
 import { notionId, notionSummary, placePictures, planNotion, resolvePath, titleFromPath } from '../src/lib/notion.logic';
 import { queryWords, snippet, whereFound } from '../src/lib/searchwhere.logic';
-import { bodyPictureKey, bodyPictures, fitPicture, movePictures, ownPictures, pictureName, showPictures } from '../src/lib/pictures.logic';
+import { bodyPictureKey, bodyPictures, filesToEncrypt, fitPicture, movePictures, ownPictures, pictureName, showPictures } from '../src/lib/pictures.logic';
 import { decodeSafely, isPlainName, safeFileName } from '../src/lib/names.logic';
 import { EXIT_LINES, exitLine, savedToday, savedTodayLine } from '../src/lib/exitPrompt.logic';
 import { meaningSimilarity, nearMisses, related, relateAll, surfaceTokens, tokenize, whyLinked } from '../src/lib/linker';
@@ -538,6 +538,7 @@ assert.deepEqual(splitQuick('x'.repeat(200)), { title: null, body: 'x'.repeat(20
 assert.equal(htmlToText('<html><h2>Plan</h2><ul><li>Buy <b>rye</b> &amp; salt</li><li>Bake</li></ul><p>Done</p></html>'), 'Plan\nBuy rye & salt\nBake\nDone');
 assert.equal(isFormatted('<html><p>plain words</p><br></html>'), false, 'paragraphs alone are not formatting');
 assert.equal(isFormatted('<html><p>some <b>bold</b></p></html>'), true);
+assert.equal(isFormatted('<html><p>plain words</p><img src="file:///data/media/a.jpg" width="10" height="10"/></html>'), true, 'a picture is kept, also when the words around it are plain');
 assert.equal(htmlToText(textToHtml('one <two>\n\nthree & four')), 'one <two>\n\nthree & four', 'plain words survive a round trip');
 
 // --- repeating reminders and the parts of the to-do list ---
@@ -1817,14 +1818,11 @@ async function cryptoChecks(): Promise<void> {
   assert.equal(databaseState({ available: true, key: false, gaveUp: true, noKey: false }), 'gaveUp');
   assert.equal(databaseState({ available: true, key: false, gaveUp: false, noKey: true }), 'waiting');
   assert.equal(databaseState({ available: true, key: false, gaveUp: false, noKey: false }), 'pending');
-  assert.ok(!/next time/i.test(encryptionSummary('gaveUp', 0)), 'never promises a try it will not make');
-  assert.ok(/couldn't encrypt/i.test(encryptionSummary('gaveUp', 0)));
-  assert.ok(/next time Engram starts/.test(encryptionSummary('pending', 0)));
-  assert.ok(/waiting/.test(encryptionSummary('waiting', 0)));
-  assert.ok(!/not encrypted yet/.test(encryptionSummary('encrypted', 0)));
-  assert.ok(encryptionSummary('encrypted', 1).endsWith('1 picture placed inside a note before version 0.16 is not encrypted yet.'));
-  assert.ok(encryptionSummary('encrypted', 4).endsWith('4 pictures placed inside notes before version 0.16 are not encrypted yet.'));
-  assert.ok(!/photos, recordings/.test(encryptionSummary('encrypted', 4)), 'does not claim every photo is encrypted');
+  assert.ok(!/next time/i.test(encryptionSummary('gaveUp')), 'never promises a try it will not make');
+  assert.ok(/couldn't encrypt/i.test(encryptionSummary('gaveUp')));
+  assert.ok(/next time Engram starts/.test(encryptionSummary('pending')));
+  assert.ok(/waiting/.test(encryptionSummary('waiting')));
+  assert.ok(!/pictures|recordings|files/.test(encryptionSummary('encrypted')), 'what is said of pictures and files comes from counting them');
   // The line under "Leave Engram?" (#61): short, calm, and personal only when it's true.
   assert.ok(EXIT_LINES.length >= 4);
   for (const line of [...EXIT_LINES, savedTodayLine(1)!, savedTodayLine(12)!]) {
@@ -1845,19 +1843,20 @@ async function cryptoChecks(): Promise<void> {
   for (const [plain, sealed] of [[0, 60], [1, 61], [4040, 4100], [4041, 4117], [8121, 8213], [1_000_003, 1_003_983]]) {
     assert.equal(plainSizeFromSealed(sealed), plain, `plain size of ${sealed}`);
   }
-  assert.equal(sealProgress(3, 3), 'All attached photos, recordings and files are encrypted.');
-  assert.equal(sealProgress(1, 4), 'Encrypting photos, recordings and files: 1 of 4.');
+  assert.equal(sealProgress(3, 3), 'All your pictures, recordings and files are encrypted too.');
+  assert.equal(sealProgress(1, 4), 'Encrypting pictures, recordings and files: 1 of 4.');
   assert.match(unreadableFolder(Date.UTC(2026, 11, 12, 10, 5, 7)), /^unreadable\/2026-12-12-10-05-07$/);
 
-  // A picture shown in a note's body stays plain, because the editor reads it by path.
+  // Every file of a note's own is found to encrypt, the pictures inside its text and inside its earlier versions too (#65).
   const db = nodeDb();
   await repo.prepare(db);
   await repo.insertThought(db, { kind: 'image', body: '', media_path: `${dir}own.jpg` });
   await repo.insertThought(db, { kind: 'image', body: '', media_path: `${dir}shared.jpg` });
   await repo.insertThought(db, { kind: 'text', body: 'x', body_html: `<p>x</p><img src="${dir}shared.jpg" width="10" height="10">` });
-  assert.deepEqual(await repo.mediaPaths(db), [`${dir}own.jpg`]);
-  // Pictures inside notes are found for Settings to count (#65).
-  assert.deepEqual(await repo.bodiesWithPictures(db), [`<p>x</p><img src="${dir}shared.jpg" width="10" height="10">`]);
+  const edited = await repo.insertThought(db, { kind: 'text', body: 'y', body_html: `<p>y</p><img src="${dir}earlier.jpg"><img src="https://example.com/media/web.jpg">` });
+  await repo.updateThought(db, edited.id, { title: null, body: 'y', body_html: '<p>y</p>' });
+  assert.deepEqual((await repo.mediaPaths(db)).sort(), [`${dir}own.jpg`, `${dir}shared.jpg`]);
+  assert.deepEqual(filesToEncrypt(await repo.mediaPaths(db), await repo.bodiesWithPictures(db), dir).sort(), [`${dir}earlier.jpg`, `${dir}own.jpg`, `${dir}shared.jpg`], 'each once, and nothing from outside the folder');
 }
 
 async function historyChecks(): Promise<void> {

@@ -251,12 +251,11 @@ function extensionOf(name: string, mimeType: string | undefined, fallback: strin
 /**
  * Copies a file (file:// or content://) into the app's own storage and returns the new URI.
  * A note's own file is encrypted on the way in (#51), read straight from the source so no
- * plain copy is written. `plain` keeps it as it is: pictures inside a note's body, which the
- * editor reads by path.
+ * plain copy is written.
  */
-export async function importMedia(uri: string, mimeType: string | undefined, fallbackExt: string, name?: string, { plain = false }: { plain?: boolean } = {}): Promise<string> {
+export async function importMedia(uri: string, mimeType: string | undefined, fallbackExt: string, name?: string): Promise<string> {
   const dest = new File(mediaDir(), `${randomUUID()}.${extensionOf(name ?? uri, mimeType, fallbackExt)}`);
-  const c = plain ? null : cipher();
+  const c = cipher();
   // Already Engram's own encrypted file (a duplicate): a plain copy keeps it encrypted.
   if (c && !isEncryptedFile(uri)) {
     try {
