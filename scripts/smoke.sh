@@ -290,13 +290,17 @@ if [ -n "${IMG_ID:-}" ]; then
 fi
 # 0.17 (#70): a GIF inside a note moves. The test picture turns from red to blue and back
 # every 0.4 s, so screenshots taken over a few seconds must show both colours.
+# The copy keeps the file's old date, so it is touched to come first in the photo picker.
 adb push scripts/fixtures/moving.gif /sdcard/Pictures/engram-moving.gif >/dev/null
+adb shell touch /sdcard/Pictures/engram-moving.gif
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/engram-moving.gif >/dev/null; sleep 4
 open "engram://compose?title=Moving%20picture"; sleep 5
 adb shell input text "/pic"; sleep 2
 tap_label "Picture"; sleep 2
 tap_label "Choose from your pictures"; sleep 5
-tap_label '(Photo|Image|GIF|Animated)[^"]* taken on[^"]*'; sleep 6; shot 47f-gif-inside-note
+shot 47f-gif-picker
+adb exec-out cat /sdcard/ui.xml | grep -oE 'content-desc="[^"]* taken on[^"]*"' | head -3
+tap_label '(Photo|Image|GIF|Animated)[^"]* taken on[^"]*'; sleep 6; shot 47g-gif-inside-note
 SEEN=""
 for i in $(seq 1 12); do
   SEEN="$SEEN $(adb exec-out screencap | python3 scripts/red-or-blue.py)"

@@ -1,4 +1,4 @@
-"""Reads a raw `adb exec-out screencap` on stdin and says which test colour fills more than 1% of it."""
+"""Reads a raw `adb exec-out screencap` on stdin and says which test colour fills more than 5% of it."""
 import struct
 import sys
 
@@ -11,4 +11,4 @@ for i in range(0, len(pixels) - 4, 4 * 7):
     total += 1
     red += r > 180 and g < 80 and b < 80
     blue += b > 180 and g < 80 and r < 80
-print("red" if red > total / 100 else "blue" if blue > total / 100 else "none")
+print("red" if red > total / 20 else "blue" if blue > total / 20 else "none")
