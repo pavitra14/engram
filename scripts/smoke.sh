@@ -39,6 +39,8 @@ scroll_to() {
   done
   echo "not found: $1"
 }
+# When a check fails, keep what the app itself logged, before the emulator is gone.
+trap 'if [ $? -ne 0 ]; then echo "Engram'"'"'s own log:"; adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -60 | tee "$OUT/logcat-failed.txt"; fi' EXIT
 launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 
 # The emulator's own launcher sometimes hangs and puts a "not responding" dialog over
@@ -297,9 +299,10 @@ if [ -n "${IMG_ID:-}" ]; then
     adb shell am force-stop "$PKG"; sleep 1
     adb shell "su 0 sh -c 'cat /data/media/0/Pictures/engram-test.png > $MEDIA/$PIC'"
     OLD=$(starts)
-    launch; sleep 20
-    NOW=$(starts)
-    echo "picture inside a note starts with: $NEW as placed, $OLD as an old one, $NOW after a start" | tee "$OUT/old-picture.txt"
+    # Engram encrypts old files once its screens are up. A busy emulator can take a while over that.
+    launch; SECS=$SECONDS; NOW=$OLD
+    while [ "$NOW" != "ENG1" ] && [ $((SECONDS - SECS)) -lt 90 ]; do sleep 5; NOW=$(starts); done
+    echo "picture inside a note starts with: $NEW as placed, $OLD as an old one, $NOW $((SECONDS - SECS)) seconds after a start" | tee "$OUT/old-picture.txt"
     open "engram://latest"; sleep 6; shot 47h-old-picture-encrypted
     adb shell input keyevent 4; sleep 2
     if [ "$OLD" != "ENG1" ] && [ "$NOW" != "ENG1" ]; then echo "An older picture inside a note was not encrypted."; exit 1; fi
