@@ -192,10 +192,17 @@ function writeTries(t: EncryptTries): void {
   }
 }
 
+let retryAsked = false;
+
 /** Lets the next launch try to encrypt the database again, after it gave up (#66). */
 export function tryEncryptingAgain(): void {
   writeTries({ count: 0, version: appVersion(), error: '' });
+  retryAsked = true;
 }
+
+/** Whether another try was asked for on this launch. Kept here so it outlives the Settings screen (#69). */
+export const encryptRetryAsked = (): boolean => retryAsked;
+
 /** How many launches waited for Block Store to hand back the key for a waiting snapshot. */
 const keyWaits = (set?: number) => counter('key-wait-tries', set);
 

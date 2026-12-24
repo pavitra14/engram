@@ -7,7 +7,7 @@ import { Directory, Paths } from 'expo-file-system';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Db } from '@/db/db';
-import { databaseEncrypted, databaseStatus, lastEncryptError, tryEncryptingAgain } from '@/db/encrypt';
+import { databaseEncrypted, databaseStatus, encryptRetryAsked, lastEncryptError, tryEncryptingAgain } from '@/db/encrypt';
 
 import { canEncrypt } from './crypto';
 import { type DatabaseState, encryptionSummary, sealProgress } from './crypto.logic';
@@ -38,7 +38,7 @@ export function useEncryption(db: Db, version: number) {
     total: 0,
     bodyPictures: 0,
     unreadable: false,
-    retryAsked: false,
+    retryAsked: encryptRetryAsked(),
   });
   const [busy, setBusy] = useState(false);
 
@@ -72,7 +72,7 @@ export function useEncryption(db: Db, version: number) {
   /** Lets the next start try to encrypt the database again, after it gave up (#66). */
   const tryAgain = useCallback(() => {
     tryEncryptingAgain();
-    setState((s) => ({ ...s, retryAsked: true }));
+    setState((s) => ({ ...s, retryAsked: encryptRetryAsked() }));
   }, []);
 
   const status: DatabaseState = state.retryAsked && state.status === 'gaveUp' ? 'pending' : state.status;

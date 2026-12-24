@@ -22,6 +22,15 @@ export function compareVersions(a: Version, b: Version): number {
   return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
 }
 
+/**
+ * "v0.16.0-rc.3" and "v0.8.0-alpha.1" are test builds whatever GitHub says about them:
+ * rc.3 once lost its pre-release mark and was offered in place of the final 0.16.0 (#74).
+ * A "-beta" is not one; every release up to 0.12 was an ordinary beta.
+ */
+export function isTestBuild(tag: string): boolean {
+  return /^v?\d+\.\d+\.\d+-(rc|alpha)(?![a-z])/i.test(tag.trim());
+}
+
 /** The fields of a GitHub release this feature reads. */
 export type Release = { tag_name: string; html_url: string; body?: string | null; draft?: boolean; prerelease?: boolean };
 
@@ -29,15 +38,15 @@ export type Found = { version: string; url: string; notes: string };
 
 /**
  * The newest published release that is newer than `installed`, or null.
- * Drafts and pre-releases are skipped: a pre-release is the owner's to test and
- * promote by hand (AGENTS.md, Releasing), so testers are not sent to one.
+ * Drafts, pre-releases and test builds are skipped: a pre-release is the owner's to
+ * test and promote by hand (AGENTS.md, Releasing), so testers are not sent to one.
  */
 export function newerRelease(releases: Release[], installed: string): Found | null {
   const mine = parseVersion(installed);
   if (!mine) return null;
   let best: { r: Release; v: Version } | null = null;
   for (const r of releases) {
-    if (!r || r.draft || r.prerelease) continue;
+    if (!r || r.draft || r.prerelease || isTestBuild(r.tag_name ?? '')) continue;
     const v = parseVersion(r.tag_name);
     if (!v || compareVersions(v, mine) <= 0) continue;
     if (!best || compareVersions(v, best.v) > 0) best = { r, v };
