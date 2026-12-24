@@ -56,13 +56,28 @@ const SAMPLES: (Omit<NewThought, 'created_at'> & { ago: number })[] = [
   { kind: 'text', body: 'Book the vehicle in at the garage for maintenance', ago: 131 },
 ];
 
-/** Loads a small demo brain. Does nothing if the brain already has thoughts. */
-export async function loadSamples(db: Db): Promise<boolean> {
+/**
+ * Loads a small demo brain. Does nothing if the brain already has thoughts.
+ * `extra` adds that many longer notes made from the same sentences, for measuring
+ * memory with a full brain (scripts/memory.sh).
+ */
+export async function loadSamples(db: Db, extra = 0): Promise<boolean> {
   if ((await repo.countThoughts(db)) > 0) return false;
   const now = Date.now();
   for (const { ago, ...t } of SAMPLES) {
     await repo.insertThought(db, { ...t, source: 'sample', created_at: now - ago * H });
   }
+  for (let i = 0; i < Math.min(extra, 5000); i++) {
+    const part = (n: number) => SAMPLES[(i * 7 + n * 11) % SAMPLES.length].body;
+    await repo.insertThought(db, {
+      kind: 'text',
+      title: `Note ${i + 1}: ${part(0).slice(0, 40)}`,
+      body: [1, 2, 3, 4].map(part).join('. '),
+      source: 'sample',
+      created_at: now - (200 + i) * H,
+    });
+  }
   await rebuildAllLinks(db);
+  if (extra) console.log(`engram: samples loaded, ${extra} extra`);
   return true;
 }
