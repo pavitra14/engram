@@ -153,7 +153,7 @@ You do not need the Android SDK locally. CI builds the APK.
 - **Groups are derived, not stored.** `computeGroups` runs label propagation over the links and names each group from its shared words. A group's id is its smallest member id and can change when links change; screens must cope with a group id that no longer exists.
 - **Do not read the clipboard without a tap.** `Clipboard.hasStringAsync()` is fine at any time; `getStringAsync()` triggers Android's "pasted from clipboard" notice and iOS's paste prompt, so call it only in response to the person tapping the prompt.
 - **The license list ships with the app.** `src/lib/licenses.json` holds every library in the bundle with its license text, made by `scripts/licenses.mjs`; native libraries are listed by hand in `scripts/licenses/native.mjs`. `npm run check` fails when a dependency is missing from it.
-- **A problem report carries two version numbers and nothing else** (`feedback.logic.ts`): never a note, a count or an id. It opens in the person's own mail app; Engram never sends it.
+- **A problem report carries two version numbers and nothing else** (`feedback.logic.ts`): never a note, a count or an id. The error screen's report adds the error it shows. It opens in the person's own mail app; Engram never sends it.
 - **Copy is plain and specific.** Buttons name the action ("Export a backup"); errors say what happened and what to do. Users see "thought", "link" and "group", never "node", "edge", "cluster" or "embedding".
 - **Expo APIs change every SDK.** Before using an Expo or React Native API, read the installed type definitions in `node_modules/<pkg>/build/*.d.ts` or the versioned docs at `https://docs.expo.dev/versions/v58.0.0/`. Do not rely on memory.
 

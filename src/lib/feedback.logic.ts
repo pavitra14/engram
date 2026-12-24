@@ -1,6 +1,7 @@
 /**
- * What "Report a problem" puts in the email (#75): which Engram and which Android, and
- * nothing else. No note, no count and no id ever goes in here. Tested in scripts/check.ts.
+ * What "Report a problem" puts in the email (#75): which Engram and which Android, and from
+ * the error screen the error it shows. No note, no count and no id ever goes in here.
+ * Tested in scripts/check.ts.
  */
 export const CONTACT = 'contact@engrm.app';
 
