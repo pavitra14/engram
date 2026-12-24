@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
+import { useEffect, useState } from 'react';
 import { Image } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { StorageAccessFramework } from 'expo-file-system/legacy';
@@ -11,6 +12,7 @@ import * as repo from '@/db/repo';
 import type { Thought } from '@/db/types';
 
 import { type Backup, makeBackup, mediaKey, mediaKeys, mediaName, parseBackup, restoreBackup } from './backup.logic';
+import { backupWarning, type Failure, hide, parseFailure, parseHidden, type Warning, weeklyDue } from './backupwarning.logic';
 import { dataChanged } from './bus';
 import { fileNames, type ImportedNote, noteToMarkdown, parseKeep, parseTextFile } from './markdown';
 import { bodyPictureKey, fitPicture, ownPictures, pictureName } from './pictures.logic';
@@ -19,7 +21,7 @@ import { NOTION_NOTEBOOK, type NotionFile, type NotionPlan, PICTURE_RE, placePic
 import { reconcileReminders } from './reminders';
 import { titleOf } from './text';
 import { isOwnMedia, plainCopy, sealFile } from './media';
-import { writeRestorePoint } from './restorePoint';
+import { restorePointStatus, writeRestorePoint } from './restorePoint';
 import { safeFileName } from './names.logic';
 
 /** Words, links and tags only, as one JSON file. Kept for the crash screen, where the smallest thing that can work is wanted. */
@@ -419,43 +421,127 @@ export async function importNotion(db: Db, exp: NotionExport, relinkAll: (db: Db
 
 // ---------- a backup every week, by itself ----------
 
-const WEEK = 7 * 86_400_000;
 
 export async function autoBackupFolder(db: Db): Promise<string | null> {
   return (await repo.getMeta(db, 'backup_folder')) || null;
 }
 
+let choosing = false;
+
 /** Asks the person to choose a folder, then writes the first backup there. Returns false if they backed out. */
 export async function chooseBackupFolder(db: Db): Promise<boolean> {
-  const p = await StorageAccessFramework.requestDirectoryPermissionsAsync();
-  if (!p.granted) return false;
-  await repo.setMeta(db, 'backup_folder', p.directoryUri);
-  await writeBackupTo(db, p.directoryUri);
-  return true;
+  // Coming back from the folder picker is also a return to Engram, which tries the weekly
+  // backup. While a folder is being chosen that waits, or two would be written.
+  choosing = true;
+  try {
+    const p = await StorageAccessFramework.requestDirectoryPermissionsAsync();
+    if (!p.granted) return false;
+    await repo.setMeta(db, 'backup_folder', p.directoryUri);
+    await writeBackupTo(db, p.directoryUri);
+    return true;
+  } finally {
+    choosing = false;
+  }
 }
 
 export async function stopAutoBackup(db: Db): Promise<void> {
   await repo.setMeta(db, 'backup_folder', '');
+  await repo.setMeta(db, FAILED_KEY, '');
+  tellBackup();
 }
 
 async function writeBackupTo(db: Db, folder: string): Promise<void> {
-  const backup: Backup = await makeBackup(db);
-  const stamp = new Date().toISOString().slice(0, 10);
-  const uri = await StorageAccessFramework.createFileAsync(folder, `engram-backup-${stamp}`, 'application/json');
-  await StorageAccessFramework.writeAsStringAsync(uri, JSON.stringify(backup));
-  await repo.setMeta(db, 'backup_last', String(Date.now()));
+  try {
+    const backup: Backup = await makeBackup(db);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const uri = await StorageAccessFramework.createFileAsync(folder, `engram-backup-${stamp}`, 'application/json');
+    await StorageAccessFramework.writeAsStringAsync(uri, JSON.stringify(backup));
+    await repo.setMeta(db, 'backup_last', String(Date.now()));
+    await repo.setMeta(db, FAILED_KEY, '');
+  } catch (e) {
+    // Kept so Today and Settings can say it stopped (#76), until a write works again.
+    await repo.setMeta(db, FAILED_KEY, JSON.stringify({ at: Date.now(), message: e instanceof Error ? e.message : String(e) } satisfies Failure));
+    throw e;
+  } finally {
+    tellBackup();
+  }
 }
 
 /** When a folder has been chosen and the last backup is a week old, writes a new one. Run when the app opens. */
 export async function backupIfDue(db: Db): Promise<void> {
+  if (choosing) return;
   try {
     const folder = await autoBackupFolder(db);
     if (!folder) return;
     const last = Number(await repo.getMeta(db, 'backup_last')) || 0;
-    if (Date.now() - last < WEEK || (await repo.countThoughts(db)) === 0) return;
+    if (!weeklyDue(last, Date.now(), await repo.countThoughts(db))) return;
     await writeBackupTo(db, folder);
   } catch (e) {
-    // The folder may have been removed or its permission taken back. Settings shows the date of the last one that worked.
+    // The folder may have been removed or its permission taken back. Today says so (#76), and the next opening tries again.
     console.log('engram: weekly backup not written', e instanceof Error ? e.message : String(e));
+  } finally {
+    checked = true;
+    tellBackup();
   }
+}
+
+// ---------- the warning on Today ----------
+
+const FAILED_KEY = 'backup_failed';
+const HIDDEN_KEY = 'backup_warning_hidden';
+
+/** Whether this launch has already tried the weekly backup. Before that, an old date only means it is about to be written. */
+let checked = false;
+const backupListeners = new Set<() => void>();
+const tellBackup = () => backupListeners.forEach((l) => l());
+
+/** The last weekly backup that could not be written, unless one has been written since. */
+export const backupFailure = async (db: Db): Promise<Failure | null> => parseFailure(await repo.getMeta(db, FAILED_KEY));
+
+async function readWarning(db: Db): Promise<Warning | null> {
+  if (!checked) return null;
+  const [folder, last, failure, notes, google, hidden] = await Promise.all([
+    autoBackupFolder(db),
+    repo.getMeta(db, 'backup_last'),
+    backupFailure(db),
+    repo.countThoughts(db),
+    restorePointStatus(db),
+    repo.getMeta(db, HIDDEN_KEY),
+  ]);
+  return backupWarning({
+    weeklyOn: !!folder,
+    last: Number(last) || 0,
+    failure,
+    notes,
+    googleOn: google.on,
+    googleBig: google.big,
+    hidden: parseHidden(hidden),
+    now: Date.now(),
+    day: (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }),
+  });
+}
+
+/** "Not now", and after a full backup: hides the card for a while. It comes back if the backup still isn't working. */
+export async function hideBackupWarning(db: Db, kind: Warning['kind']): Promise<void> {
+  await repo.setMeta(db, HIDDEN_KEY, hide(parseHidden(await repo.getMeta(db, HIDDEN_KEY)), kind, Date.now()));
+  tellBackup();
+}
+
+/** What Today should say about a backup that has stopped, kept current as backups are tried. */
+export function useBackupWarning(db: Db): Warning | null {
+  const [warning, setWarning] = useState<Warning | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      void readWarning(db)
+        .then((w) => live && setWarning(w))
+        .catch(() => {});
+    load();
+    backupListeners.add(load);
+    return () => {
+      live = false;
+      backupListeners.delete(load);
+    };
+  }, [db]);
+  return warning;
 }

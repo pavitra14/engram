@@ -74,7 +74,7 @@ src/
                        translate.ts (English versions, on the phone), habits.ts (daily question,
                        streak, week numbers, note templates), when.ts (dates in plain words), checks.ts (check boxes),
                        meaning.logic.ts (every similarity bar, keyed by model), vectors.ts, search.logic.ts, searchfilters.logic.ts, resurface.ts, suggest.ts, keypoints.logic.ts, share.ts, selection.ts, voice.logic.ts,
-                       recall.ts, projects.ts, markdown.ts, ocr.ts, ask.ts (+ ask.logic.ts), usage.ts (+ usage.logic.ts, anonymous usage counts), updates.ts (+ updates.logic.ts, telling people about new versions), feedback.ts (+ feedback.logic.ts, the problem report email and the Play page), focus.ts, briefs.ts, lock.ts, toast.ts, actions.ts, backup.ts (+ backup.logic.ts, what a backup holds and how it is restored; tested in Node), samples.ts, bus.ts, text.ts
+                       recall.ts, projects.ts, markdown.ts, ocr.ts, ask.ts (+ ask.logic.ts), usage.ts (+ usage.logic.ts, anonymous usage counts), updates.ts (+ updates.logic.ts, telling people about new versions), feedback.ts (+ feedback.logic.ts, the problem report email and the Play page), focus.ts, briefs.ts, lock.ts, toast.ts, actions.ts, backup.ts (+ backup.logic.ts, what a backup holds and how it is restored; backupwarning.logic.ts, when Today says a backup has stopped; tested in Node), samples.ts, bus.ts, text.ts
   theme.tsx            light and black palettes, type scale, ThemeProvider, useTheme()
 assets/brand/          SVG sources for the mark and wordmark; PNGs in assets/images are rendered from them
 index.ts               entry point: expo-router plus the widget task handler

@@ -16,7 +16,7 @@ import * as repo from '@/db/repo';
 import { EXIT_CONFIRM_KEY } from '@/lib/exitPrompt';
 import { DAILY_ON_KEY, DAILY_TEMPLATE, DAILY_TEMPLATE_KEY } from '@/lib/daily.logic';
 import { TEMPLATES } from '@/lib/habits';
-import { autoBackupFolder, chooseBackupFolder, exportFullBackup, exportMarkdown, importBackup, importNotes, stopAutoBackup } from '@/lib/backup';
+import { autoBackupFolder, backupFailure, chooseBackupFolder, exportFullBackup, exportMarkdown, importBackup, importNotes, stopAutoBackup } from '@/lib/backup';
 import { type Briefs, briefSettings, EVENINGS, MORNINGS, saveBriefSettings, SUGGESTED_EVENING, timeLabel } from '@/lib/briefs';
 import { canLock, confirmItIsYou, LOCK_DELAYS, type LockSetting, lockSetting, saveLockSetting } from '@/lib/lock';
 import { allowed as notificationsAllowed } from '@/lib/reminders';
@@ -142,7 +142,7 @@ export default function SettingsScreen() {
   const [tileOpens, setTileOpens] = useState<'voice' | 'note'>('voice');
   const [briefs, setBriefs] = useState<Briefs>({ morning: null, evening: null, sticky: false });
   const [lock, setLock] = useState<LockSetting>({ on: false, afterMs: 0 });
-  const [backupTo, setBackupTo] = useState<{ folder: string | null; last: number }>({ folder: null, last: 0 });
+  const [backupTo, setBackupTo] = useState<{ folder: string | null; last: number; failed: boolean }>({ folder: null, last: 0, failed: false });
   const [snapshot, setSnapshot] = useState<(RestorePointStatus & { line: string }) | null>(null);
   const readSnapshot = useCallback(async () => {
     const s = await restorePointStatus(db);
@@ -190,7 +190,7 @@ export default function SettingsScreen() {
   useEffect(() => {
     let live = true;
     (async () => {
-      const [pr, sh, tile, b, l, folder, last, trash] = await Promise.all([
+      const [pr, sh, tile, b, l, folder, last, failure, trash] = await Promise.all([
         repo.getMeta(db, 'plain_reminders'),
         repo.getMeta(db, 'shake'),
         repo.getMeta(db, 'tile_opens'),
@@ -198,6 +198,7 @@ export default function SettingsScreen() {
         lockSetting(db),
         autoBackupFolder(db),
         repo.getMeta(db, 'backup_last'),
+        backupFailure(db),
         repo.listTrash(db),
       ]);
       if (!live) return;
@@ -206,7 +207,7 @@ export default function SettingsScreen() {
       setTileOpens(tile === 'note' ? 'note' : 'voice');
       setBriefs(b);
       setLock(l);
-      setBackupTo({ folder, last: Number(last) || 0 });
+      setBackupTo({ folder, last: Number(last) || 0, failed: !!failure });
       setTrashed(trash.length);
     })();
     return () => {
@@ -446,7 +447,7 @@ export default function SettingsScreen() {
     'All off. Linking by meaning, translation and your calendar.',
   ).replace(/^./, (x) => x.toUpperCase());
   const privacySummary = `${lock.on ? 'App lock on' : 'App lock off'}, usage counts ${usage === 'yes' ? 'on' : 'off'}. Your notes stay on this phone.`;
-  const dataSummary = `${count} ${count === 1 ? 'thought' : 'thoughts'}${books && books.length ? ` in ${books.length} ${books.length === 1 ? 'notebook' : 'notebooks'} and Inbox` : ''}. ${backupTo.folder ? (backupTo.last ? `Backed up ${relativeTime(backupTo.last)}.` : 'Automatic backup is on.') : 'No automatic backup yet.'}`;
+  const dataSummary = `${count} ${count === 1 ? 'thought' : 'thoughts'}${books && books.length ? ` in ${books.length} ${books.length === 1 ? 'notebook' : 'notebooks'} and Inbox` : ''}. ${backupTo.folder ? (backupTo.failed ? 'The weekly backup needs a folder.' : backupTo.last ? `Backed up ${relativeTime(backupTo.last)}.` : 'Automatic backup is on.') : 'No automatic backup yet.'}`;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -884,7 +885,7 @@ export default function SettingsScreen() {
                     title="Back up every week"
                     sub={
                       backupTo.folder
-                        ? `On. ${backupTo.last ? `Last written ${new Date(backupTo.last).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.` : 'Not written yet.'} Words, tags and links; files and recordings are not included.`
+                        ? `${backupTo.failed ? 'On, but the last try could not write to the folder.' : 'On.'} ${backupTo.last ? `Last written ${new Date(backupTo.last).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.` : 'Not written yet.'} Words, tags and links; files and recordings are not included.`
                         : 'Off. Choose a folder and Engram writes a backup file there once a week when you open it.'
                     }
                     action={backupTo.folder ? 'Stop' : 'Choose'}
@@ -892,15 +893,29 @@ export default function SettingsScreen() {
                       run(async () => {
                         if (backupTo.folder) {
                           await stopAutoBackup(db);
-                          setBackupTo({ folder: null, last: backupTo.last });
+                          setBackupTo({ folder: null, last: backupTo.last, failed: false });
                           return 'Weekly backups stopped. Files already written stay where they are.';
                         }
                         if (!(await chooseBackupFolder(db))) return null;
-                        setBackupTo({ folder: await autoBackupFolder(db), last: Date.now() });
+                        setBackupTo({ folder: await autoBackupFolder(db), last: Date.now(), failed: false });
                         return 'The first backup is in that folder. A new one is written each week.';
                       })
                     }
                   />
+                  {backupTo.folder && backupTo.failed ? (
+                    <Row
+                      title="Choose the backup folder again"
+                      sub="The folder may have been moved or deleted, or Engram may no longer be allowed to write there. A backup is written as soon as you choose one."
+                      action="Choose"
+                      onPress={() =>
+                        run(async () => {
+                          if (!(await chooseBackupFolder(db))) return null;
+                          setBackupTo({ folder: await autoBackupFolder(db), last: Date.now(), failed: false });
+                          return 'A new backup is in that folder. The next one is written in a week.';
+                        })
+                      }
+                    />
+                  ) : null}
                   {snapshot ? (
                     <Row
                       title="Back up to your Google account"
