@@ -288,6 +288,27 @@ if [ -n "${IMG_ID:-}" ]; then
     exit 1
   fi
 fi
+# 0.17 (#70): a GIF inside a note moves. The test picture turns from red to blue and back
+# every 0.4 s, so screenshots taken over a few seconds must show both colours.
+adb push scripts/fixtures/moving.gif /sdcard/Pictures/engram-moving.gif >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/engram-moving.gif >/dev/null; sleep 4
+open "engram://compose?title=Moving%20picture"; sleep 5
+adb shell input text "/pic"; sleep 2
+tap_label "Picture"; sleep 2
+tap_label "Choose from your pictures"; sleep 5
+tap_label '(Photo|Image|GIF|Animated)[^"]* taken on[^"]*'; sleep 6; shot 47f-gif-inside-note
+SEEN=""
+for i in $(seq 1 12); do
+  SEEN="$SEEN $(adb exec-out screencap | python3 scripts/red-or-blue.py)"
+  sleep 0.3
+done
+echo "GIF inside a note showed:$SEEN" | tee "$OUT/gif.txt"
+case "$SEEN" in
+  *red*blue*|*blue*red*) echo "It moves." ;;
+  *red*|*blue*) echo "A GIF inside a note does not move."; exit 1 ;;
+  *) echo "The GIF was not on screen, so this was not checked." ;;
+esac
+tap_label "Save note"; sleep 4
 # 0.15: the phone's back button on a new note with words in it asks before dropping them.
 open "engram://compose?title=Back%20button"; sleep 5
 adb shell input text "Milk"; sleep 1

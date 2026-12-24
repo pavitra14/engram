@@ -1021,6 +1021,10 @@ assert.match(runSummary({ made: 2, checked: 2, failed: 1, problem: { kind: 'pack
   assert.equal(found?.notes, "What's new\n• Faster map");
   assert.equal(newerRelease(list, '0.11.0'), null, 'nothing when up to date');
   assert.equal(newerRelease([], '0.9.0'), null);
+  // #74: an rc that lost its pre-release mark is still a test build, whatever the order.
+  for (const tags of [['v0.16.0-rc.3', 'v0.16.0'], ['v0.16.0', 'v0.16.0-rc.3']])
+    assert.equal(newerRelease(tags.map((t) => rel(t)), '0.15.0')?.version, '0.16.0', 'the final release, never its rc');
+  assert.equal(newerRelease([rel('v0.17.0-rc.1'), rel('v0.17.0-alpha.2')], '0.16.0'), null, 'test builds alone are not offered');
   assert.ok(checkDue(null, 1000));
   assert.ok(!checkDue(1000, 1000 + CHECK_EVERY_MS - 1), 'once a day at most');
   assert.ok(checkDue(1000, 1000 + CHECK_EVERY_MS));

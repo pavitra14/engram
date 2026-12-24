@@ -189,14 +189,17 @@ jobs:
           path: smoke
           if-no-files-found: warn
       - name: Publish screenshots to the smoke-shots branch
-        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        # A pull request from a fork has no right to push, so it is left out.
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         env:
           REF_NAME: ${{ github.ref_name }}
           PKG_NAME: dev.pavitra.engram
         run: |
-          # main publishes to smoke-shots; any other branch to smoke-shots-<branch>
+          # main publishes to smoke-shots; any other branch to smoke-shots-<branch>;
+          # every pull request to the one branch smoke-shots-pr, which the next one replaces
           TARGET=smoke-shots
           if [ "$REF_NAME" != "main" ]; then TARGET="smoke-shots-$(echo "$REF_NAME" | tr '/' '-')"; fi
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then TARGET=smoke-shots-pr; fi
           cd smoke
           git init -q -b "$TARGET"
           git config user.name "github-actions[bot]"
