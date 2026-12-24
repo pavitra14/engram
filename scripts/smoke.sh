@@ -334,8 +334,8 @@ tap 540 900; sleep 2; shot 53b-license-open
 open "engram://"; sleep 3
 
 # 0.17 (#77): the note widget. Added from Settings through the launcher's own dialog, then
-# pointed at a note with check boxes. Screenshots of the home screen show it before and after,
-# and after its note is deleted. Android lists the widget with its number.
+# pointed at a note with check boxes. Screenshots of the home screen show it before and after.
+# Android lists the widget with its number.
 open "engram://widget"; sleep 4; shot 55-widget-add
 tap_label "Add the widget"; sleep 4; shot 55b-widget-dialog
 tap_label "(Add automatically|Add to home screen|Add)"; sleep 6
@@ -346,8 +346,8 @@ if [ -n "${NUM:-}" ]; then
   open "engram://widget?number=$NUM"; sleep 5; shot 55d-widget-choose
   tap_label "Search your notes"; sleep 1; adb shell input text "Before"; sleep 3
   adb shell input keyevent 4; sleep 1
-  tap_label "Before the Hampi trip.*"; sleep 4
-  adb shell input keyevent 3; sleep 3; shot 55e-widget-note
+  # Choosing puts Engram away, which leaves the home screen's page with the widget in front.
+  tap_label "Before the Hampi trip.*"; sleep 6; shot 55e-widget-note
 fi
 
 # 0.17 (#76): a weekly backup whose folder is gone. Pick a folder, delete it, move the phone's
