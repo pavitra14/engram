@@ -117,7 +117,7 @@ On an Android phone (Android 7 or newer, 64-bit), open **[Engram on Google Play]
 If you'd rather not use Play, download the `engram-…apk` file from **[the latest release](../../releases/latest)**, open it and allow the install.
 
 > [!IMPORTANT]
-> **Coming from 0.6 or earlier?** 0.7 has a new app id, so it installs beside the old app and starts empty. In the old app go to Settings, Back up. In the new one go to Settings, Restore, then uninstall the old app. Builds are signed with a development key for now, so one more reinstall will be needed when the real key arrives.
+> **Coming from 0.6 or earlier?** 0.7 has a new app id, so it installs beside the old app and starts empty. In the old app go to Settings, Back up. In the new one go to Settings, Restore, then uninstall the old app.
 
 <br>
 
