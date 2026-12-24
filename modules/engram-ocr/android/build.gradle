@@ -35,6 +35,8 @@ android {
 }
 
 dependencies {
+  // For its picture cache, which is emptied when Engram leaves the screen (#68).
+  implementation 'com.facebook.react:react-android'
   // The bundled recognisers: the models ship inside the APK, so nothing is fetched
   // by Google Play services and reading works offline from the first launch.
   implementation 'com.google.mlkit:text-recognition:16.0.1'

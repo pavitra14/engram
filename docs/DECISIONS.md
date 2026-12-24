@@ -455,3 +455,12 @@ The owner, 24 Dec 2026: "Let's make engram open source. Update the license accor
 - **Third-party code.** Every npm package in the lockfile is under a permissive or file-level licence that allows this. ML Kit and Google Play libraries are proprietary and are downloaded by the build, not kept here. Models are downloaded on the phone under their own licences. Don't copy GPL or AGPL code into this repository without the owner's say-so: it would force that licence on the app.
 - The git history was scanned for keys, tokens and passwords before the change; none were found. Release signing, Play and Supabase values are CI secrets and are not in the repository.
 - `docs/TERMS.md` section 6, the README and engrm.app say the same. The website's own code (`engram-web`) is not covered.
+
+## D78. The meaning model is in memory only while Engram is on screen (24 Dec 2026)
+
+Issue #68. From 15 Feb 2027 Google Play limits what an app may hold in the background: 1 GB on a 4 GB phone, and 200 MB of pictures.
+
+- The model is let go the moment Engram is hidden, not after a delay: React Native pauses its timers in the background and Android soon freezes the app, so a delayed step might never run. `ModelKeeper` never lets it go in the middle of its work.
+- It is loaded again as soon as Engram is back, not on the first capture, so a new note does not wait for it.
+- A note saved or edited while it is away loses its old vector and gets a new one on return. Up to ten such notes are linked one by one; after a longer run all links are worked out afresh, and `meta.meaning_links_due` makes sure of that when the run is cut short.
+- The picture-reading models (ML Kit) and React Native's cache of decoded pictures go at the same moment (`EngramOcrModule`), never while a picture is being read.

@@ -6,6 +6,7 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
+import com.facebook.drawee.backends.pipeline.Fresco
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
@@ -30,14 +31,45 @@ import java.io.File
  * the overlap is reported once. `read` is the older call (one string per block).
  */
 class EngramOcrModule : Module() {
-  // One pair of recognisers for the life of the module. ML Kit clients hold native
-  // resources, so they are made once, reused for every picture and closed on destroy.
+  // One pair of recognisers, made once and reused for every picture. ML Kit clients hold
+  // native memory, so they are closed on destroy and when Engram leaves the screen (#68),
+  // never while a picture is being read.
   private var latinClient: TextRecognizer? = null
   private var devanagariClient: TextRecognizer? = null
+  private var reading = 0
+  private var hidden = false
 
+  @Synchronized
+  private fun begin() {
+    reading += 1
+  }
+
+  @Synchronized
+  private fun end() {
+    reading -= 1
+    if (hidden) letGo()
+  }
+
+  @Synchronized
+  private fun letGo() {
+    if (reading > 0) return
+    latinClient?.close()
+    devanagariClient?.close()
+    latinClient = null
+    devanagariClient = null
+  }
+
+  @Synchronized
+  private fun onScreen(shown: Boolean) {
+    hidden = !shown
+    if (hidden) letGo()
+  }
+
+  @Synchronized
   private fun latin(): TextRecognizer =
     latinClient ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { latinClient = it }
 
+  @Synchronized
   private fun devanagari(): TextRecognizer =
     devanagariClient ?: TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build()).also { devanagariClient = it }
 
@@ -146,17 +178,27 @@ class EngramOcrModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("EngramOcr")
 
-    OnDestroy {
-      latinClient?.close()
-      devanagariClient?.close()
-      latinClient = null
-      devanagariClient = null
+    OnDestroy { letGo() }
+
+    OnActivityEntersForeground { onScreen(true) }
+
+    // Google Play counts what Engram holds in the background. The recognisers go, and so do
+    // the pictures React Native keeps decoded in case they are shown again; the ones on
+    // screen stay, and any other is read again from its file.
+    OnActivityEntersBackground {
+      onScreen(false)
+      try {
+        Fresco.getImagePipeline().clearMemoryCaches()
+      } catch (error: Exception) {
+        // No picture has been shown yet, so there is nothing to clear.
+      }
     }
 
     // Every line with its place in the picture, in reading order. Runs on its own thread:
     // a long picture is several reads in a row.
     AsyncFunction("readLines") { uriString: String, promise: Promise ->
       Thread {
+        begin()
         try {
           val context = appContext.reactContext ?: throw Exception("The app is not ready")
           val uri = toUri(uriString)
@@ -174,6 +216,8 @@ class EngramOcrModule : Module() {
           promise.resolve(lines)
         } catch (error: Exception) {
           promise.reject(CodedException("OCR_FAILED", error.message ?: "The picture could not be read", error))
+        } finally {
+          end()
         }
       }.start()
     }
@@ -183,12 +227,15 @@ class EngramOcrModule : Module() {
         val context = appContext.reactContext ?: throw Exception("The app is not ready")
         val uri = toUri(uriString)
         val image = InputImage.fromFilePath(context, uri)
+        begin()
         val latin = latin()
         val devanagari = devanagari()
 
         latin.process(image)
+          .addOnFailureListener { end() }
           .addOnSuccessListener { first ->
             devanagari.process(image)
+              .addOnCompleteListener { end() }
               .addOnSuccessListener { second ->
                 val best = if (second.text.length > first.text.length) second else first
                 promise.resolve(best.textBlocks.map { it.text })

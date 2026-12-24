@@ -85,6 +85,7 @@ plugins/               local config plugins (app visibility queries; Quick Setti
 supabase/              the cloud's schema (migrations/) and Edge Functions (functions/)
 scripts/check.ts       Node-only tests: repo.ts against node:sqlite, old-database import, linker, groups, dates
 scripts/smoke.sh       emulator walkthrough run by CI, in both themes
+scripts/memory.sh      measures memory in the states Google Play counts, run by the Memory workflow
 .github/workflows/android.yml   CI: checks, APK builds, emulator test, releases
 docs/                  spec, design (with mocks), status, decisions, research, screenshots
 ```
@@ -148,6 +149,7 @@ You do not need the Android SDK locally. CI builds the APK.
 - **Widgets cannot use app components or the theme.** They are drawn by `react-native-android-widget` from `src/widgets/widgets.tsx` and read `widgets.json`, which `refreshWidgets` writes on every data change.
 - **Themes live in `src/lib/themes.ts`** (D68). Add one with `makeTheme`; `npm run check` fails it if contrast is too low. Read the theme in use with `useTheme()` (`c`, `dark`, `theme`); outside React, use `resolveTheme(parseAppearance(...), systemDark, parseNightTheme(...))`.
 - **Notebooks are phone-only** (D71): the `notebooks` table and `thoughts.notebook_id` (a `LOCAL_THOUGHT_COLUMN`, written without `mark()` or `updated_at`). Null or a missing notebook means Inbox. `capture()` puts new notes in `captureNotebook()` unless the input says otherwise.
+- **Nothing large stays in memory while Engram is hidden** (#68, D78): Google Play limits what an app holds in the background. The meaning model is held by `ModelKeeper` (`modelkeeper.logic.ts`) and goes when Engram leaves the screen, so `modelReady()` can be false at any time: fall back to words, and let `startSmartLinking` fill in what was missed. `scripts/memory.sh` measures each state on an emulator (the Memory workflow); run it after adding a model, a cache or a large native library.
 - **Follow `docs/DESIGN.md`** for UI. Never hard-code a colour: take every one from `useTheme().c` so every theme works. Newsreader for titles and headings, notes in the person's chosen note font (Inter by default; `src/lib/noteFonts.ts`, through `useTheme().note`, never `type.thought*` directly), Inter for the app's own text, sentence case, 48 pt minimum targets, no decorative animation.
 - **Screens read through `useBrain(db)`** (`src/lib/brain.ts`), which loads thoughts and links once per data change and computes groups. Do not query thoughts and recompute groups per screen.
 - **Groups are derived, not stored.** `computeGroups` runs label propagation over the links and names each group from its shared words. A group's id is its smallest member id and can change when links change; screens must cope with a group id that no longer exists.
