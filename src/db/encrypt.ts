@@ -137,14 +137,14 @@ function moveAside(location: string, name: string): void {
   for (const suffix of ['', '-wal', '-shm']) {
     try {
       const f = new File(`file://${location}/${name}${suffix}`);
-      if (f.exists) f.move(dest);
+      if (f.exists) f.moveSync(dest);
     } catch (e) {
       console.log('engram: could not move a database file aside', message(e));
     }
   }
   try {
     const media = new Directory(Paths.document, 'media');
-    if (media.exists) media.move(dest);
+    if (media.exists) media.moveSync(dest);
   } catch (e) {
     console.log('engram: could not move the media folder aside', message(e));
   }
@@ -156,7 +156,7 @@ function counter(name: string, set?: number): number {
   try {
     if (set !== undefined) {
       if (!f.exists) f.create();
-      f.write(String(set));
+      f.writeSync(String(set));
       return set;
     }
     return f.exists ? Number(f.textSync()) || 0 : 0;
@@ -186,7 +186,7 @@ function writeTries(t: EncryptTries): void {
       return;
     }
     if (!f.exists) f.create();
-    f.write(formatTries(t));
+    f.writeSync(formatTries(t));
   } catch (e) {
     console.log('engram: could not keep the count of encryption tries', message(e));
   }

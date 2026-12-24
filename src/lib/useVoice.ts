@@ -68,7 +68,7 @@ async function joinAudio(uris: string[]): Promise<string | null> {
       const out = new File(Paths.cache, `voice-joined-${Date.now()}.wav`);
       if (out.exists) out.delete();
       out.create();
-      out.write(whole);
+      await out.write(whole);
       for (const u of uris) deleteMedia(u);
       return out.uri;
     }

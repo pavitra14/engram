@@ -106,10 +106,10 @@ async function writeSnapshot(db: Db, now: number): Promise<void> {
   const tmp = new File(dir, `${target.name}.tmp`);
   remove(tmp);
   tmp.create();
-  if (sealed) tmp.write(body);
-  else tmp.write(gz);
+  if (sealed) await tmp.write(body);
+  else await tmp.write(gz);
   remove(target);
-  tmp.move(target);
+  await tmp.move(target);
   // Only one kind of snapshot is ever kept.
   remove(sealed ? plainFile() : sealedFile());
 
@@ -167,7 +167,7 @@ export async function restoreFromPoint(db: Db): Promise<number> {
       await repo.setMeta(db, RESTORE_WAITING_KEY, '');
       const aside = new Directory(Paths.document, unreadableFolder(Date.now()));
       aside.create({ intermediates: true, idempotent: true });
-      sealed.move(aside);
+      await sealed.move(aside);
       await repo.setMeta(db, UNREADABLE_KEY, String(Date.now()));
       return 0;
     }

@@ -39,6 +39,8 @@ scroll_to() {
   done
   echo "not found: $1"
 }
+# When a check fails, keep what the app itself logged, before the emulator is gone.
+trap 'if [ $? -ne 0 ]; then echo "Engram'"'"'s own log:"; adb logcat -d -s ReactNativeJS:V AndroidRuntime:E | tail -60 | tee "$OUT/logcat-failed.txt"; fi' EXIT
 launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 
 # The emulator's own launcher sometimes hangs and puts a "not responding" dialog over
@@ -297,9 +299,10 @@ if [ -n "${IMG_ID:-}" ]; then
     adb shell am force-stop "$PKG"; sleep 1
     adb shell "su 0 sh -c 'cat /data/media/0/Pictures/engram-test.png > $MEDIA/$PIC'"
     OLD=$(starts)
-    launch; sleep 20
-    NOW=$(starts)
-    echo "picture inside a note starts with: $NEW as placed, $OLD as an old one, $NOW after a start" | tee "$OUT/old-picture.txt"
+    # Engram encrypts old files once its screens are up. A busy emulator can take a while over that.
+    launch; SECS=$SECONDS; NOW=$OLD
+    while [ "$NOW" != "ENG1" ] && [ $((SECONDS - SECS)) -lt 90 ]; do sleep 5; NOW=$(starts); done
+    echo "picture inside a note starts with: $NEW as placed, $OLD as an old one, $NOW $((SECONDS - SECS)) seconds after a start" | tee "$OUT/old-picture.txt"
     open "engram://latest"; sleep 6; shot 47h-old-picture-encrypted
     adb shell input keyevent 4; sleep 2
     if [ "$OLD" != "ENG1" ] && [ "$NOW" != "ENG1" ]; then echo "An older picture inside a note was not encrypted."; exit 1; fi
@@ -452,6 +455,7 @@ media = [n for n in z.namelist() if n.startswith("media/")]
 sealed = [n for n in media if z.read(n)[:4] == b"ENG1"]
 body = [n for n in media if n.startswith("media/body/")]
 print(f"backup: {len(media)} files, {len(body)} of them inside notes' text, {len(sealed)} still encrypted")
+open(sys.argv[1] + ".sizes", "w").write("\n".join(str(z.getinfo(n).file_size) for n in media))
 PY
   adb shell input keyevent 4; sleep 1
   adb push "$OUT/backup.zip" /sdcard/Download/engram-test-backup.zip >/dev/null; rm -f "$OUT/backup.zip"
@@ -468,17 +472,27 @@ PY
   tap_label "Show roots"; sleep 2; shot 56b2-picker-places
   tap_label "sdk_gphone[^\"]*"; sleep 3; tap_label "Download"; sleep 3; shot 56b3-picker-folder
   tap_label "engram-test-backup.zip"; sleep 25; shot 56c-restored
-  BAD=0; N=0
+  BAD=0; N=0; : > "$OUT/restored-sizes.txt"
   for f in $(adb shell "su 0 ls $DATA/files/media" 2>/dev/null | tr -d '\r'); do
     N=$((N + 1))
     [ "$(adb shell "su 0 head -c 4 $DATA/files/media/$f" | tr -d '\r')" = "ENG1" ] || BAD=$((BAD + 1))
+    adb shell "su 0 stat -c %s $DATA/files/media/$f" | tr -d '\r' >> "$OUT/restored-sizes.txt"
   done
-  echo "restored: $N files, $BAD not encrypted" | tee -a "$OUT/restore.txt"
-  open "engram://search?q=Picture%20inside"; sleep 5
+  # Encrypting adds 44 bytes and 16 more for every 4 KB, so an empty or cut-off file shows by its size.
+  WHOLE=$(python3 - "$OUT/backup.zip.sizes" "$OUT/restored-sizes.txt" <<'PY'
+import sys
+want, got = (sorted(int(x) for x in open(p).read().split()) for p in sys.argv[1:3])
+print(sum(1 for w, g in zip(want, got) if w + 44 <= g <= w + 44 + 16 * (w // 4000 + 2)) if len(want) == len(got) else f"{len(got)} files back, {len(want)} expected, 0")
+PY
+)
+  rm -f "$OUT/backup.zip.sizes"
+  echo "restored: $N files, $BAD not encrypted, $WHOLE whole" | tee -a "$OUT/restore.txt"
+  open "engram://search?q=inside"; sleep 5
   adb shell input keyevent 4; sleep 1
   tap_label "Picture inside"; sleep 6; shot 56d-restored-picture
   if [ "$N" = 0 ]; then echo "Nothing was restored, so restoring was not checked."; fi
   if [ "$BAD" -gt 0 ]; then echo "A restored file was not encrypted."; exit 1; fi
+  if [ "$N" -gt 0 ] && [ "$WHOLE" != "$N" ]; then echo "A restored file is not whole."; exit 1; fi
   if adb logcat -d -s EnrichedImageSpan | grep -q "Failed to load content image"; then echo "A restored picture does not show."; exit 1; fi
 else
   echo "The backup file could not be read here, so restoring was not checked."
