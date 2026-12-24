@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { requestPinWidget } from 'react-native-android-widget';
@@ -62,7 +62,8 @@ export default function WidgetScreen() {
     if (widget === null) return;
     await pickForWidget(db, widget, pick);
     showToast(`The widget shows ${name.slice(0, 40)}`);
-    // Back to the home screen, where the widget is.
+    // Back to the home screen, where the widget is, and Engram opens on Today next time.
+    router.replace('/');
     BackHandler.exitApp();
   };
 

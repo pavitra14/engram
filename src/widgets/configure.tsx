@@ -15,12 +15,15 @@ export function ConfigureWidget({ widgetInfo, renderWidget, setResult }: WidgetC
     void (async () => {
       try {
         renderWidget(drawNoteWidget(await readWidgetData(), widgetInfo));
-        await Linking.openURL(`engram://widget?number=${widgetInfo.widgetId}`);
       } catch (e) {
-        console.log('engram: widget screen not opened', e instanceof Error ? e.message : String(e));
-      } finally {
-        setResult('ok');
+        console.log('engram: widget not drawn', e instanceof Error ? e.message : String(e));
       }
+      // Accepted before Engram opens: the answer goes to whichever screen is in front, and
+      // once Engram is, this one would never close and Android would drop the widget.
+      setResult('ok');
+      Linking.openURL(`engram://widget?number=${widgetInfo.widgetId}`).catch((e) =>
+        console.log('engram: widget screen not opened', e instanceof Error ? e.message : String(e)),
+      );
     })();
     // Android gives this screen one widget, once.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -163,12 +163,15 @@ export function NoteWidget({ dark = false, number, content, size, scale = 1 }: {
       ? shown.lines.map((l) => ({ ...l, to: `engram://thought/${shown.id}` }))
       : shown.notes.map((n) => ({ text: n.title, box: undefined, to: `engram://thought/${n.id}` }));
   const home = shown.is === 'note' ? `engram://thought/${shown.id}` : shown.id === 'inbox' ? 'engram://' : `engram://notebook/${shown.id}`;
-  const fit = howManyFit(rows.map((r) => (shown.is === 'note' ? r.text : '')), size.width, size.height, scale);
+  const fit = howManyFit(rows.map((r) => (shown.is === 'note' ? r.text : '')), size.width, size.height, scale, !!shown.title);
   return (
     <FlexWidget {...open(home)} style={box}>
-      <TextWidget text={shown.title} maxLines={1} truncate="END" style={{ fontSize: 15, fontWeight: '600', color: c.ink, marginBottom: 6 }} />
+      {shown.title ? (
+        // A note that is only a title gets the room to say all of it.
+        <TextWidget text={shown.title} maxLines={shown.is === 'note' && rows.length === 0 ? 6 : 1} truncate="END" style={{ fontSize: 15, fontWeight: '600', color: c.ink, marginBottom: 6 }} />
+      ) : null}
       {rows.length === 0 ? (
-        <TextWidget text={shown.is === 'note' ? 'Nothing written under the title yet.' : 'No notes in here yet.'} style={{ fontSize: 13, color: c.soft }} />
+        shown.is === 'notebook' ? <TextWidget text="No notes in here yet." style={{ fontSize: 13, color: c.soft }} /> : null
       ) : (
         rows.slice(0, fit).map((r, i) => (
           <FlexWidget key={i} {...open(r.to)} style={{ width: 'match_parent', flexDirection: 'row', marginBottom: 5 }}>

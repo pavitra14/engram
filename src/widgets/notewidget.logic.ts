@@ -79,6 +79,20 @@ export function noteLines(html: string | null | undefined, body: string): Line[]
   return out;
 }
 
+/** A first line this short can stand as an untitled note's heading. */
+const HEADING = 24;
+
+/**
+ * What a note's widget puts in bold and what goes under it. A note with no title of its own
+ * is named by its first line elsewhere; here that line is only a heading when it is short
+ * enough to be read whole. Otherwise there is no heading, and every word is in the rows.
+ */
+export function headAndLines(title: string | null | undefined, named: string, lines: Line[]): { title: string; lines: Line[] } {
+  if (title?.trim() || lines.length === 0) return { title: named, lines };
+  if (lines.length > 1 && !lines[0].box && lines[0].text.length <= HEADING) return { title: lines[0].text, lines: lines.slice(1) };
+  return { title: '', lines };
+}
+
 /** What the widget's own chrome takes: the padding, and the title with the gap under it. */
 const PADDING = 28;
 const HEAD = 30;
@@ -99,10 +113,10 @@ export function rowsFor(text: string, width: number, scale = 1): number {
 
 /**
  * How many rows fit a widget of this size, in dp, with the phone's text size. When not
- * all do, room is kept for "and 5 more".
+ * all do, room is kept for "and 5 more". With no heading, its room goes to the rows.
  */
-export function howManyFit(texts: string[], width: number, height: number, scale = 1): number {
-  const room = height - PADDING - HEAD * scale;
+export function howManyFit(texts: string[], width: number, height: number, scale = 1, heading = true): number {
+  const room = height - PADDING - (heading ? HEAD * scale : 0);
   const sizes = texts.map((t) => rowsFor(t, width, scale) * ROW * scale + GAP);
   if (sizes.reduce((a, b) => a + b, 0) <= room) return texts.length;
   let used = MORE * scale;

@@ -13,7 +13,7 @@ import * as repo from '@/db/repo';
 import { canEncrypt, openText, sealText } from '@/lib/crypto';
 import { dueLabel, titleOf, when } from '@/lib/text';
 
-import { INBOX, noteLines, type NoteWidgetContent, parsePicks, type Pick, type Picks, prunePicks } from './notewidget.logic';
+import { headAndLines, INBOX, noteLines, type NoteWidgetContent, parsePicks, type Pick, type Picks, prunePicks } from './notewidget.logic';
 import { MemoryWidget, noteForNow, NoteWidget, QuickThoughtWidget, TodoWidget, type WidgetData } from './widgets';
 import { lockSetting } from '@/lib/lock';
 import { parseAppearance, parseNightTheme, resolveTheme } from '@/lib/themes';
@@ -55,11 +55,24 @@ async function writeWidgetData(data: WidgetData): Promise<void> {
 
 const PICKS_KEY = 'widget_picks';
 
+let picking: Promise<unknown> = Promise.resolve();
+
+/** Reads, changes and keeps the choices, one change at a time, so tidying up never drops a new one. */
+function changePicks(db: Db, change: (picks: Picks) => Picks): Promise<Picks> {
+  const done = picking.then(async () => {
+    const before = await repo.getMeta(db, PICKS_KEY);
+    const after = change(parsePicks(before));
+    const text = JSON.stringify(after);
+    if (text !== (before || '{}')) await repo.setMeta(db, PICKS_KEY, text);
+    return after;
+  });
+  picking = done.catch(() => {});
+  return done;
+}
+
 /** Remembers what a placed widget shows, and draws it. */
 export async function pickForWidget(db: Db, number: number, pick: Pick): Promise<void> {
-  const picks = parsePicks(await repo.getMeta(db, PICKS_KEY));
-  picks[String(number)] = { ...pick, at: Date.now() };
-  await repo.setMeta(db, PICKS_KEY, JSON.stringify(picks));
+  await changePicks(db, (picks) => ({ ...picks, [String(number)]: { ...pick, at: Date.now() } }));
   await refreshWidgets(db);
 }
 
@@ -76,11 +89,7 @@ async function contentOf(db: Db, pick: Pick, locked: boolean): Promise<NoteWidge
     const t = await repo.getThought(db, pick.id);
     if (!t || t.trashed_at) return { is: 'gone', what: 'note' };
     if (locked) return { is: 'locked', pick };
-    const title = titleOf(t);
-    const lines = noteLines(t.body_html, t.body);
-    // An untitled note is named by its first line, which is not said twice.
-    if (!t.title?.trim() && lines.length && !lines[0].box) lines.shift();
-    return { is: 'note', id: t.id, title, lines };
+    return { is: 'note', id: t.id, ...headAndLines(t.title, titleOf(t), noteLines(t.body_html, t.body)) };
   }
   const books = await repo.listNotebooks(db, { archived: true });
   const book = books.find((b) => b.id === pick.id);
@@ -99,8 +108,7 @@ async function placedNotes(db: Db): Promise<Record<string, NoteWidgetContent>> {
   const all = parsePicks(await repo.getMeta(db, PICKS_KEY));
   if (Object.keys(all).length === 0) return {};
   const placed = (await getWidgetInfo('Note')).map((w) => w.widgetId);
-  const picks: Picks = prunePicks(all, placed, Date.now());
-  if (Object.keys(picks).length !== Object.keys(all).length) await repo.setMeta(db, PICKS_KEY, JSON.stringify(picks));
+  const picks = await changePicks(db, (p) => prunePicks(p, placed, Date.now()));
   const locked = (await lockSetting(db)).on;
   const out: Record<string, NoteWidgetContent> = {};
   for (const [n, pick] of Object.entries(picks)) out[n] = await contentOf(db, { kind: pick.kind, id: pick.id }, locked);
@@ -111,9 +119,27 @@ async function placedNotes(db: Db): Promise<Record<string, NoteWidgetContent>> {
 export const drawNoteWidget = (data: WidgetData, w: { widgetId: number; width: number; height: number }) =>
   createElement(NoteWidget, { dark: data.dark, number: w.widgetId, content: data.placed?.[String(w.widgetId)], size: { width: w.width, height: w.height }, scale: PixelRatio.getFontScale() });
 
-/** Writes the latest to-dos for the widgets and asks Android to redraw them. */
-export async function refreshWidgets(db: Db): Promise<void> {
-  if (Platform.OS !== 'android') return;
+let drawing: Promise<void> | null = null;
+let waiting: Promise<void> | null = null;
+
+/**
+ * Writes the latest for the widgets and asks Android to redraw them. One at a time: a run
+ * that read the notes before app lock was turned on must not finish after the run that
+ * hides them. Asked for during a run, one more follows it, and serves everyone who asked.
+ */
+export function refreshWidgets(db: Db): Promise<void> {
+  if (Platform.OS !== 'android') return Promise.resolve();
+  if (waiting) return waiting;
+  const run = () => (drawing = drawAll(db).finally(() => (drawing = null)));
+  if (!drawing) return run();
+  waiting = drawing.then(() => {
+    waiting = null;
+    return run();
+  });
+  return waiting;
+}
+
+async function drawAll(db: Db): Promise<void> {
   try {
     const todos = await repo.listOpenTodos(db);
     const dark = resolveTheme(

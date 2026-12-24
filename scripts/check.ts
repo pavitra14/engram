@@ -35,7 +35,7 @@ import { DECISION_STEP, decisionRecall, dueRecalls, firstRecall, habitDoneToday,
 import { joinParagraphs, MAX_TEXT, type OcrLine, paragraphsFromBlocks, paragraphsFromLines } from '../src/lib/ocr.logic';
 import { runSummary, translateArgs } from '../src/lib/translate';
 import { backupWarning, DAY, hide, parseFailure, parseHidden, weeklyDue } from '../src/lib/backupwarning.logic';
-import { howManyFit, MAX_ROWS_EACH, noteLines, parsePicks, prunePicks, rowsFor } from '../src/widgets/notewidget.logic';
+import { headAndLines, howManyFit, MAX_ROWS_EACH, noteLines, parsePicks, prunePicks, rowsFor } from '../src/widgets/notewidget.logic';
 import { reportUrl, versionLine } from '../src/lib/feedback.logic';
 import { channelFor, checkDue, CHECK_EVERY_MS, compareVersions, newerRelease, parseVersion, plainNotes } from '../src/lib/updates.logic';
 import { parseWhen } from '../src/lib/when';
@@ -1185,6 +1185,16 @@ async function keeperChecks() {
   assert.ok(howManyFit(ten, 250, 180, 1.5) < some, 'large text leaves room for fewer');
   assert.equal(howManyFit(ten, 250, 40), 1, 'never none');
   assert.equal(howManyFit([], 250, 180), 0);
+  assert.ok(howManyFit(ten, 250, 180, 1, false) > some, 'no heading leaves room for more rows');
+
+  const long = 'A first line that is far too long to be a heading on a widget';
+  const named = (title: string | null, body: string) => headAndLines(title, title ?? body.split('\n')[0], noteLines(null, body));
+  assert.deepEqual(named('Trip', 'Pack\nBook'), { title: 'Trip', lines: [{ text: 'Pack' }, { text: 'Book' }] });
+  assert.deepEqual(named(null, 'Shopping\nMilk'), { title: 'Shopping', lines: [{ text: 'Milk' }] }, 'a short first line is the heading, said once');
+  assert.deepEqual(named(null, `${long}\nMilk`), { title: '', lines: [{ text: long }, { text: 'Milk' }] }, 'a long first line keeps its words');
+  assert.deepEqual(named(null, 'Milk'), { title: '', lines: [{ text: 'Milk' }] }, 'a one-line note is all rows');
+  assert.deepEqual(headAndLines(null, 'Milk', [{ text: 'Milk', box: 'open' }, { text: 'Eggs' }]).lines.length, 2, 'a box is never a heading');
+  assert.deepEqual(named('Trip', ''), { title: 'Trip', lines: [] });
   assert.equal(rowsFor('short', 250), 1);
   assert.equal(rowsFor('long '.repeat(100), 250), MAX_ROWS_EACH);
 }
