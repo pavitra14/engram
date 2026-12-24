@@ -1039,7 +1039,7 @@ assert.match(runSummary({ made: 2, checked: 2, failed: 1, problem: { kind: 'pack
 // --- the backup warning on Today (#76) ---
 {
   const now = Date.UTC(2026, 11, 24);
-  const ok = { weeklyOn: true, last: now - 3 * DAY, failure: null, notes: 40, googleOn: true, googleBig: false, hidden: null, now, day: () => '1 December' };
+  const ok = { weeklyOn: true, last: now - 3 * DAY, failure: null, notes: 40, googleOn: true, googleBig: false, hidden: {}, now, day: () => '1 December' };
   const failure = { at: now, message: 'not writable' };
   assert.equal(backupWarning(ok), null, 'nothing while backups work');
   assert.equal(backupWarning({ ...ok, weeklyOn: false, last: 0, googleOn: false }), null, 'nothing for someone with no backups');
@@ -1055,13 +1055,15 @@ assert.match(runSummary({ made: 2, checked: 2, failed: 1, problem: { kind: 'pack
   assert.equal(backupWarning({ ...ok, googleBig: true, failure })?.kind, 'weekly', 'one card at a time, the folder first');
 
   // "Not now" hides that card for a while, and only that one.
-  const hidden = parseHidden(hide('weekly', now));
+  const hidden = parseHidden(hide({}, 'weekly', now));
   assert.equal(backupWarning({ ...ok, failure, hidden }), null);
   assert.equal(backupWarning({ ...ok, failure, hidden, now: now + 6 * DAY }), null);
   assert.equal(backupWarning({ ...ok, failure, hidden, now: now + 8 * DAY })?.kind, 'weekly', 'back if it still fails');
   assert.equal(backupWarning({ ...ok, failure, hidden, googleBig: true })?.kind, 'google');
   assert.equal(backupWarning({ ...ok, failure, hidden, now: now - 400 * DAY })?.kind, 'weekly', 'a clock put right does not hide it for a year');
-  assert.equal(parseHidden('nonsense'), null);
+  assert.equal(backupWarning({ ...ok, failure, googleBig: true, hidden: parseHidden(hide(hidden, 'google', now)) }), null, 'both can be hidden at once');
+  assert.deepEqual(parseHidden('nonsense'), {});
+  assert.deepEqual(parseHidden('{"weekly":"soon","other":5}'), {});
 
   assert.ok(weeklyDue(0, now, 1));
   assert.ok(!weeklyDue(now - 6 * DAY, now, 1));

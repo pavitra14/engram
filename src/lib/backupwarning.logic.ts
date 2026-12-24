@@ -27,14 +27,21 @@ export function parseFailure(raw: string | null | undefined): Failure | null {
 /** Whether to write the weekly backup now. A last one dated in the future (the clock was wrong) counts as due. */
 export const weeklyDue = (last: number, now: number, notes: number): boolean => notes > 0 && (now - last >= WEEK || last > now);
 
-export type Hidden = { kind: Warning['kind']; until: number };
+/** Until when each card is hidden. Kept apart, so hiding one never brings the other back. */
+export type Hidden = Partial<Record<Warning['kind'], number>>;
 
-export function parseHidden(raw: string | null | undefined): Hidden | null {
-  const m = /^(weekly|google):(\d+)$/.exec(raw ?? '');
-  return m ? { kind: m[1] as Hidden['kind'], until: Number(m[2]) } : null;
+export function parseHidden(raw: string | null | undefined): Hidden {
+  try {
+    const v = JSON.parse(raw || '{}') as Record<string, unknown> | null;
+    const out: Hidden = {};
+    for (const kind of ['weekly', 'google'] as const) if (typeof v?.[kind] === 'number') out[kind] = v[kind];
+    return out;
+  } catch {
+    return {};
+  }
 }
 
-export const hide = (kind: Warning['kind'], now: number): string => `${kind}:${now + HIDE_FOR[kind]}`;
+export const hide = (hidden: Hidden, kind: Warning['kind'], now: number): string => JSON.stringify({ ...hidden, [kind]: now + HIDE_FOR[kind] });
 
 export type Warning = { kind: 'weekly' | 'google'; title: string; body: string };
 
@@ -57,12 +64,16 @@ export function backupWarning({
   googleOn: boolean;
   /** The Google copy has grown past what Google keeps, so it is no longer renewed. */
   googleBig: boolean;
-  hidden: Hidden | null;
+  hidden: Hidden;
   now: number;
   /** A date as the person reads it, "12 December". */
   day: (at: number) => string;
 }): Warning | null {
-  const showing = (kind: Warning['kind']) => !(hidden && hidden.kind === kind && now < hidden.until && hidden.until - now <= HIDE_FOR[kind]);
+  const showing = (kind: Warning['kind']) => {
+    const until = hidden[kind] ?? 0;
+    // One hidden for longer than "Not now" ever does was hidden while the clock was wrong.
+    return now >= until || until - now > HIDE_FOR[kind];
+  };
   if (weeklyOn && notes > 0 && (failure || (last > 0 && now - last > TOO_OLD)) && showing('weekly')) {
     return {
       kind: 'weekly',

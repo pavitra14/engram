@@ -426,13 +426,22 @@ export async function autoBackupFolder(db: Db): Promise<string | null> {
   return (await repo.getMeta(db, 'backup_folder')) || null;
 }
 
+let choosing = false;
+
 /** Asks the person to choose a folder, then writes the first backup there. Returns false if they backed out. */
 export async function chooseBackupFolder(db: Db): Promise<boolean> {
-  const p = await StorageAccessFramework.requestDirectoryPermissionsAsync();
-  if (!p.granted) return false;
-  await repo.setMeta(db, 'backup_folder', p.directoryUri);
-  await writeBackupTo(db, p.directoryUri);
-  return true;
+  // Coming back from the folder picker is also a return to Engram, which tries the weekly
+  // backup. While a folder is being chosen that waits, or two would be written.
+  choosing = true;
+  try {
+    const p = await StorageAccessFramework.requestDirectoryPermissionsAsync();
+    if (!p.granted) return false;
+    await repo.setMeta(db, 'backup_folder', p.directoryUri);
+    await writeBackupTo(db, p.directoryUri);
+    return true;
+  } finally {
+    choosing = false;
+  }
 }
 
 export async function stopAutoBackup(db: Db): Promise<void> {
@@ -460,6 +469,7 @@ async function writeBackupTo(db: Db, folder: string): Promise<void> {
 
 /** When a folder has been chosen and the last backup is a week old, writes a new one. Run when the app opens. */
 export async function backupIfDue(db: Db): Promise<void> {
+  if (choosing) return;
   try {
     const folder = await autoBackupFolder(db);
     if (!folder) return;
@@ -513,7 +523,7 @@ async function readWarning(db: Db): Promise<Warning | null> {
 
 /** "Not now", and after a full backup: hides the card for a while. It comes back if the backup still isn't working. */
 export async function hideBackupWarning(db: Db, kind: Warning['kind']): Promise<void> {
-  await repo.setMeta(db, HIDDEN_KEY, hide(kind, Date.now()));
+  await repo.setMeta(db, HIDDEN_KEY, hide(parseHidden(await repo.getMeta(db, HIDDEN_KEY)), kind, Date.now()));
   tellBackup();
 }
 
