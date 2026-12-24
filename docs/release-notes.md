@@ -10,6 +10,7 @@
 - A picture placed in a note with only plain words is no longer lost when the note is saved. If an edit dropped a picture from an older note, look for it in the note's version history.
 - Sharing many photos at once no longer fills the phone's memory. Engram reads the words in them one photo at a time.
 - Engram lets go of its language model and picture cache when you leave it, and loads them again when you return.
+- Restoring a backup, and bringing in notes with pictures, now waits for each file to be written before encrypting it. Before, a restored picture could come back empty.
 - Pictures placed inside a note before 0.16 are now encrypted too, the first time you open this version.
 - A GIF inside a note moves.
 - The new-version notice no longer offers test builds.

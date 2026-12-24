@@ -42,7 +42,7 @@ export async function shareMarkdown(db: Db, t: Thought): Promise<void> {
   const file = new File(Paths.cache, `${title}.md`);
   if (file.exists) file.delete();
   file.create();
-  file.write(text);
+  await file.write(text);
   await Sharing.shareAsync(file.uri, { mimeType: 'text/markdown', dialogTitle: 'Share as a Markdown file' });
 }
 

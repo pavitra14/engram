@@ -50,7 +50,7 @@ async function writeWidgetData(data: WidgetData): Promise<void> {
   }
   const f = file();
   if (!f.exists) f.create();
-  f.write(text);
+  f.writeSync(text);
 }
 
 const PICKS_KEY = 'widget_picks';

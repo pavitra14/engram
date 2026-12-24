@@ -110,7 +110,7 @@ export async function exportFullBackup(db: Db): Promise<{ thoughts: number; file
   const out = new File(Paths.cache, `engram-backup-${stamp}.zip`);
   if (out.exists) out.delete();
   out.create();
-  out.write(zipSync(entries, { level: 6 }));
+  await out.write(zipSync(entries, { level: 6 }));
   await Sharing.shareAsync(out.uri, { mimeType: 'application/zip', dialogTitle: 'Save Engram backup' });
   return { thoughts: thoughts.length, files, leftOut };
 }
@@ -168,7 +168,7 @@ export async function importBackup(db: Db): Promise<{ added: number; skipped: nu
     let dest = new File(dir, name);
     if (dest.exists) dest = new File(dir, safeFileName(`${t.id}-${name}`, `${randomUUID()}-${name}`));
     if (!dest.exists) dest.create();
-    dest.write(entry);
+    await dest.write(entry);
     // A note's own file is kept encrypted (#51).
     await sealFile(dest.uri);
     await yieldToScreen();
@@ -187,7 +187,7 @@ export async function importBackup(db: Db): Promise<{ added: number; skipped: nu
         const dest = new File(dir, pictureName(src));
         if (!dest.exists) {
           dest.create();
-          dest.write(entry);
+          await dest.write(entry);
           // Kept encrypted, like a picture placed on this phone (#65).
           await sealFile(dest.uri);
         }
@@ -248,7 +248,7 @@ export async function exportMarkdown(db: Db): Promise<number> {
   const file = new File(Paths.cache, `engram-notes-${stamp}.zip`);
   if (file.exists) file.delete();
   file.create();
-  file.write(zipSync(files, { level: 6 }));
+  await file.write(zipSync(files, { level: 6 }));
   await Sharing.shareAsync(file.uri, { mimeType: 'application/zip', dialogTitle: 'Save your notes as Markdown' });
   return thoughts.length;
 }
@@ -390,7 +390,7 @@ export async function importNotion(db: Db, exp: NotionExport, relinkAll: (db: Db
         const ext = path.split('.').pop()?.toLowerCase() ?? 'png';
         const dest = new File(dir, `${randomUUID()}.${ext}`);
         dest.create();
-        dest.write(data);
+        await dest.write(data);
         const size = await sizeOf(dest.uri);
         // Kept encrypted once its size is known, like a picture placed on this phone (#65).
         await sealFile(dest.uri);

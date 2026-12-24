@@ -478,3 +478,11 @@ Issue #65, the last step of D76. `sealOldMedia`, which has encrypted notes' own 
 - **One count.** Settings no longer has a separate sentence for these pictures: "Encrypting pictures, recordings and files: 3 of 4" covers every file, and says so until none is left.
 - **No way back to 0.15 or earlier.** Those versions read pictures by path and would show them as broken. 0.16 reads them. That is why this waited a release.
 - **Files no note points at are encrypted too, once they are a day old.** A note saved without its picture (0.14 to 0.16) left the picture's file behind. A newer file may still be being written, so it is left for the next start.
+
+## D81. Wait for a file to be written before using it (25 Dec 2026)
+
+In Expo SDK 58, `write`, `move` and `copy` in `expo-file-system` return before the file is there. Sixteen places didn't wait for them, in 0.14 to 0.16. A restored picture could be encrypted while it was still empty or half written, and then stay plain or not open. The emulator test caught it: one of three restored files was not encrypted.
+
+- Every call is now awaited, or uses `writeSync` / `moveSync` where the code around it can't wait.
+- A lint rule (`no-restricted-syntax` in `eslint.config.js`) fails the build on a new one.
+- The emulator test restores a backup into an empty Engram and checks that every file is encrypted and whole.
