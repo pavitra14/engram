@@ -141,4 +141,7 @@ echo; echo "Android's own detail for the first background state:"
 sed -n '/^== In the background for 60 s, meaning on/,/^== In the background for 5 min/p' "$OUT/meminfo.txt" | head -70
 adb logcat -d > "$OUT/logcat.txt"
 grep "engram:" "$OUT/logcat.txt" | tail -40
-if grep -E "FATAL EXCEPTION|Fatal signal|lowmemorykiller.*$PKG" "$OUT/logcat.txt" | head -5 | grep .; then echo "See the log: something died."; fi
+if grep -qE "FATAL EXCEPTION|Fatal signal|lowmemorykiller.*$PKG" "$OUT/logcat.txt"; then
+  echo "Something died:"
+  grep -E -A 30 "FATAL EXCEPTION|Fatal signal|lowmemorykiller.*$PKG" "$OUT/logcat.txt" | cut -c1-300 | head -80
+fi
