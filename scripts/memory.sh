@@ -22,6 +22,14 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 tap() { adb shell input tap "$1" "$2"; }
 open() { adb shell "am start -W -a android.intent.action.VIEW -d '$1' $PKG" >/dev/null; }
 said() { adb logcat -d -s ReactNativeJS | grep -q "$1"; }
+# Taps the middle of the first element whose text or description is $1.
+tap_label() {
+  local box
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  box=$(adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep -iE "(text|content-desc)=\"$1\"" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')
+  if [ -z "$box" ]; then echo "not found: $1"; return 0; fi
+  read -r x1 y1 x2 y2 <<<"$box"; tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+}
 # Waits up to $2 seconds for the app to log $1.
 wait_for() {
   local i
@@ -77,13 +85,16 @@ adb shell "for f in /sdcard/Pictures/photo-*.jpg; do am broadcast -a android.int
 IDS=$(adb shell content query --uri content://media/external/images/media --projection _id | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p')
 echo "photos found: $(wc -w <<<"$IDS")"
 for id in $IDS; do
-  adb shell am start -W -a android.intent.action.SEND -t image/jpeg \
+  # As the shell user, not root: Android lets the shell hand over a picture, and refuses root.
+  adb shell su 2000 am start -W -a android.intent.action.SEND -t image/jpeg \
     -d "content://media/external/images/media/$id" \
     --eu android.intent.extra.STREAM "content://media/external/images/media/$id" \
     --grant-read-uri-permission "$PKG" >/dev/null
   sleep 5
+  [ -f "$OUT/00-first-photo.png" ] || shot 00-first-photo
 done
-open "engram://"; sleep 10
+echo "files Engram kept: $(adb shell "ls /data/data/$PKG/files/media | wc -l" | tr -d '\r')"
+open "engram://"; sleep 10; shot 01b-home-with-photos
 for _ in 1 2 3 4 5 6; do adb shell input swipe 540 1900 540 700 300; sleep 2; done
 shot 02-home-photos; measure "Scrolled past $PHOTOS photos"
 open "engram://latest"; sleep 6; tap 540 700; sleep 5; shot 03-photo-full-screen
@@ -106,12 +117,24 @@ sleep 240
 measure "In the background for 5 min, meaning on"
 
 # Back again: the model must work after having been put away.
+open "engram://"; sleep 5
 open "engram://search?q=vehicle%20maintenance"; sleep 20; shot 05-search-after-background
 measure "Back in Engram, search by meaning"
 open "engram://"; sleep 4; tap 420 2221; sleep 2
 adb shell input text "Repair%sthe%sautomobile"; sleep 1; adb shell input keyevent 4; sleep 1; tap 953 2221; sleep 8
 adb shell input keyevent 3; sleep 60
 measure "In the background again, 60 s"
+
+# With a note on the home screen, which Android draws while Engram is hidden. Skipped for
+# versions that have no such widget.
+if adb shell dumpsys appwidget | grep -q "$PKG.widget.Note"; then
+  open "engram://widget"; sleep 4; tap_label "Add the widget"; sleep 4
+  tap_label "(Add automatically|Add to home screen|Add)"; sleep 6
+  NUM=$(adb shell dumpsys appwidget | tr -d '\r' | grep -B12 "$PKG.widget.Note" | grep -oE "^ *\[[0-9]+\] id=[0-9]+|appWidgetId=[0-9]+" | grep -oE "[0-9]+$" | tail -1)
+  open "engram://widget?number=${NUM:-0}"; sleep 5; tap_label "Repair the automobile.*"; sleep 6; shot 06-widget
+  adb shell input keyevent 3; sleep 60
+  measure "In the background for 60 s, with a note widget"
+fi
 
 echo; cat "$TABLE"
 echo; echo "Android's own detail for the first background state:"
