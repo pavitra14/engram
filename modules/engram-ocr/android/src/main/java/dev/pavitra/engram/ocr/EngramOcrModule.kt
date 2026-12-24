@@ -19,6 +19,7 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * Reads the words in a picture on the phone. Two recognisers are tried, Latin
@@ -36,8 +37,12 @@ class EngramOcrModule : Module() {
   // never while a picture is being read.
   private var latinClient: TextRecognizer? = null
   private var devanagariClient: TextRecognizer? = null
+  /** Pictures being read or waiting to be. */
   private var reading = 0
   private var hidden = false
+
+  /** Reads one picture at a time. */
+  private val queue = Executors.newSingleThreadExecutor()
 
   @Synchronized
   private fun begin() {
@@ -117,20 +122,43 @@ class EngramOcrModule : Module() {
     return Pair(bounds.outWidth, bounds.outHeight)
   }
 
-  /** False when the picture is stored turned (a photo with a rotation tag); those are read whole, which turns them upright. */
-  private fun isUpright(context: Context, uri: Uri): Boolean =
+  /** How far the picture is stored turned, in degrees, or null for a mirrored one. */
+  private fun turnOf(context: Context, uri: Uri): Int? =
     try {
       context.contentResolver.openInputStream(uri)?.use {
-        val orientation = ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-        orientation == ExifInterface.ORIENTATION_NORMAL || orientation == ExifInterface.ORIENTATION_UNDEFINED
-      } ?: true
+        when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+          ExifInterface.ORIENTATION_NORMAL, ExifInterface.ORIENTATION_UNDEFINED -> 0
+          ExifInterface.ORIENTATION_ROTATE_90 -> 90
+          ExifInterface.ORIENTATION_ROTATE_180 -> 180
+          ExifInterface.ORIENTATION_ROTATE_270 -> 270
+          else -> null
+        }
+      } ?: 0
     } catch (error: Exception) {
-      true
+      0
     }
 
-  private fun readWhole(context: Context, uri: Uri): List<Map<String, Any>> {
+  /**
+   * Reads a picture in one go. It is opened here and not by ML Kit, so that a very large
+   * photo is opened smaller and its memory is given back at once: a 50-megapixel photo
+   * takes 200 MB, and Android would keep it until it next tidies up (#68).
+   */
+  private fun readWhole(context: Context, uri: Uri, width: Int, height: Int): List<Map<String, Any>> {
     val out = ArrayList<Map<String, Any>>()
-    collect(recognise(InputImage.fromFilePath(context, uri)), 0, 0, 1, Int.MIN_VALUE, Int.MAX_VALUE, out)
+    var sample = 1
+    while (width.toLong() / sample * (height / sample) > MAX_PIXELS) sample *= 2
+    val turn = turnOf(context, uri)
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    val bitmap = if (turn == null) null else context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    if (turn == null || bitmap == null) {
+      collect(recognise(InputImage.fromFilePath(context, uri)), 0, 0, 1, Int.MIN_VALUE, Int.MAX_VALUE, out)
+      return out
+    }
+    try {
+      collect(recognise(InputImage.fromBitmap(bitmap, turn)), 0, 0, sample, Int.MIN_VALUE, Int.MAX_VALUE, out)
+    } finally {
+      bitmap.recycle()
+    }
     return out
   }
 
@@ -178,7 +206,10 @@ class EngramOcrModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("EngramOcr")
 
-    OnDestroy { letGo() }
+    OnDestroy {
+      queue.shutdownNow()
+      letGo()
+    }
 
     OnActivityEntersForeground { onScreen(true) }
 
@@ -195,23 +226,25 @@ class EngramOcrModule : Module() {
     }
 
     // Every line with its place in the picture, in reading order. Runs on its own thread:
-    // a long picture is several reads in a row.
+    // a long picture is several reads in a row. Pictures wait their turn, because each one
+    // is opened whole: thirty photos shared at once used to take 1.6 GB (#68).
     AsyncFunction("readLines") { uriString: String, promise: Promise ->
-      Thread {
-        begin()
+      begin()
+      queue.execute {
         try {
           val context = appContext.reactContext ?: throw Exception("The app is not ready")
           val uri = toUri(uriString)
           val (width, height) = sizeOf(context, uri)
-          val lines = if (width > 0 && height > width * TALL_RATIO && isUpright(context, uri)) {
+          // A picture stored turned (a photo with a rotation tag) is read whole, which turns it upright.
+          val lines = if (width > 0 && height > width * TALL_RATIO && turnOf(context, uri) == 0) {
             // If strips cannot be cut (a format the region reader does not know), read it whole as before.
             try {
               readTall(context, uri, width, height)
             } catch (error: Exception) {
-              readWhole(context, uri)
+              readWhole(context, uri, width, height)
             }
           } else {
-            readWhole(context, uri)
+            readWhole(context, uri, width, height)
           }
           promise.resolve(lines)
         } catch (error: Exception) {
@@ -219,7 +252,7 @@ class EngramOcrModule : Module() {
         } finally {
           end()
         }
-      }.start()
+      }
     }
 
     AsyncFunction("read") { uriString: String, promise: Promise ->
@@ -264,6 +297,9 @@ class EngramOcrModule : Module() {
 
     /** Neighbouring strips share this share of a strip's height, so a line cut by one edge is whole in the next. */
     private const val OVERLAP = 0.15
+
+    /** A picture larger than this is opened at half size, or a quarter. A 12-megapixel photo is read as it is. */
+    private const val MAX_PIXELS = 16_000_000L
 
     /** Wider than this and a strip is shrunk to fit; the recogniser gains nothing from more. */
     private const val MAX_STRIP_WIDTH = 2400
