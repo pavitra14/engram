@@ -5,6 +5,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 
 import { openDatabase } from '@/db/powersync';
 import { exportBackup } from '@/lib/backup';
+import { reportProblem } from '@/lib/feedback';
 import { type, useTheme } from '@/theme';
 import { count, M } from '@/lib/usage';
 
@@ -36,11 +37,12 @@ export function CrashScreen({ error, retry }: { error: Error; retry: () => Promi
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.page}>
       <Text style={[type.title, { color: c.ink }]}>Something went wrong on this screen</Text>
       <Text style={[type.body, { color: c.soft }]}>
-        Your thoughts are still saved on this phone. Try the screen again. If it keeps happening, copy the details and send them to
-        whoever gave you Engram: nothing is reported automatically.
+        Your thoughts are still saved on this phone. Try the screen again. If it keeps happening, please report it: nothing is
+        sent automatically, and you see the whole email before it goes.
       </Text>
       <View style={styles.buttons}>
         {button('Try again', () => void retry(), true)}
+        {button('Report by email', () => void reportProblem(details))}
         {button('Copy details', () => void Clipboard.setStringAsync(details).then(() => setNote('Copied. The details contain no notes.')))}
         {button('Export a backup', () => {
           void (async () => {

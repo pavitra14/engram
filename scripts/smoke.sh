@@ -326,6 +326,11 @@ open "engram://settings?open=privacy"; sleep 5
 scroll_to "(Notes are encrypted|Encryption) on this phone"; shot 50-settings-encryption
 open "engram://settings?open=data"; sleep 5
 scroll_to "Back up to your Google account"; shot 51-settings-google-backup
+# 0.17 (#75): reporting a problem and rating sit under Help, and the licenses have a screen.
+open "engram://settings?open=help"; sleep 5
+scroll_to "Rate Engram"; shot 52-settings-help
+open "engram://licenses"; sleep 5; shot 53-licenses
+tap 540 900; sleep 2; shot 53b-license-open
 open "engram://"; sleep 3
 
 # The phone switches to dark while Engram has no screen open. On return it must follow, in true black.

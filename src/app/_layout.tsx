@@ -265,6 +265,7 @@ function Screens() {
         <Stack.Screen name="notebooks" options={{ animation: 'ios_from_right', animationDuration: 220 }} />
         <Stack.Screen name="notebook/[id]" options={{ animation: 'ios_from_right', animationDuration: 220 }} />
         <Stack.Screen name="trash" options={{ animation: 'ios_from_right', animationDuration: 220 }} />
+        <Stack.Screen name="licenses" options={{ animation: 'ios_from_right', animationDuration: 220 }} />
         <Stack.Screen name="meaning-report" options={{ animation: 'none' }} />
         <Stack.Screen name="tile" options={{ animation: 'none' }} />
         <Stack.Screen name="surprise" options={{ animation: 'none' }} />

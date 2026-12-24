@@ -52,6 +52,7 @@ src/
     handle-share.tsx   sheet shown when another app shares to Engram
     ask.tsx            Ask your notes (behind the `ask` flag)
     recap.tsx          the month in review
+    licenses.tsx       the open source libraries in the app, each with its license
     trash.tsx          deleted thoughts, kept 30 days
     tile.tsx           engram://tile, where the Quick Settings tile lands
     surprise.tsx       engram://surprise opens a random older note (widget)
@@ -73,7 +74,7 @@ src/
                        translate.ts (English versions, on the phone), habits.ts (daily question,
                        streak, week numbers, note templates), when.ts (dates in plain words), checks.ts (check boxes),
                        meaning.logic.ts (every similarity bar, keyed by model), vectors.ts, search.logic.ts, searchfilters.logic.ts, resurface.ts, suggest.ts, keypoints.logic.ts, share.ts, selection.ts, voice.logic.ts,
-                       recall.ts, projects.ts, markdown.ts, ocr.ts, ask.ts (+ ask.logic.ts), usage.ts (+ usage.logic.ts, anonymous usage counts), updates.ts (+ updates.logic.ts, telling people about new versions), focus.ts, briefs.ts, lock.ts, toast.ts, actions.ts, backup.ts (+ backup.logic.ts, what a backup holds and how it is restored; tested in Node), samples.ts, bus.ts, text.ts
+                       recall.ts, projects.ts, markdown.ts, ocr.ts, ask.ts (+ ask.logic.ts), usage.ts (+ usage.logic.ts, anonymous usage counts), updates.ts (+ updates.logic.ts, telling people about new versions), feedback.ts (+ feedback.logic.ts, the problem report email and the Play page), focus.ts, briefs.ts, lock.ts, toast.ts, actions.ts, backup.ts (+ backup.logic.ts, what a backup holds and how it is restored; tested in Node), samples.ts, bus.ts, text.ts
   theme.tsx            light and black palettes, type scale, ThemeProvider, useTheme()
 assets/brand/          SVG sources for the mark and wordmark; PNGs in assets/images are rendered from them
 index.ts               entry point: expo-router plus the widget task handler
@@ -97,6 +98,7 @@ npm run lint               # expo lint (ESLint flat config, eslint-config-expo)
 npm run check              # Node tests: the database layer, search, import, linker
 npx expo run:android       # dev build on a device or emulator (Expo Go will NOT work)
 npx expo export --platform android   # bundles JS; a quick "does it compile for Android" check
+npm run licenses           # rewrites src/lib/licenses.json; run it after adding, removing or upgrading a package
 npx expo install <pkg>     # ALWAYS use this to add packages; it picks SDK-compatible versions
 ```
 
@@ -150,6 +152,8 @@ You do not need the Android SDK locally. CI builds the APK.
 - **Screens read through `useBrain(db)`** (`src/lib/brain.ts`), which loads thoughts and links once per data change and computes groups. Do not query thoughts and recompute groups per screen.
 - **Groups are derived, not stored.** `computeGroups` runs label propagation over the links and names each group from its shared words. A group's id is its smallest member id and can change when links change; screens must cope with a group id that no longer exists.
 - **Do not read the clipboard without a tap.** `Clipboard.hasStringAsync()` is fine at any time; `getStringAsync()` triggers Android's "pasted from clipboard" notice and iOS's paste prompt, so call it only in response to the person tapping the prompt.
+- **The license list ships with the app.** `src/lib/licenses.json` holds every library in the bundle with its license text, made by `scripts/licenses.mjs`; native libraries are listed by hand in `scripts/licenses/native.mjs`. `npm run check` fails when a dependency is missing from it.
+- **A problem report carries two version numbers and nothing else** (`feedback.logic.ts`): never a note, a count or an id. It opens in the person's own mail app; Engram never sends it.
 - **Copy is plain and specific.** Buttons name the action ("Export a backup"); errors say what happened and what to do. Users see "thought", "link" and "group", never "node", "edge", "cluster" or "embedding".
 - **Expo APIs change every SDK.** Before using an Expo or React Native API, read the installed type definitions in `node_modules/<pkg>/build/*.d.ts` or the versioned docs at `https://docs.expo.dev/versions/v58.0.0/`. Do not rely on memory.
 
