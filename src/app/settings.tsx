@@ -35,6 +35,7 @@ import { NoteFontPicker } from '@/components/NoteFontPicker';
 import { count as countUse, M, previewUsage, readUsageAnswer, setUsage, type UsageAnswer } from '@/lib/usage';
 import { describe } from '@/lib/usage.logic';
 import { checkForUpdate, lastChecked, readUpdatesAnswer, setUpdates, startUpdate, type UpdatesAnswer, updateChannel, useAvailableUpdate } from '@/lib/updates';
+import { rateEngram, reportProblem } from '@/lib/feedback';
 import { relativeTime } from '@/lib/text';
 import { ENCRYPT_TRIES } from '@/lib/crypto.logic';
 import { useEncryption } from '@/lib/useEncryption';
@@ -946,11 +947,18 @@ export default function SettingsScreen() {
                 </View>
               </Section>
             </Group>
-            <Group id="help" icon="help-circle" tint={5} title="Help and about" sub={`The tour, new versions, privacy policy and contact. Engram ${Constants.expoConfig?.version ?? ''}.`} open={opened.includes('help')} onToggle={toggleGroup} query={query}>
-              <Section title="Help">
+            <Group id="help" icon="help-circle" tint={5} title="Help and about" sub={`The tour, reporting a problem, new versions and the privacy policy. Engram ${Constants.expoConfig?.version ?? ''}.`} open={opened.includes('help')} onToggle={toggleGroup} query={query}>
+              <Section title="Help" terms="bug feedback support review stars play store">
                 <View>
                   <Row title="The tour" sub="Five short pages on what Engram does and how to use it" action="Show" onPress={() => router.push('/tour')} />
                   <Row title="The month in review" sub="A month of your notes in a few numbers" action="Open" onPress={() => router.push('/recap')} />
+                  <Row
+                    title="Report a problem"
+                    sub="Opens an email with your Engram and Android versions filled in. You see all of it before it goes."
+                    action="Email"
+                    onPress={() => void reportProblem()}
+                  />
+                  <Row title="Rate Engram" sub="Opens Engram on Google Play, where you can leave stars or a review" action="Open" onPress={() => void rateEngram()} />
                 </View>
               </Section>
               <Section title="New versions" terms="update updates upgrade release latest version play store github">
@@ -987,7 +995,8 @@ export default function SettingsScreen() {
                 <View>
                   <Row title="Privacy Policy" sub="What Engram stores and sends" action="Open" onPress={() => void Linking.openURL('https://engrm.app/privacy')} />
                   <Row title="Terms of Use" sub="The rules for using Engram" action="Open" onPress={() => void Linking.openURL('https://engrm.app/terms')} />
-                  <Row title="Contact" sub="contact@engrm.app" action="Email" onPress={() => void Linking.openURL('mailto:contact@engrm.app')} />
+                  <Row title="Contact" sub="contact@engrm.app" action="Email" onPress={() => void Linking.openURL('mailto:contact@engrm.app').catch(() => showToast('No email app was found. Write to contact@engrm.app.'))} />
+                  <Row title="Open source licenses" sub="The libraries Engram is built with" action="Show" onPress={() => router.push('/licenses')} />
                 </View>
               </Section>
             </Group>

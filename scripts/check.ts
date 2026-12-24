@@ -5,6 +5,7 @@
  * Run with: npm run check
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import type { Db } from '../src/db/db';
@@ -32,6 +33,7 @@ import { dueIn, matchProjects, orphaned } from '../src/lib/projects';
 import { DECISION_STEP, decisionRecall, dueRecalls, firstRecall, habitDoneToday, habitStreak, milestone, monthRecap, nextRecall, onThisDay, surprise, toggleHabit } from '../src/lib/recall';
 import { joinParagraphs, MAX_TEXT, type OcrLine, paragraphsFromBlocks, paragraphsFromLines } from '../src/lib/ocr.logic';
 import { runSummary, translateArgs } from '../src/lib/translate';
+import { reportUrl, versionLine } from '../src/lib/feedback.logic';
 import { channelFor, checkDue, CHECK_EVERY_MS, compareVersions, newerRelease, parseVersion, plainNotes } from '../src/lib/updates.logic';
 import { parseWhen } from '../src/lib/when';
 import { eveningNudge, EVENINGS, IDEA_PROMPTS, nextAt, nextEvenings, timeLabel } from '../src/lib/briefs.logic';
@@ -1005,6 +1007,33 @@ const oneFailed = runSummary({ made: 0, checked: 0, failed: 1, problem: { kind: 
 assert.match(oneFailed, /^On\. Nothing was translated\. 1 note could not be translated\./);
 assert.doesNotMatch(oneFailed, /needed translating|Kotlin/, 'no contradiction and no raw error');
 assert.match(runSummary({ made: 2, checked: 2, failed: 1, problem: { kind: 'pack', message: 'x' } }), /2 notes have an English version now\. 1 note could not .* language pack/);
+
+// --- reporting a problem (#75) ---
+{
+  assert.equal(versionLine({ app: '0.17.0', android: '16', api: 36 }), 'Engram 0.17.0, Android 16 (API 36)');
+  assert.equal(versionLine({ app: '0.17.0', api: 36 }), 'Engram 0.17.0, Android API 36');
+  const url = reportUrl({ app: '0.17.0', android: '16', api: 36 });
+  assert.ok(url.startsWith('mailto:contact@engrm.app?subject=A%20problem%20in%20Engram%200.17.0&body='));
+  assert.ok(!url.includes('+') && !/\s/.test(url), 'spaces as %20, which every mail app reads');
+  const body = decodeURIComponent(url.split('&body=')[1]);
+  assert.equal(body.split('\r\n').pop(), 'Engram 0.17.0, Android 16 (API 36)', 'the versions are the last line, and nothing follows them');
+  const crash = reportUrl({ app: '0.17.0' }, 'TypeError: a & b = 50%');
+  assert.ok(decodeURIComponent(crash.split('&body=')[1]).endsWith('TypeError: a & b = 50%'), 'an & or % in the details does not cut the email short');
+}
+
+// --- open source licenses: every library the app depends on is listed with its text ---
+{
+  const { items, texts } = JSON.parse(readFileSync('src/lib/licenses.json', 'utf8')) as { items: { name: string; license: string; texts: number[] }[]; texts: string[] };
+  const listed = new Set(items.map((l) => l.name));
+  // Build settings and the development menu are not in the app people install.
+  const notShipped = new Set(['expo-build-properties', 'expo-dev-client']);
+  const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> };
+  for (const name of Object.keys(dependencies)) assert.ok(listed.has(name) || notShipped.has(name), `${name} is not in the license list: run npm run licenses`);
+  for (const l of items) {
+    assert.ok(l.license && l.texts.length > 0, `${l.name} has no license`);
+    for (const n of l.texts) assert.ok(texts[n]?.length > 100, `${l.name} has no license text`);
+  }
+}
 
 // --- new versions ---
 {

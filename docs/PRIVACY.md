@@ -144,3 +144,5 @@ This policy is governed by the laws of India, as set out in the Governing law se
 ## Contact
 
 Email [contact@engrm.app](mailto:contact@engrm.app), or open an issue at [github.com/pavitra14/engram/issues](https://github.com/pavitra14/engram/issues) (please leave personal details out of public issues).
+
+**Report a problem** (in Settings, and on the screen shown when something goes wrong) opens an email in your own mail app, with your Engram and Android versions already written in. The error screen adds the technical details it shows you. Nothing is sent until you send it, and you can change or delete any line first. **Rate Engram** opens Engram's page on Google Play.
