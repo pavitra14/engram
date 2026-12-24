@@ -178,7 +178,7 @@ export default function SearchScreen() {
       live = false;
       clearTimeout(timer);
     };
-  }, [db, q, hits, opts, meaningOn, smartOn, semantic.status]);
+  }, [db, q, hits, opts, meaningOn, smartOn, semantic.status, semantic.loaded]);
 
   const all = useMemo(() => (q && merged ? merged.rows : hits) ?? [], [q, merged, hits]);
   const counts = useMemo(() => {

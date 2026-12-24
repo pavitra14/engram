@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFlag } from '@/cloud/flags';
 import { groupKeyPoints, keyPoints, splitSentences } from '@/lib/keypoints.logic';
 import { barsFor } from '@/lib/meaning.logic';
-import { embedText, modelReady } from '@/lib/semantic';
+import { embedText, useSemanticState } from '@/lib/semantic';
 import { type, useTheme } from '@/theme';
 
 /**
@@ -16,12 +16,13 @@ import { type, useTheme } from '@/theme';
 export function KeyPoints({ text }: { text: string }) {
   const { c } = useTheme();
   const meaningOn = useFlag('meaning_search');
+  const { loaded } = useSemanticState();
   const [open, setOpen] = useState(false);
   const byWords = useMemo(() => keyPoints(text), [text]);
   const [byMeaning, setByMeaning] = useState<{ text: string; points: string[] } | null>(null);
 
   useEffect(() => {
-    if (!open || !meaningOn || !modelReady() || byWords.length === 0) return;
+    if (!open || !meaningOn || !loaded || byWords.length === 0) return;
     let live = true;
     void (async () => {
       const sentences = splitSentences(text).slice(0, 80);
@@ -36,7 +37,7 @@ export function KeyPoints({ text }: { text: string }) {
     return () => {
       live = false;
     };
-  }, [open, text, meaningOn, byWords.length]);
+  }, [open, text, meaningOn, loaded, byWords.length]);
 
   const points = byMeaning && byMeaning.text === text && byMeaning.points.length > 0 ? byMeaning.points : byWords;
   if (points.length === 0) return null;

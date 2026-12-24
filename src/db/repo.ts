@@ -501,6 +501,11 @@ export async function idsWithoutEmbedding(db: Db, model: string): Promise<string
   return rows.map((r) => r.id);
 }
 
+/** Forgets one note's vector, when its words changed while the model was away; it gets a new one later. */
+export async function forgetEmbedding(db: Db, id: string): Promise<void> {
+  await db.run('DELETE FROM embeddings WHERE thought_id = ?', [id]);
+}
+
 export async function dropEmbeddings(db: Db): Promise<void> {
   await db.run('DELETE FROM embeddings');
 }
