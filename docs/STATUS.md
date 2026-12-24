@@ -25,7 +25,7 @@ _Last updated: 20 Dec 2026, 0.16.0 (`versionCode` 16) being released as `v0.16.0
 - **Ask your notes is switched off** by the `ask` flag. Its model is not yet in `package.json` (see "Before turning Ask on" below).
 - The old `v1.0.0`, `v2.0.0-beta.1` releases and the `redesign-diag` branch still need deleting by hand on GitHub. Branch deletion commands are in the owner's hands; the agent cannot delete them from a cloud session.
 - **Website** live at https://engrm.app (17 Nov 2026; repo `pavitra14/engram-web`): landing page, Privacy Policy, Terms and contact (contact@engrm.app). README, LICENSE and the docs now link there.
-- **Privacy Policy and Terms** are in `docs/PRIVACY.md` and `docs/TERMS.md` (17 Nov 2026) and published at https://engrm.app/privacy and /terms, which a Play Store listing can use. Written from the code, not reviewed by a lawyer. `LICENSE` is all rights reserved (D51). From 13 Dec 2026 they name the laws of India and the courts at Jabalpur (the owner's choice). The app itself does not yet link to them from Settings.
+- **Privacy Policy and Terms** are in `docs/PRIVACY.md` and `docs/TERMS.md` (17 Nov 2026) and published at https://engrm.app/privacy and /terms, which a Play Store listing can use. Written from the code, not reviewed by a lawyer. `LICENSE` is the Apache License 2.0 since 24 Dec 2026 (D77), with the credit in `NOTICE`; the name and logo are not covered (`assets/LICENSE.md`). From 13 Dec 2026 they name the laws of India and the courts at Jabalpur (the owner's choice). The app itself does not yet link to them from Settings.
 - The owner's next test is on a Samsung S24 Ultra (see "Owner test list for 0.7" below).
 
 ### Before turning Ask on

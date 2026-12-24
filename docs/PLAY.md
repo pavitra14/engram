@@ -1,6 +1,6 @@
 # Google Play release
 
-_Written 17 Nov 2026. F-Droid was considered and dropped (D52): the code is all rights reserved and F-Droid takes only free software._
+_Written 17 Nov 2026. F-Droid was considered and dropped (D52): the code was all rights reserved then, and F-Droid takes only free software. The code is open source since 24 Dec 2026 (D77), but ML Kit is proprietary, so F-Droid's main repository still would not take it._
 
 ## What is in the repo
 

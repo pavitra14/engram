@@ -1,6 +1,7 @@
 {
   "name": "engram",
   "version": "0.16.0",
+  "license": "Apache-2.0",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
