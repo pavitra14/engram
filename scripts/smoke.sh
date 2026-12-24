@@ -304,7 +304,9 @@ tap_label '(Photo|Image|GIF|Animated)[^"]* taken on[^"]*'; sleep 6; shot 47g-gif
 SEEN=""
 for i in $(seq 1 12); do
   SEEN="$SEEN $(adb exec-out screencap | python3 scripts/red-or-blue.py)"
-  sleep 0.3
+  # Uneven waits: with even ones the pictures can fall in step with the GIF and always
+  # catch the same frame.
+  sleep "0.$(( i * 7 % 10 ))"
 done
 echo "GIF inside a note showed:$SEEN" | tee "$OUT/gif.txt"
 case "$SEEN" in
