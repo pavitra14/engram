@@ -55,6 +55,10 @@ const STOP = new Set(
   ).split(' '),
 );
 
+// Common Hindi function words, not topics. Keep this list small: a content
+// word can be the only useful clue in a short thought.
+const HINDI_STOP = new Set('का के की को से में पर और या है हैं था थी थे यह वह एक लिए तक भी ही तो नहीं करना कर'.split(' '));
+
 function stem(w: string): string {
   if (w.length > 5 && w.endsWith('ing')) return w.slice(0, -3);
   if (w.length > 4 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
@@ -67,10 +71,14 @@ function stem(w: string): string {
 /** Tokens with the word as written, so a stem can be shown back to the user. */
 export function surfaceTokens(text: string): { stem: string; surface: string }[] {
   const out: { stem: string; surface: string }[] = [];
-  for (const raw of text.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
-    if (raw.length < 2 || STOP.has(raw)) continue;
+  // Vowel signs and other combining marks are part of words (especially in
+  // Devanagari). Start each token with a letter or digit so stray marks are ignored.
+  for (const raw of text.toLowerCase().normalize('NFC').match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) ?? []) {
+    if (raw.length < 2 || STOP.has(raw) || HINDI_STOP.has(raw)) continue;
     if (/^\d+$/.test(raw) && raw.length < 4) continue;
-    out.push({ stem: stem(raw), surface: raw });
+    // The suffix rules are English; do not apply them to other scripts.
+    const token = /^[\p{Script=Latin}\p{M}]+$/u.test(raw) ? stem(raw) : raw;
+    out.push({ stem: token, surface: raw });
   }
   return out;
 }
@@ -302,3 +310,4 @@ export function nearMisses(
   }
   return out.sort((x, y) => y.score - x.score).slice(0, max);
 }
+

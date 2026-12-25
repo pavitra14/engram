@@ -68,6 +68,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "check": "tsx scripts/check.ts",
+    "benchmark:links": "tsx scripts/linking-benchmark.ts",
     "licenses": "node scripts/licenses.mjs",
     "postinstall": "patch-package"
   },
@@ -82,3 +83,4 @@
     "sqlcipher": true
   }
 }
+

@@ -6,6 +6,8 @@ _Last updated: 25 Dec 2026. 0.17.0 (`versionCode` 17) is live on Google Play, te
 
 ## Where things are
 
+- **Issue #14, proposed linking benchmark and Hindi tokenisation fix (25 Dec 2026):** `npm run benchmark:links` evaluates 196 labelled synthetic pairs (seven eight-note corpora), with no meaning vectors. The word/metadata linker goes from 22 true links, 25 false links and 2 missed links to 23 true, 25 false and 1 missed (precision 46.8% → 47.9%, recall 91.7% → 95.8%, F1 62.0% → 63.9%); both rebuild and the union of per-note related queries give these totals. Hindi vowel signs now stay in words, common Hindi function words are ignored, and non-Latin words are not English-stemmed. English, Hinglish and metadata scores are unchanged on this fixture. This is a small, fictional benchmark, not production accuracy or a test of the meaning model. The Node logic suite passed from a connector-fetched source snapshot; the standard dependency installation, typecheck, lint and Android build still need CI verification.
+
 - **0.17 (started 24 Dec 2026, owner: "go ahead and just do it"):** fixes first, then memory (#68, Google Play enforces its limits from 15 Feb 2027), then feedback and rating links (#75), the backup warning (#76), a licenses screen and, last, the note or notebook widget (#77). The owner dropped the phone check that #65 was waiting for ("there is no phone check on me, use your system only"), so it rests on the emulator test. Production is the owner's step in Play Console.
   - **Small fixes, done:** #74 (an `-rc` or `-alpha` release is never offered by the update notice, whatever GitHub's pre-release mark says), #69 (Settings remembers for the rest of the launch that another try was asked for), #70 (a GIF inside a note is started after decoding, in the editor patch; the emulator test now places one and checks that it moves), #71 (comments in `repo.ts`). Not tried on a phone. #69's failed-encryption state can't be reached by the emulator test.
   - `supabase/migrations/0006_lock_down_advisor_findings.sql` is the SQL that has been live since 14 Dec 2026, added to the repo as it was applied.
@@ -347,3 +349,4 @@ New features are in [`ROADMAP.md`](ROADMAP.md). This list is for fixing and chec
 - Which languages should voice support beyond English (India, US, UK) and Hindi?
 - Personal tool only, or headed for the Play Store and App Store?
 - Should images be understood (OCR) or only stored?
+

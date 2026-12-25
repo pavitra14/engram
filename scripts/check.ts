@@ -231,6 +231,17 @@ assert.equal(ftsQuery('!!!'), null);
 
 // --- linker ---
 assert.deepEqual(tokenize('The running shoes'), ['runn', 'shoe']);
+assert.deepEqual(tokenize('कार की सर्विस के लिए'), ['कार', 'सर्विस'], 'Hindi vowel signs belong to the word');
+assert.deepEqual(tokenize('दिवाली की मिठाई'), ['दिवाली', 'मिठाई'], 'Hindi function words do not become linking clues');
+assert.deepEqual(surfaceTokens('मिठाई'), [{ stem: 'मिठाई', surface: 'मिठाई' }]);
+assert.deepEqual(tokenize('cafe\u0301 café'), ['café', 'café'], 'canonically equivalent spelling matches');
+const hindiNotes = [
+  { id: 'a', text: 'दिवाली के लिए मिठाई खरीदना' },
+  { id: 'b', text: 'दिवाली की मिठाई परिवार को भेजना' },
+  { id: 'c', text: 'जयपुर की यात्रा की योजना' },
+];
+assert.deepEqual(related(hindiNotes[0], hindiNotes).map((h) => h.id), ['b'], 'related Hindi thoughts link');
+assert.equal(whyLinked(hindiNotes[0], hindiNotes[1]), 'Both mention दिवाली and मिठाई');
 const docs = [
   { id: '1', text: 'Sourdough: feed the starter at night, bake in the morning' },
   { id: '2', text: 'Sourdough crumb was too dense, try a longer proof' },
@@ -2005,3 +2016,4 @@ databaseChecks()
     console.error(e);
     process.exit(1);
   });
+
