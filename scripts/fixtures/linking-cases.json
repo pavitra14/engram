@@ -1,0 +1,100 @@
+[
+  {
+    "name": "Personal notes: ambiguous words",
+    "notes": [
+      { "id": "a", "text": "Coffee grinder burrs need cleaning, adjust espresso grind size" },
+      { "id": "b", "text": "Espresso extraction is too slow; try a coarser grind" },
+      { "id": "c", "text": "Meet Priya for coffee to discuss the apartment lease" },
+      { "id": "d", "text": "Apartment lease renewal; ask about the rent increase" },
+      { "id": "e", "text": "Bank statement shows an unfamiliar transfer" },
+      { "id": "f", "text": "River bank erosion after heavy rain" },
+      { "id": "g", "text": "Sourdough starter: feed before bed" },
+      { "id": "h", "text": "Sourdough crumb too dense, extend the proof" }
+    ],
+    "related": [["a", "b"], ["c", "d"], ["g", "h"]]
+  },
+  {
+    "name": "Work: projects and common vocabulary",
+    "notes": [
+      { "id": "a", "text": "Atlas launch: update the pricing page and release checklist" },
+      { "id": "b", "text": "Atlas pricing page needs the enterprise tier before launch" },
+      { "id": "c", "text": "Rocket launch video from the science museum" },
+      { "id": "d", "text": "Quarterly pricing review of the office electricity supplier" },
+      { "id": "e", "text": "Customer support backlog: assign refund tickets" },
+      { "id": "f", "text": "Refund tickets waiting for customer support approval" },
+      { "id": "g", "text": "Travel visa documents for the Singapore conference" },
+      { "id": "h", "text": "Singapore conference hotel reservation near the venue" }
+    ],
+    "related": [["a", "b"], ["e", "f"], ["g", "h"]]
+  },
+  {
+    "name": "Study: entities, shared words and nested topics",
+    "notes": [
+      { "id": "a", "text": "Mercury orbital period around the Sun" },
+      { "id": "b", "text": "Mercury is the closest planet to the Sun" },
+      { "id": "c", "text": "Mercury exposure from a broken thermometer" },
+      { "id": "d", "text": "Cell membrane transport and diffusion" },
+      { "id": "e", "text": "Diffusion across a cell membrane: passive transport" },
+      { "id": "f", "text": "Spreadsheet cell formatting for the household budget" },
+      { "id": "g", "text": "Hampi temple visit itinerary" },
+      { "id": "h", "text": "Hampi sunrise at Matanga hill" }
+    ],
+    "related": [["a", "b"], ["d", "e"], ["g", "h"]]
+  },
+  {
+    "name": "Short captures and exact context cues",
+    "notes": [
+      { "id": "a", "text": "Dentist checkup Tuesday" },
+      { "id": "b", "text": "Dentist appointment Tuesday" },
+      { "id": "c", "text": "Tuesday train tickets" },
+      { "id": "d", "text": "Buy a train set for the nephew" },
+      { "id": "e", "text": "Read later", "url": "https://hiking.example/packing" },
+      { "id": "f", "text": "Trail packing guide", "url": "https://hiking.example/trails" },
+      { "id": "g", "text": "Send venue deposit", "tags": ["wedding"] },
+      { "id": "h", "text": "Confirm photographer availability", "tags": ["Wedding"] }
+    ],
+    "related": [["a", "b"], ["e", "f"], ["g", "h"]]
+  },
+  {
+    "name": "Hinglish and topic collisions",
+    "notes": [
+      { "id": "a", "text": "Car service ka appointment confirm karna" },
+      { "id": "b", "text": "Car servicing ke liye workshop mein timing puchna" },
+      { "id": "c", "text": "Office internet service ka bill pay karna" },
+      { "id": "d", "text": "Internet bill receipt office accounts ko bhejna" },
+      { "id": "e", "text": "Diwali gifts ke liye budget banana" },
+      { "id": "f", "text": "Diwali gift shopping list family ke liye" },
+      { "id": "g", "text": "Ajmer trip hotel booking karni hai" },
+      { "id": "h", "text": "Ajmer mein dargah visit subah karna" }
+    ],
+    "related": [["a", "b"], ["c", "d"], ["e", "f"], ["g", "h"]]
+  },
+  {
+    "name": "Hindi: combining marks and everyday notes",
+    "notes": [
+      { "id": "a", "text": "कार की सर्विस के लिए अपॉइंटमेंट लेना" },
+      { "id": "b", "text": "कार की सर्विस का बिल और रसीद रखना" },
+      { "id": "c", "text": "बिजली का बिल भरना और रसीद लेना" },
+      { "id": "d", "text": "बिजली का मीटर बदलवाना है" },
+      { "id": "e", "text": "दिवाली के लिए मिठाई खरीदना" },
+      { "id": "f", "text": "दिवाली की मिठाई परिवार को भेजना" },
+      { "id": "g", "text": "जयपुर की यात्रा की योजना" },
+      { "id": "h", "text": "जयपुर यात्रा के लिए होटल बुक करना" }
+    ],
+    "related": [["a", "b"], ["c", "d"], ["e", "f"], ["g", "h"]]
+  },
+  {
+    "name": "Research: nearby but different intentions",
+    "notes": [
+      { "id": "a", "text": "Apple orchard pruning schedule before spring" },
+      { "id": "b", "text": "Prune apple trees before spring buds appear" },
+      { "id": "c", "text": "Apple laptop battery replacement quote" },
+      { "id": "d", "text": "Laptop battery health report and warranty options" },
+      { "id": "e", "text": "Java thread synchronization tutorial" },
+      { "id": "f", "text": "Java concurrency: synchronized threads and locks" },
+      { "id": "g", "text": "Java island itinerary for volcano hikes" },
+      { "id": "h", "text": "Indonesia volcano hiking permit and guide" }
+    ],
+    "related": [["a", "b"], ["c", "d"], ["e", "f"], ["g", "h"]]
+  }
+]
