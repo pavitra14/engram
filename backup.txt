@@ -1,0 +1,3 @@
+Weekly backup files: engram-backup-2026-12-25.json 
+01-02 05:47:40.163 10793 11084 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+Your weekly backup has stopped
