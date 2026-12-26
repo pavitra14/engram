@@ -182,8 +182,12 @@ expect "a time in the words sets a reminder" 1 "$(seen 'Call the grocer tomorrow
 
 # 11. The capture bar: what was typed is there again, then sends as one note.
 open "engram://"; sleep 5
-adb shell input tap 420 2221; sleep 2
-words "Guava barline"; sleep 1; shot 65-capture-bar-typed
+# The emulator sometimes loses the tap, and then the words go nowhere: tap again until they show.
+for _ in 1 2 3; do
+  adb shell input tap 420 2221; sleep 2; words "Guava barline"
+  [ "$(seen 'Guava barline')" = 0 ] || break
+done
+shot 65-capture-bar-typed
 expect "the words are in the capture bar" 1 "$(seen 'Guava barline')"
 key 3; sleep 3; end_engram; start_again; shot 65b-capture-bar-kept
 expect "the capture bar keeps its words" 1 "$(seen 'Guava barline')"
