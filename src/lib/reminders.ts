@@ -46,6 +46,11 @@ export async function allowed(): Promise<boolean> {
   return (await Notifications.requestPermissionsAsync()).granted;
 }
 
+/** Whether Engram may notify, found out without asking the person anything. */
+export async function canNotify(): Promise<boolean> {
+  return (await Notifications.getPermissionsAsync()).granted;
+}
+
 /** Cancels the phone alarm for a thought's reminder, if it has one. */
 export function cancelReminder(thought: { notif_id: string | null }): Promise<void> {
   return cancel(thought.notif_id);

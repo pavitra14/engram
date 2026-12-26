@@ -46,7 +46,7 @@ src/
     review.tsx         the weekly review: the week in numbers, then older notes to decide on
     search.tsx         full-text search with kind filters and group matches
     voice.tsx          full-screen voice capture with live transcript
-    compose.tsx        a new note (title + formatted body); also opened by widgets and calendar events
+    compose.tsx        a new note (title + formatted body), which saves itself; also opened by widgets and calendar events
     todo.tsx           the to-do list by due date, quick add, the week's calendar, done
     settings.tsx       every setting, in collapsible groups with search (built from components/SettingsLayout.tsx)
     handle-share.tsx   sheet shown when another app shares to Engram
@@ -69,7 +69,7 @@ src/
   cloud/               flags.ts (feature flags), and Engram Cloud behind the `cloud` flag: api.ts
                        (Supabase calls with fetch), sync.ts (the sync round), cloud.ts (session, timing)
   lib/                 brain.ts (shared data loader + groups), groups.ts, linker.ts,
-                       capture.ts (save + link pipeline, file import), semantic.ts (language model),
+                       capture.ts (save + link pipeline, file import), newnote.ts (+ newnote.logic.ts, the note being written), draft.ts (words left in the capture bar), semantic.ts (language model),
                        smart.ts (switching meaning on and off), reminders.ts, calendar.ts,
                        assistants.ts (Chat with Claude / ChatGPT), open.ts, useVoice.ts,
                        translate.ts (English versions, on the phone), habits.ts (daily question,
@@ -86,6 +86,7 @@ plugins/               local config plugins (app visibility queries; Quick Setti
 supabase/              the cloud's schema (migrations/) and Edge Functions (functions/)
 scripts/check.ts       Node-only tests: repo.ts against node:sqlite, old-database import, linker, groups, dates
 scripts/smoke.sh       emulator walkthrough run by CI, in both themes
+scripts/autosave.sh    emulator checks that a new note is never lost; run by smoke.sh
 scripts/memory.sh      measures memory in the states Google Play counts, run by the Memory workflow
 .github/workflows/android.yml   CI: checks, APK builds, emulator test, releases
 docs/                  spec, design (with mocks), status, decisions, research, screenshots
@@ -123,6 +124,7 @@ You do not need the Android SDK locally. CI builds the APK.
 - **Every write must call `dataChanged()`** from `src/lib/bus.ts` (directly or via `capture()` / `removeThought()`), or screens will not refresh. Pass the new id to animate it into the graph.
 - **A quickly captured line is the note's title**, not its body (`splitQuick` in `capture.logic.ts`). Several lines: the first is the title, the rest the body.
 - **Capture is save-first.** Insert the row, then link. Never make capture wait on anything slower than one insert.
+- **A new note saves itself** (`newnote.ts`, `newnote.logic.ts`, D82): one id, written again as it changes through `repo.putNewNote`. Don't add another way for `compose.tsx` to insert a note. Saves while typing don't call `dataChanged()`; closing the screen or leaving Engram does. Words in the capture bar are kept by `draft.ts` in `meta.capture_draft`. Never write either to a file.
 - **Links are undirected** and stored with `a_id < b_id` (a CHECK constraint enforces it). Use `repo.upsertLink`, which orders ids and never downgrades a manual link to an automatic one.
 - **Nothing of the person's leaves the device unless they sign in to Engram Cloud.** No tracking, no cloud speech. Voice uses `requiresOnDeviceRecognition: true`. Signed out, the app makes five kinds of request, none carrying the person's words: one public read of the feature flags at launch (`src/cloud/flags.ts`), the language model downloads after they turn on "Understand meaning" or download the Ask model, ML Kit's language pack download after they turn on translation, only if the person said yes, one anonymous usage-count message a day (`src/lib/usage.ts`, `docs/METRICS.md`), and, only if the person said yes to hearing about new versions (or taps "Check now"), one check a day for a newer version (`src/lib/updates.ts`): a read of GitHub's public release list, or for a Play install, Play's own update check through `modules/engram-updates`. Usage counts never carry an id of any kind, a time of day, an order of actions, device details or anything the person wrote; they are counts of a fixed list, sent per finished day and kept only as totals. A new metric means updating `usage.logic.ts`, a new migration for `usage.metrics`, `docs/METRICS.md` and `docs/PRIVACY.md` (and the website copy) in the same release. Never count anything before the person has said yes. Signed in, `src/cloud/` sends notes, to-dos, tags and hand-made links to the project's Supabase database and nothing else; see `docs/CLOUD.md` for the exact list. Do not add anything to what is sent, a new network request, a download or a permission without updating that page, `docs/PRIVACY.md` and the sign-in text. `react-native-executorch` reports downloads to its maker by default; `semantic.ts` switches that off and it must stay off.
 - **Sync is recorded only while signed in.** `repo.setTracking(true)` makes writes note themselves in `outbox`. Anything that changes a synced row must go through a `repo.ts` function that calls `mark()`, or other devices will never hear of it. Applying rows from the cloud goes through `repo.applyRemote`, which records nothing.

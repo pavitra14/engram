@@ -26,7 +26,8 @@ import { askPrompt, citedNumbers, cleanAnswer, questionTerms } from '../src/lib/
 import { applySettings, makeBackup, mediaKey, mediaKeys, mediaName, parseBackup, pickSettings, PORTABLE_SETTINGS, readSettings, restoreBackup } from '../src/lib/backup.logic';
 import { restoredMessage, restoreOn, restorePointSummary, shouldRestore, SNAPSHOT_EVERY, snapshotDue } from '../src/lib/restorePoint.logic';
 import { splitQuick } from '../src/lib/capture.logic';
-import { questionFor, streak, weekOf } from '../src/lib/habits';
+import { type Draft, DraftSaver, isEmpty, isPlainLine, isUntouched, noteWords, type NoteWords } from '../src/lib/newnote.logic';
+import { questionFor, streak, TEMPLATES, weekOf } from '../src/lib/habits';
 import { checkItems, progress, toggleCheck } from '../src/lib/checks';
 import { computeGroups } from '../src/lib/groups';
 import { fileNames, htmlToMarkdown, markdownToHtml, noteToMarkdown, parseKeep, parseTextFile } from '../src/lib/markdown';
@@ -1981,7 +1982,107 @@ async function searchWhereChecks(): Promise<void> {
   assert.equal(m.has('none'), false);
 }
 
+/** A new note saves itself while it is written (D82). */
+async function newNoteChecks(): Promise<void> {
+  const draft = (d: Partial<Draft>): Draft => ({ title: '', text: '', html: null, tables: null, ...d });
+  const table = stringifyTables([newTable()]);
+
+  // What is kept: anything written, never an empty note or an outline nobody touched.
+  assert.ok(isEmpty(draft({ title: ' ', text: '\n\u200B' })));
+  assert.ok(!isEmpty(draft({ html: '<html><p><img src="file:///a.jpg"/></p></html>' })), 'a picture alone is a note');
+  assert.ok(!isEmpty(draft({ tables: table })), 'so is a table');
+  for (const t of TEMPLATES) {
+    const start = { title: t.title, text: htmlToText(t.html) };
+    const respaced = start.text.replace(/\n/g, '\n\u200B\n');
+    assert.ok(isUntouched(draft({ title: t.title, text: respaced, html: t.html }), start), `${t.name}: the outline alone`);
+    assert.ok(!isUntouched(draft({ title: t.title, text: `${start.text} x`, html: t.html }), start), `${t.name}: with a word in it`);
+    assert.ok(!isUntouched(draft({ title: t.title, text: start.text, html: t.html, tables: table }), start), `${t.name}: with a table`);
+  }
+  assert.ok(isUntouched(draft({ title: 'Dentist' }), { title: 'Dentist', text: '' }), "a calendar event's name is not a note yet");
+
+  // The row it makes. Without a title or formatting it reads as a line from the capture bar would.
+  assert.deepEqual(noteWords(draft({ text: 'Milk\neggs' })), { kind: 'text', title: 'Milk', body: 'eggs', body_html: null, url: null, tables: null });
+  assert.deepEqual(noteWords(draft({ text: 'https://engrm.app' })), { kind: 'link', title: null, body: '', body_html: null, url: 'https://engrm.app', tables: null });
+  assert.equal(noteWords(draft({ title: 'Read', text: 'see https://engrm.app' })).kind, 'link');
+  assert.deepEqual(noteWords(draft({ text: 'Milk' }), true), { kind: 'text', title: null, body: 'Milk', body_html: null, url: null, tables: null }, "an event's note keeps its words as its body");
+  const rich = draft({ title: 'A', text: 'b', html: '<html><p><b>b</b></p></html>', tables: table });
+  assert.deepEqual([noteWords(rich).body_html, noteWords(rich).tables], [rich.html, table]);
+  assert.ok(isPlainLine(draft({ text: 'call Friday 10am' }), false) && !isPlainLine(rich, false));
+
+  // Saved again and again, one row; its own unfinished words are not versions.
+  const db = nodeDb();
+  await repo.prepare(db);
+  let now = draft({});
+  let row: NoteWords | null = null;
+  let busy = 0;
+  let broken = false;
+  const write = async (d: Draft) => {
+    assert.equal(++busy, 1, 'writes never overlap');
+    await new Promise((r) => setTimeout(r, 2));
+    busy -= 1;
+    if (broken) throw new Error('disk full');
+    const words = noteWords(d);
+    await repo.putNewNote(db, { id: 'new', ...words, recall_step: 100, recall_at: 5, event_id: 'e1' }, row);
+    row = words;
+  };
+  const saver = new DraftSaver(async () => now, write, 15, 40);
+  now = draft({ title: 'Plan' });
+  const first = saver.save();
+  now = draft({ title: 'Plan', text: 'one https://engrm.app', tables: table });
+  // Save, back and leaving the app, all before the first write is done.
+  await Promise.all([first, saver.save(), saver.save(), saver.save()]);
+  let all = await repo.listThoughts(db);
+  assert.equal(all.length, 1, 'one note, however many saves');
+  assert.deepEqual([all[0].body, all[0].kind, all[0].url, all[0].tables], ['one https://engrm.app', 'link', 'https://engrm.app', table]);
+  assert.deepEqual([all[0].recall_step, all[0].recall_at, all[0].event_id], [100, 5, 'e1'], 'what it was made with stays');
+  assert.equal((await repo.versionsOf(db, 'new')).length, 0);
+  assert.equal((await repo.searchThoughts(db, 'engrm')).length, 1, 'found by its latest words');
+
+  // Typing: written after a pause, and now and then without one.
+  now = draft({ title: 'Plan', text: 'two' });
+  saver.changed();
+  assert.equal((await repo.getThought(db, 'new'))!.body, 'one https://engrm.app');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal((await repo.getThought(db, 'new'))!.body, 'two');
+  let wrote = 0;
+  const steady = new DraftSaver(async () => 0, async () => void (wrote += 1), 30, 60);
+  for (let i = 0; i < 20; i += 1) {
+    steady.changed();
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  assert.ok(wrote >= 1, 'someone who never pauses is saved too');
+  steady.stop();
+  const before = wrote;
+  steady.changed();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(wrote, before, 'nothing more once the screen is done');
+
+  // A save that fails says so, and the next one still works.
+  broken = true;
+  now = draft({ title: 'Plan', text: 'three' });
+  await assert.rejects(saver.save(), /disk full/);
+  broken = false;
+  await saver.save();
+  assert.equal((await repo.getThought(db, 'new'))!.body, 'three');
+
+  // Changed somewhere else in between: those words are kept as a version. In the trash: it comes back.
+  await repo.updateThought(db, 'new', { title: 'Plan', body: 'from another phone', body_html: null });
+  await db.run('DELETE FROM versions');
+  await repo.trashThought(db, 'new');
+  now = draft({ title: 'Plan', text: 'four' });
+  await saver.save();
+  assert.deepEqual((await repo.versionsOf(db, 'new')).map((v) => v.body), ['from another phone']);
+  all = await repo.listThoughts(db);
+  assert.deepEqual(all.map((t) => t.body), ['four']);
+  // Its row gone altogether: it is made again rather than written to nothing.
+  await repo.deleteThought(db, 'new');
+  now = draft({ title: 'Plan', text: 'five' });
+  await saver.save();
+  assert.equal((await repo.getThought(db, 'new'))!.body, 'five');
+}
+
 databaseChecks()
+  .then(newNoteChecks)
   .then(editorChecks)
   .then(backlinkChecks)
   .then(searchWhereChecks)

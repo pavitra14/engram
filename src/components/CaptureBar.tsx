@@ -10,6 +10,7 @@ import { AppState, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, TextIn
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { captureFile, captureText, saveNote } from '@/lib/capture';
+import { useCaptureDraft } from '@/lib/draft';
 import { wordsInPicture } from '@/lib/ocr';
 import { font, useTheme } from '@/theme';
 
@@ -54,7 +55,7 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
   const db = useDb();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const [draft, setDraft] = useState('');
+  const { draft, setDraft, clear, sent } = useCaptureDraft(db);
   const [notice, setNotice] = useState<string | null>(null);
   const [attaching, setAttaching] = useState(false);
   const clip = useClipboardPrompt();
@@ -81,9 +82,10 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
   const send = async () => {
     const body = draft.trim();
     if (!body) return;
-    setDraft('');
+    clear();
     Keyboard.dismiss();
-    if (!(await save(body))) setDraft(body);
+    if (await save(body)) sent();
+    else setDraft(body);
   };
 
   const paste = async () => {

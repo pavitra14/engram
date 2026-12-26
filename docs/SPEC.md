@@ -136,13 +136,13 @@ v2 keeps v1's database, capture pipeline, linker, voice path and backup. It repl
 
 | Route | Screen | Notes |
 |---|---|---|
-| `/` | Today | Stream of all thoughts, newest first, sectioned by day. Group pills. Capture bar with the clipboard prompt. |
+| `/` | Today | Stream of all thoughts, newest first, sectioned by day. Group pills. Capture bar with the clipboard prompt; words not sent yet are kept (D82). |
 | `/map` | Map | One circle per group, sized by count; lines join related groups. Ungrouped thoughts and the latest thought below. |
 | `/group/[id]` | Group | Members newest first, nearby groups. `loose` lists ungrouped thoughts. |
 | `/thought/[id]` | Thought | Edit in place (saved on blur and on leaving), audio, link card, group, tags, linked thoughts with a reason each, link another, copy, delete. |
 | `/search` | Search | FTS5 prefix search, kind filters with counts, matching groups first, matches highlighted. |
 | `/voice` | Voice | Starts recording on open. Live transcript, level meter, save or discard. |
-| `/compose` | Note editor | Full page. Saves one text thought. Asks before discarding. |
+| `/compose` | Note editor | Full page. One text thought, saved by itself: a second after typing stops, on back or the X, and when Engram goes behind another app (D82). Never asks. An empty note or an untouched template is not kept. |
 | `/settings` | Settings | Appearance (System, Light, Black), voice language, speech pack, export, import, rebuild links, delete everything. |
 | `/handle-share` | Share sheet | Saves, shows where the item was placed, closes after about 2.6 s unless "Add a note" is tapped. |
 

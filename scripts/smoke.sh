@@ -261,14 +261,15 @@ adb shell input keyevent 4; sleep 3
 tap_label "Sourdough"; sleep 5
 scroll_to "Weekend baking"; shot 43-links-here
 open "engram://search?q=Sunday"; sleep 5; shot 44-search-found-in
-# The slash menu and the link picker, in a note that is then thrown away.
+# The slash menu and the link picker, in a note that is then thrown away: closing it saves it,
+# and the message that says so has a Delete button (D82).
 open "engram://compose?title=Trip%20to%20Goa"; sleep 5
 adb shell input text "/ta"; sleep 2; shot 45-slash-menu
 tap_label "Table"; sleep 3; shot 46-table
 adb shell input keyevent 66; sleep 1
 adb shell input text "[["; sleep 3; shot 47-link-picker
-tap_label "Close without saving"; sleep 2
-tap_label "Discard"; sleep 2
+tap_label "Close"; sleep 1; shot 47a-note-saved-on-close
+tap_label "Delete"; sleep 3
 # 0.16 (#65): a picture placed inside a note is stored encrypted and the editor reads it
 # through Engram's own provider. Placed from the gallery (the picture shared in above), saved,
 # then opened again, so both the new picture and one read back from the saved note are shown.
@@ -338,13 +339,8 @@ case "$SEEN" in
   *) echo "The GIF was not on screen, so this was not checked." ;;
 esac
 tap_label "Save note"; sleep 4
-# 0.15: the phone's back button on a new note with words in it asks before dropping them.
-open "engram://compose?title=Back%20button"; sleep 5
-adb shell input text "Milk"; sleep 1
-# The first back only hides the keyboard, when it shows.
-adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent 4; sleep 1; }
-adb shell input keyevent 4; sleep 2; shot 47b-compose-back-asks
-tap_label "Discard"; sleep 2
+# 0.18 (D82): a new note is kept on back, behind another app, and when Android closes Engram.
+bash scripts/autosave.sh || exit 1
 open "engram://daily"; sleep 6; shot 48-daily-note
 open "engram://move"; sleep 4; shot 49-move-your-notes
 open "engram://settings?open=privacy"; sleep 5

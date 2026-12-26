@@ -486,3 +486,14 @@ In Expo SDK 58, `write`, `move` and `copy` in `expo-file-system` return before t
 - Every call is now awaited, or uses `writeSync` / `moveSync` where the code around it can't wait.
 - A lint rule (`no-restricted-syntax` in `eslint.config.js`) fails the build on a new one.
 - The emulator test restores a backup into an empty Engram and checks that every file is encrypted and whole.
+
+## D82. A new note saves itself (26 Dec 2026)
+
+The owner lost a note by switching apps, and asked for back to save without a question. The new-note screen held its words in memory until Save was pressed, so they went whenever Android closed Engram behind another app.
+
+- **An ordinary note from its first saved word.** `NewNote` (`src/lib/newnote.ts`) picks the note's id when the screen opens and writes that one row again and again: a second after typing stops (every four seconds at most), when Engram leaves the screen, and on back, the X or Save. Writes queue behind each other, so doing all of these at once makes one note. There is no draft file and no draft table: the words are only ever in the encrypted database.
+- **Links, tags and a reminder read from the words come after,** when Engram leaves the screen or the note is closed, not at every pause. Otherwise "@pri" on the way to "@priya" would become a tag. If the phone dies while the note is on screen, the words are safe but its links wait for the next edit.
+- **Back never asks. "Note saved" has a Delete button** in place of the old Discard, and the trash gives it back. If the note can't be saved, the screen stays and says so, and only then offers to leave without it.
+- **Nothing written, nothing kept:** an empty note, a template nobody filled in, an event's name alone, or words that were all taken out again before leaving. Save still keeps an untouched template. An emptied note is only removed as the screen closes, because its words may be about to be pasted back.
+- **Its own half-written words are not versions.** Version history starts once the note has been closed.
+- **The capture bar keeps its words but does not make a note of them** until they are sent. They are in `meta.capture_draft` in the same database, are shared by every screen with a bar, and are not in a backup.
