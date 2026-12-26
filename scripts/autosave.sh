@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Checks that a new note is never lost: going back, switching apps, and Android closing
+# Engram behind another app or while it is on screen. Run by scripts/smoke.sh on the
+# emulator with Engram installed and past its tour; give it an APK to install that first.
+#
+#   scripts/autosave.sh [path/to/engram-x86_64.apk]
+#
+# Every check runs, then the script fails if any of them did. Screenshots go to ./smoke.
+set -uo pipefail
+
+APK="${1:-}"
+PKG=dev.pavitra.engram
+OUT=smoke
+mkdir -p "$OUT"
+REPORT="$OUT/autosave.txt"
+: > "$REPORT"
+FAILED=0
+
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+key() { adb shell input keyevent "$1"; }
+words() { adb shell input text "${1// /%s}"; sleep 1; }
+open() { adb shell "am start -W -a android.intent.action.VIEW -d '$1' $PKG" >/dev/null; }
+launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui.xml | tr '>' '\n'; }
+# How many elements on screen have exactly this text (a pattern).
+seen() { dump | grep -cE " text=\"$1\"" || true; }
+tap_label() {
+  local box="" i x1 y1 x2 y2
+  for i in 1 2 3; do
+    box=$(dump | grep -iE "(text|content-desc)=\"$1\"" | head -1 | sed -nE 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p')
+    [ -n "$box" ] && break
+    sleep 1
+  done
+  if [ -z "$box" ]; then echo "not found: $1"; return 1; fi
+  read -r x1 y1 x2 y2 <<<"$box"; adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 ))
+}
+hide_keyboard() { adb shell dumpsys input_method | grep -q "mInputShown=true" && { key 4; sleep 1; }; return 0; }
+# The system's own way to end an app: the process goes, with nothing said to it first.
+end_engram() {
+  local pid
+  pid=$(adb shell pidof "$PKG" | tr -d '\r')
+  [ -n "$pid" ] && adb shell "su 0 kill -9 $pid"
+  sleep 2
+  [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ] || echo "Engram is still running after being closed"
+}
+start_again() { launch; sleep 10; }
+expect() { # what, wanted, got
+  if [ "$2" = "$3" ]; then echo "ok    $1" | tee -a "$REPORT"
+  else echo "FAIL  $1: wanted $2, got $3" | tee -a "$REPORT"; FAILED=$((FAILED + 1)); fi
+}
+# Finds a note by a word in its body and counts it by its title, so doubles show up.
+notes() { open "engram://search?q=$1"; sleep 5; seen "$2"; }
+
+if [ -n "$APK" ]; then
+  adb shell settings put global hide_error_dialogs 1 || true
+  sleep 20
+  adb install -r "$APK" || exit 1
+  adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+  launch; sleep 25
+  for _ in 1 2 3 4 5; do adb shell input tap 900 2290; sleep 2; done
+  for _ in 1 2 3; do adb shell input tap 300 2290; sleep 2; done
+  open "engram://settings?metrics=off"; sleep 5
+fi
+
+# 1. Back saves, and asks nothing.
+open "engram://compose"; sleep 5
+words "Plum back"; key 66; sleep 1; words "written then backplum"
+hide_keyboard; key 4; sleep 2; shot 60-back-saves
+expect "back asks nothing" 0 "$(seen 'Discard this note.')"
+tap_label "Discard" >/dev/null && sleep 1
+expect "back keeps the note, once" 1 "$(notes backplum 'Plum back')"
+
+# 2. The X does the same.
+open "engram://compose"; sleep 5
+words "Fig close"; key 66; sleep 1; words "written then closefig"
+tap_label "Close.*"; sleep 2
+expect "the X asks nothing" 0 "$(seen 'Discard this note.')"
+tap_label "Discard" >/dev/null && sleep 1
+expect "the X keeps the note, once" 1 "$(notes closefig 'Fig close')"
+
+# 3. Another app, then Android closes Engram behind it.
+open "engram://compose"; sleep 5
+words "Kiwi switch"; key 66; sleep 1; words "written then switchkiwi"
+key 3; sleep 3; end_engram; start_again
+expect "a note is kept when Engram is closed behind another app, once" 1 "$(notes switchkiwi 'Kiwi switch')"
+shot 61-kept-after-switching
+
+# 4. Closed while still on screen (a crash, the battery): all but the last moment is kept.
+open "engram://compose"; sleep 5
+words "Pear front"; key 66; sleep 1; words "written then frontpear"; sleep 4
+end_engram; start_again
+expect "a note is kept when Engram is closed on screen, once" 1 "$(notes frontpear 'Pear front')"
+
+# 5. Away and back, more words, away again, back: one note, with all of it.
+open "engram://compose"; sleep 5
+words "Lime again"; key 66; sleep 1; words "first part"
+key 3; sleep 3; launch; sleep 4
+shot 62-still-writing
+words " and secondlime"; key 3; sleep 2; launch; sleep 4
+hide_keyboard; key 4; sleep 3
+expect "leaving twice makes one note, with the later words" 1 "$(notes secondlime 'Lime again')"
+
+# 6. Save, back and Home all at once.
+open "engram://compose"; sleep 5
+words "Date race"; key 66; sleep 1; words "written then racedate"
+hide_keyboard
+adb shell "input tap 930 212; input keyevent 4; input keyevent 3"; sleep 4; launch; sleep 4
+expect "Save, back and Home together make one note" 1 "$(notes racedate 'Date race')"
+
+# 7. Nothing written, nothing kept: an empty note, an untouched template, words taken back.
+open "engram://compose"; sleep 5
+hide_keyboard; key 4; sleep 2
+open "engram://compose"; sleep 5
+tap_label "Idea"; sleep 2; key 3; sleep 2; launch; sleep 3; hide_keyboard; key 4; sleep 2
+tap_label "Discard" >/dev/null && sleep 1
+expect "an untouched template is not kept" 0 "$(notes smallest 'The idea.*')"
+open "engram://compose"; sleep 5
+words "Quince"; sleep 4
+for _ in 1 2 3 4 5 6; do key 67; done; sleep 1
+hide_keyboard; key 4; sleep 2
+tap_label "Discard" >/dev/null && sleep 1
+expect "words taken back leave no note" 0 "$(notes quince 'Quince')"
+
+# 8. A decision still comes back in three months, however the note was left.
+open "engram://compose"; sleep 5
+tap_label "Decision"; sleep 3
+words "move to decisionpapaya"; sleep 1; shot 63-decision
+key 3; sleep 3; end_engram; start_again
+open "engram://latest"; sleep 6; shot 63b-decision-kept
+tap_label "More actions"; sleep 2; shot 63c-decision-menu
+expect "a decision still comes back" 1 "$(seen 'Stop bringing this back')"
+key 4; sleep 1
+
+# 9. A table goes with its note.
+open "engram://compose?title=Melon%20table"; sleep 5
+words "tablemelon /ta"; sleep 2; tap_label "Table"; sleep 3
+tap_label "Row 1, column 1"; sleep 1; words "Rindword"; sleep 1
+key 3; sleep 3; end_engram; start_again
+expect "a note is found by a word in its table" 1 "$(notes rindword 'Melon table')"
+
+# 10. An untitled line with a time in it still sets its reminder.
+open "engram://compose"; sleep 5
+key 66; sleep 1; words "Call the grocer tomorrow 9am"
+hide_keyboard; key 4; sleep 3; shot 64-reminder-from-words
+open "engram://todo"; sleep 5; shot 64b-todo
+expect "a time in the words sets a reminder" 1 "$(seen 'Call the grocer tomorrow 9am')"
+
+# 11. The capture bar: what was typed is there again, then sends as one note.
+open "engram://"; sleep 5
+adb shell input tap 420 2221; sleep 2
+words "Guava barline"; sleep 1
+key 3; sleep 3; end_engram; start_again; shot 65-capture-bar-kept
+expect "the capture bar keeps its words" 1 "$(seen 'Guava barline')"
+if tap_label "Save thought"; then sleep 3; else open "engram://"; fi
+end_engram; start_again
+expect "the capture bar is empty once sent" 0 "$(dump | grep -c 'text="Guava barline".*EditText' || true)"
+
+echo; echo "Autosave checks:"; cat "$REPORT"
+if [ "$FAILED" -gt 0 ]; then echo "$FAILED of the autosave checks failed."; exit 1; fi
