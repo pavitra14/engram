@@ -1,0 +1,17 @@
+ok    back asks nothing
+ok    back keeps the note, once
+ok    the X asks nothing
+ok    the X keeps the note, once
+ok    a note is kept when Engram is closed behind another app, once
+ok    words typed just before switching are kept
+ok    an edit made just before switching is kept
+ok    a note is kept when Engram is closed on screen, once
+ok    leaving twice makes one note, with the later words
+ok    Save, back and Home together make one note
+ok    an untouched template is not kept
+ok    words taken back leave no note
+ok    a decision still comes back
+ok    a note is found by a word in its table
+ok    a time in the words sets a reminder
+FAIL  the capture bar keeps its words: wanted 1, got 0
+ok    the capture bar is empty once sent
