@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { type RefObject, useImperativeHandle, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EnrichedTextInput, type EnrichedTextInputInstance, type OnChangeStateEvent } from 'react-native-enriched-html';
 
 import { linkTrigger } from '@/lib/linkpick.logic';
@@ -36,6 +36,29 @@ export type FormatKind = 'bold' | 'italic' | 'underline' | 'strike' | 'heading' 
 /** What the words at the caret ask for: the [[ link picker or the / menu. */
 export type EditorTrigger = { kind: 'link'; start: number; query: string } | { kind: 'slash'; start: number; end: number; filter: string };
 type Active = Partial<Record<FormatKind, boolean>>;
+
+/**
+ * Asks the editor something, or gives null once Engram is off the screen: React Native stops
+ * talking to its views then, so the answer would come only when the person is back, and a note
+ * saved on the way out would wait for it and be lost if Android closed Engram first.
+ */
+async function whileOnScreen<T>(ask: () => Promise<T> | undefined): Promise<T | null> {
+  if (AppState.currentState === 'background') return null;
+  let stop = () => {};
+  const left = new Promise<null>((resolve) => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') resolve(null);
+    });
+    stop = () => sub.remove();
+  });
+  try {
+    return await Promise.race([ask() ?? null, left]);
+  } catch {
+    return null;
+  } finally {
+    stop();
+  }
+}
 
 /**
  * A note: a title and a body. The body keeps formatting (bold, headings, lists,
@@ -77,6 +100,8 @@ export function NoteEditor({
     text: initialText ?? '',
     html: initialHtml ?? null,
   });
+  /** The body's HTML as the editor last reported it, formatted or not. */
+  const reported = useRef<string | null>(null);
   // Read once: the editor keeps its own text after it is first shown. Engram's own pictures are
   // shown through the app's provider, which decrypts them (#65); what the note keeps is the file's
   // own address, so every way out of the editor moves them back.
@@ -123,15 +148,10 @@ export function NoteEditor({
 
   useImperativeHandle(ref, () => ({
     value: async () => {
-      try {
-        const shownHtml = await body.current?.getHTML();
-        if (typeof shownHtml === 'string') {
-          const html = stored(shownHtml);
-          now.current = { ...now.current, html: isFormatted(html) ? html : null, text: htmlToText(html) };
-        }
-      } catch {
-        // Fall back to the last change the editor reported.
-      }
+      const shownHtml = await whileOnScreen(() => body.current?.getHTML());
+      // Without an answer, the last change the editor reported, read the same way.
+      const html = typeof shownHtml === 'string' ? stored(shownHtml) : reported.current;
+      if (html !== null) now.current = { ...now.current, html: isFormatted(html) ? html : null, text: htmlToText(html) };
       return now.current;
     },
     format: (kind) => {
@@ -249,6 +269,7 @@ export function NoteEditor({
         }}
         onChangeHtml={(e) => {
           const html = stored(e.nativeEvent.value);
+          reported.current = html;
           emit({ html: isFormatted(html) ? html : null });
         }}
         onChangeState={(e) => state(e.nativeEvent)}

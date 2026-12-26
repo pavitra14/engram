@@ -107,6 +107,14 @@ words "Mango quick"; key 66; sleep 1
 adb shell "input text quickmango; input keyevent 3"; sleep 3; end_engram; start_again
 expect "words typed just before switching are kept" 1 "$(notes quickmango 'Mango quick')"
 
+# And for a note that was already saved.
+open "engram://latest"; sleep 6
+adb shell input tap 400 540; sleep 2
+adb shell "input text editedmango; input keyevent 3"; sleep 3; end_engram; start_again
+open "engram://latest"; sleep 6; shot 61b-edit-kept
+expect "an edit made just before switching is kept" 1 "$(seen '[^\"]*editedmango[^\"]*')"
+hide_keyboard; key 4; sleep 1
+
 # 4. Closed while still on screen (a crash, the battery): all but the last moment is kept.
 open "engram://compose"; sleep 5
 words "Pear front"; key 66; sleep 1; words "written then frontpear"; sleep 4
@@ -145,6 +153,8 @@ expect "words taken back leave no note" 0 "$(notes quince 'Quince')"
 
 # 8. A decision still comes back in three months, however the note was left.
 open "engram://compose"; sleep 5
+# It is further along the row of templates.
+adb shell input swipe 950 393 150 393 300; sleep 1; shot 63-templates
 tap_label "Decision"; sleep 3
 words "move to decisionpapaya"; sleep 1; shot 63-decision
 key 3; sleep 3; end_engram; start_again
@@ -155,9 +165,9 @@ key 4; sleep 1
 
 # 9. A table goes with its note.
 open "engram://compose?title=Melon%20table"; sleep 5
-words "tablemelon"; hide_keyboard
-# The table button is at the far end of the format bar.
-adb shell input swipe 950 2330 100 2330 300; sleep 1; shot 63d-format-bar
+words "tablemelon"
+# The table button is at the far end of the format bar, which sits on the keyboard.
+adb shell input swipe 950 1443 100 1443 300; sleep 1; shot 63d-format-bar
 tap_label "Table"; sleep 3
 tap_label "Row 1, column 1"; sleep 1; words "Rindword"; sleep 1; shot 63e-table-filled
 key 3; sleep 3; end_engram; start_again
