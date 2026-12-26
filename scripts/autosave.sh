@@ -21,7 +21,16 @@ key() { adb shell input keyevent "$1"; }
 words() { adb shell input text "${1// /%s}"; sleep 1; }
 open() { adb shell "am start -W -a android.intent.action.VIEW -d '$1' $PKG" >/dev/null; }
 launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui.xml | tr '>' '\n'; }
+# The old dump goes first, so that a dump that fails is never answered from the last one.
+dump() {
+  local i
+  for i in 1 2 3; do
+    adb shell "rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml" >/dev/null 2>&1
+    adb shell "[ -s /sdcard/ui.xml ]" && { adb exec-out cat /sdcard/ui.xml | tr '>' '\n'; return 0; }
+    sleep 1
+  done
+  echo "the screen could not be read" >&2
+}
 # How many elements on screen have exactly this text (a pattern).
 seen() { dump | grep -cE " text=\"$1\"" || true; }
 tap_label() {
@@ -49,7 +58,15 @@ expect() { # what, wanted, got
   else echo "FAIL  $1: wanted $2, got $3" | tee -a "$REPORT"; FAILED=$((FAILED + 1)); fi
 }
 # Finds a note by a word in its body and counts it by its title, so doubles show up.
-notes() { open "engram://search?q=$1"; sleep 5; seen "$2"; }
+# Search is closed again after each look: opened over an earlier search it keeps the old words.
+notes() {
+  local n
+  open "engram://search?q=$1"; sleep 4
+  [ "$(seen "$1")" = 0 ] && echo "search did not open on: $1" >&2
+  n=$(seen "$2")
+  hide_keyboard; key 4; sleep 1
+  echo "$n"
+}
 
 if [ -n "$APK" ]; then
   adb shell settings put global hide_error_dialogs 1 || true
@@ -57,8 +74,7 @@ if [ -n "$APK" ]; then
   adb install -r "$APK" || exit 1
   adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
   launch; sleep 25
-  for _ in 1 2 3 4 5; do adb shell input tap 900 2290; sleep 2; done
-  for _ in 1 2 3; do adb shell input tap 300 2290; sleep 2; done
+  tap_label "Skip the tour"; sleep 4
   open "engram://settings?metrics=off"; sleep 5
 fi
 
@@ -110,7 +126,7 @@ expect "Save, back and Home together make one note" 1 "$(notes racedate 'Date ra
 # 7. Nothing written, nothing kept: an empty note, an untouched template, words taken back.
 open "engram://compose"; sleep 5
 hide_keyboard; key 4; sleep 2
-open "engram://compose"; sleep 5
+open "engram://compose"; sleep 5; shot 62b-untouched; dump | grep -oE ' text="[^"]+"' | tr '\n' ' '; echo
 tap_label "Idea"; sleep 2; key 3; sleep 2; launch; sleep 3; hide_keyboard; key 4; sleep 2
 tap_label "Discard" >/dev/null && sleep 1
 expect "an untouched template is not kept" 0 "$(notes smallest 'The idea.*')"
@@ -133,8 +149,11 @@ key 4; sleep 1
 
 # 9. A table goes with its note.
 open "engram://compose?title=Melon%20table"; sleep 5
-words "tablemelon /ta"; sleep 2; tap_label "Table"; sleep 3
-tap_label "Row 1, column 1"; sleep 1; words "Rindword"; sleep 1
+words "tablemelon"; hide_keyboard
+# The table button is at the far end of the format bar.
+adb shell input swipe 950 2330 100 2330 300; sleep 1; shot 63d-format-bar
+tap_label "Table"; sleep 3
+tap_label "Row 1, column 1"; sleep 1; words "Rindword"; sleep 1; shot 63e-table-filled
 key 3; sleep 3; end_engram; start_again
 expect "a note is found by a word in its table" 1 "$(notes rindword 'Melon table')"
 

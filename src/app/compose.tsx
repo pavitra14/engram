@@ -12,6 +12,7 @@ import { Pill, RoundButton } from '@/components/ui';
 import { TEMPLATES } from '@/lib/habits';
 import { useDb } from '@/db/provider';
 import { NewNote } from '@/lib/newnote';
+import { isUntouched } from '@/lib/newnote.logic';
 import { bodyPictures } from '@/lib/pictures.logic';
 import { htmlToText, when } from '@/lib/text';
 import { type, useTheme } from '@/theme';
@@ -179,7 +180,9 @@ export default function ComposeScreen() {
           onChange={(v) => {
             latest.current = v;
             note.changed();
-            setTyped(true);
+            // The editor also reports the words it opens with, which nobody typed.
+            const start = seed.html ? { title: seed.title ?? '', text: htmlToText(seed.html) } : { title: params.title ?? '', text: params.text ?? '' };
+            if (!isUntouched({ ...v, text: v.html ? htmlToText(v.html) : v.text, tables: null }, start)) setTyped(true);
             setHas(v.title.trim().length > 0 || v.text.trim().length > 0 || tables.length > 0 || bodyPictures(v.html).length > 0);
           }}
           onFocusBody={setInBody}
