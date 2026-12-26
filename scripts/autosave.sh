@@ -5,7 +5,7 @@ PKG=dev.pavitra.engram; mkdir -p smoke
 open() { adb shell "am start -W -a android.intent.action.VIEW -d '$1' $PKG" >/dev/null; }
 launch() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 shot() { adb exec-out screencap -p > "smoke/$1.png"; }
-sleep 20; adb install -r "$1" || exit 1
+adb shell settings put global hide_error_dialogs 1; sleep 20; adb install -r "$1" || exit 1
 launch; sleep 25; adb shell input tap 950 230; sleep 4
 open "engram://compose?title=Saved%20one"; sleep 5
 adb shell input text "before"; sleep 1; adb shell input tap 930 212; sleep 5; shot a-saved
