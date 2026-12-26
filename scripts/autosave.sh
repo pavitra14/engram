@@ -101,6 +101,12 @@ key 3; sleep 3; end_engram; start_again
 expect "a note is kept when Engram is closed behind another app, once" 1 "$(notes switchkiwi 'Kiwi switch')"
 shot 61-kept-after-switching
 
+# The same with no pause after the last word, so only the save made on the way out can have caught it.
+open "engram://compose"; sleep 5
+words "Mango quick"; key 66; sleep 1
+adb shell "input text quickmango; input keyevent 3"; sleep 3; end_engram; start_again
+expect "words typed just before switching are kept" 1 "$(notes quickmango 'Mango quick')"
+
 # 4. Closed while still on screen (a crash, the battery): all but the last moment is kept.
 open "engram://compose"; sleep 5
 words "Pear front"; key 66; sleep 1; words "written then frontpear"; sleep 4
