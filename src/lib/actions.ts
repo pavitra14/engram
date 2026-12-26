@@ -4,7 +4,7 @@ import * as repo from '@/db/repo';
 import type { Thought, TodoList } from '@/db/types';
 
 import { dataChanged } from './bus';
-import { decisionRecall, firstRecall, nextRecall } from './recall';
+import { firstRecall, nextRecall } from './recall';
 import { showToast } from './toast';
 
 export async function setPinned(db: Db, t: Thought, pinned: boolean): Promise<void> {
@@ -19,12 +19,6 @@ export async function setRemember(db: Db, t: Thought, on: boolean): Promise<void
   await repo.setRecall(db, t.id, on ? first.step : null, on ? first.at : null);
   dataChanged();
   showToast(on ? 'It comes back tomorrow, then after 3, 7, 21 and 60 days.' : 'It will not come back by itself.');
-}
-
-/** A decision comes back once, three months on, to ask how it turned out. */
-export async function markDecision(db: Db, id: string): Promise<void> {
-  const d = decisionRecall();
-  await repo.setRecall(db, id, d.step, d.at);
 }
 
 /** "Keep" on a note that came back: schedule the next showing, or finish. Returns whether it will come back again. */

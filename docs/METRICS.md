@@ -35,7 +35,7 @@ Ids are never reused. A retired metric keeps its id.
 | 12 | Shared something in | action | `handle-share.tsx`, per item |
 | 13 | Took a photo or scan | action | `CaptureBar` scan |
 | 14 | Attached or imported a file | action | `CaptureBar` attach (photos/videos, files) |
-| 15 | Wrote a titled note | action | `compose.tsx` save |
+| 15 | Wrote a titled note | action | `compose.tsx`, when it closes on a note it kept (Save, back or the X) |
 | 16 | Opened from a widget | action | `?from=widget` on compose and voice links |
 | 17 | Opened from the tile or an icon shortcut | action | `?from=tile`, `?from=shortcut` |
 | 20 | Opened a note | action | `thought/[id].tsx` |

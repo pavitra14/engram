@@ -10,6 +10,7 @@ import { dataChanged } from './bus';
 import { cipher, isEncryptedFile } from './crypto';
 import { mediaNameOf, plainSizeFromSealed } from './crypto.logic';
 import { splitQuick } from './capture.logic';
+import { forgetCaptureDraft } from './draft';
 import { readPictureLater } from './ocr';
 import { addTodo, cancelReminder, reconcileReminders, removeTodo } from './reminders';
 import { translateLater } from './translate';
@@ -94,7 +95,7 @@ export async function rebuildAllLinks(db: Db): Promise<number> {
  * What a note's own words ask for: a tag for each @person, and a link made by
  * hand to each note named with [[Title]].
  */
-async function readMarks(db: Db, id: string, title: string | null, body: string): Promise<void> {
+export async function readMarks(db: Db, id: string, title: string | null, body: string): Promise<void> {
   const text = `${title ?? ''}\n${body}`;
   for (const person of peopleIn(text)) await repo.addTag(db, id, person);
   for (const name of wikiLinks(text)) {
@@ -104,7 +105,7 @@ async function readMarks(db: Db, id: string, title: string | null, body: string)
 }
 
 /** Says so, once, when a new note repeats an older one nearly word for word. */
-async function noticeRepeat(db: Db, t: Thought): Promise<void> {
+export async function noticeRepeat(db: Db, t: Thought): Promise<void> {
   if (t.kind !== 'text' && t.kind !== 'voice') return;
   // By meaning, when it is switched on and this note has a vector: a close copy, however it was worded.
   if (flagOn('meaning_search') && modelReady()) {
@@ -186,27 +187,6 @@ export async function captureText(db: Db, raw: string, source?: string | null): 
   const { title, body } = splitQuick(text);
   const thought = await capture(db, { kind: url ? 'link' : 'text', title, body, url, source: source ?? null });
   return remindFromWords(db, thought, source);
-}
-
-/** Saves a note written in the editor: a title, a body, and the body's formatting if it has any. */
-export function captureNote(
-  db: Db,
-  note: { title: string; text: string; html: string | null },
-  extra: Pick<NewThought, 'event_id' | 'event_title' | 'event_at' | 'source' | 'tables'> = {},
-): Promise<Thought> {
-  const title = note.title.trim();
-  const body = note.text.trim();
-  const url = firstUrl(body) ?? firstUrl(title);
-  // A note that is only a web address is kept as a link, as it is from the capture bar.
-  if (!title && !note.html && !extra.event_id && !extra.tables) return captureText(db, body, extra.source);
-  return capture(db, {
-    kind: url ? 'link' : 'text',
-    body,
-    body_html: note.html,
-    title: title || null,
-    url,
-    ...extra,
-  });
 }
 
 /** Saves an edit to a note, then links it again. */
@@ -410,6 +390,7 @@ export async function wipeEverything(db: Db): Promise<void> {
     await cancelReminder(r).catch(() => {});
   }
   await repo.wipeAll(db);
+  await forgetCaptureDraft(db);
   try {
     for (const item of mediaDir().list()) {
       try {

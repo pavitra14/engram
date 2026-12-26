@@ -352,6 +352,41 @@ export async function updateThought(
   await mark(db, 'thoughts', id);
 }
 
+/**
+ * Writes a note that is still being written for the first time (`newnote.ts`): the first call
+ * makes the row and later ones change it, so however often it is saved there is one note.
+ * `last` is what the caller wrote before. Its own half-written words are not kept as versions,
+ * but words that came from anywhere else in between are.
+ */
+export async function putNewNote(
+  db: Db,
+  t: NewThought & { id: string },
+  last: { title: string | null; body: string; body_html: string | null } | null,
+): Promise<void> {
+  const title = t.title ?? null;
+  const body_html = t.body_html ?? null;
+  const now = await db.first<{ title: string | null; body: string | null; body_html: string | null }>('SELECT title, body, body_html FROM thoughts WHERE id = ?', [t.id]);
+  if (!now) {
+    await insertThought(db, t);
+    return;
+  }
+  const mine = last !== null && (now.title ?? null) === last.title && (now.body ?? '') === last.body && (now.body_html ?? null) === last.body_html;
+  if (!mine) await keepVersion(db, t.id, { title, body: t.body, body_html });
+  // Someone still writing in a note they had put in the trash wants it back.
+  await db.run('UPDATE thoughts SET kind = ?, title = ?, body = ?, body_html = ?, url = ?, tables = ?, trashed_at = NULL, updated_at = ? WHERE id = ?', [
+    t.kind,
+    title,
+    t.body,
+    body_html,
+    t.url ?? null,
+    t.tables ?? null,
+    Date.now(),
+    t.id,
+  ]);
+  await index(db, t.id, title, t.body);
+  await mark(db, 'thoughts', t.id);
+}
+
 /** Deletes a thought's rows. Records nothing for sending. */
 async function eraseThought(t: Db, id: string): Promise<void> {
   await t.run('DELETE FROM links WHERE a_id = ? OR b_id = ?', [id, id]);
