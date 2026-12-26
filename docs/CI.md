@@ -20,6 +20,8 @@ A GitHub runner starts empty every time, so the C++ of React Native and of each 
 | Push to `main` (6 Dec) | 7.3 min (Gradle 5.7) | not run | 12 min | 19.5 min |
 | Release, before the phone job was split out (6 Dec) | 18 min (x86_64 8.3, then arm64 7.6) | in build | 12.6 min | 31 min |
 
+Since 26 Dec 2026 the walkthrough also runs `scripts/autosave.sh` (D82), which adds about 10 min; the smoke job then takes about 35.
+
 In the smoke job, setting up the emulator takes about 1.5 min (35 s of it downloading the system image) and booting 26 s; the walkthrough itself is about 10.5 min, of which about 8 min are fixed `sleep` waits in `scripts/smoke.sh`, including up to 5 min waiting for the language model.
 
 ## What is already done about it

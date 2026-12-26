@@ -183,11 +183,14 @@ expect "a time in the words sets a reminder" 1 "$(seen 'Call the grocer tomorrow
 # 11. The capture bar: what was typed is there again, then sends as one note.
 open "engram://"; sleep 5
 adb shell input tap 420 2221; sleep 2
-words "Guava barline"; sleep 1
-key 3; sleep 3; end_engram; start_again; shot 65-capture-bar-kept
+words "Guava barline"; sleep 1; shot 65-capture-bar-typed
+expect "the words are in the capture bar" 1 "$(seen 'Guava barline')"
+key 3; sleep 3; end_engram; start_again; shot 65b-capture-bar-kept
 expect "the capture bar keeps its words" 1 "$(seen 'Guava barline')"
 if tap_label "Save thought"; then sleep 3; else open "engram://"; fi
 end_engram; start_again
+expect "the words from the capture bar made one note" 1 "$(notes guava 'Guava barline')"
+open "engram://"; sleep 4
 expect "the capture bar is empty once sent" 0 "$(dump | grep -c 'text="Guava barline".*EditText' || true)"
 
 echo; echo "Autosave checks:"; cat "$REPORT"
