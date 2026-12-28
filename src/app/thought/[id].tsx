@@ -27,11 +27,13 @@ import { useBrain } from '@/lib/brain';
 import { dataChanged } from '@/lib/bus';
 import { addToCalendar } from '@/lib/calendar';
 import { setPinned, setRemember } from '@/lib/actions';
-import { capture, deleteForever, relink, removeThought, restoreThought, saveNote } from '@/lib/capture';
+import { capture, deleteForever, relink, removeThought, restoreThought } from '@/lib/capture';
 import { startFocus } from '@/lib/focus';
 import { canReadPictures, readPicture, wordsInPicture } from '@/lib/ocr';
 import { whyLinked } from '@/lib/linker';
 import { openFile } from '@/lib/open';
+import { LONGEST_MS } from '@/lib/newnote.logic';
+import { OpenNote } from '@/lib/opennote';
 import { type Assistant, chatWith, installedAssistants, planPrompt } from '@/lib/assistants';
 import { addTodo, pickDateTime, reminderPresets, removeTodo, setDone, setImportant } from '@/lib/reminders';
 import { languageName } from '@/lib/translate';
@@ -196,8 +198,26 @@ export default function ThoughtScreen() {
   }, []);
   const [note, setNote] = useState<string | null>(null);
   const editor = useRef<NoteEditorHandle | null>(null);
-  const saved = useRef<string | null>(null);
   const latest = useRef<NoteValue>({ title: '', text: '', html: null });
+  // Whether someone has been in the body since the editor opened.
+  const bodyUsed = useRef(false);
+  // Saves the note as it is typed, once it has been read.
+  const open = useRef<OpenNote | null>(null);
+  const reading = useRef<(() => NoteValue) | null>(null);
+  const startNote = useCallback(
+    (t: Thought) => {
+      latest.current = { title: t.title ?? '', text: t.body, html: t.body_html };
+      reading.current = null;
+      bodyUsed.current = false;
+      const was = latest.current;
+      const typed = () => reading.current?.() ?? was;
+      open.current = new OpenNote(db, t.id, was);
+      open.current.readFrom(typed, async () => (reading.current && editor.current ? editor.current.value() : typed()));
+      setBody(t.body);
+      setTitleNow(t.title ?? '');
+    },
+    [db],
+  );
   const [inBody, setInBody] = useState(false);
   const [active, setActive] = useState({});
   const [trigger, setTrigger] = useState<EditorTrigger | null>(null);
@@ -209,17 +229,15 @@ export default function ThoughtScreen() {
       let live = true;
       void repo.getThought(db, id).then((t) => {
         if (!live || !t) return;
-        latest.current = { title: t.title ?? '', text: t.body, html: t.body_html };
-        saved.current = JSON.stringify(latest.current);
+        open.current?.stop();
+        startNote(t);
         setThought(t);
-        setBody(t.body);
-        setTitleNow(t.title ?? '');
         setEdition((e) => e + 1);
       });
       return () => {
         live = false;
       };
-    }, [db, id]),
+    }, [db, id, startNote]),
   );
   // The note's tables (#56), kept here while they are edited and saved a moment after each change.
   const [tables, setTablesNow] = useState<NoteTable[]>([]);
@@ -236,8 +254,7 @@ export default function ThoughtScreen() {
   const changeTables = (next: NoteTable[]) => {
     setTablesNow(next);
     tablesDraft.current = next;
-    if (tableTimer.current) clearTimeout(tableTimer.current);
-    tableTimer.current = setTimeout(flushTables, 500);
+    tableTimer.current ??= setTimeout(flushTables, LONGEST_MS);
   };
   useEffect(() => () => flushTables(), [flushTables]);
   const blocks = useBodyBlocks({
@@ -259,12 +276,7 @@ export default function ThoughtScreen() {
       if (!live) return;
       setThought(t);
       if (!t) return;
-      if (saved.current === null) {
-        latest.current = { title: t.title ?? '', text: t.body, html: t.body_html };
-        saved.current = JSON.stringify(latest.current);
-        setBody(t.body);
-        setTitleNow(t.title ?? '');
-      }
+      if (!open.current) startNote(t);
       if (!tablesLoaded.current) {
         tablesLoaded.current = true;
         setTablesNow(parseTables(t.tables));
@@ -278,18 +290,16 @@ export default function ThoughtScreen() {
       live = false;
     };
     // `brain` changes whenever the data does, which is the reload signal here.
-  }, [db, id, brain]);
+  }, [db, id, brain, startNote]);
 
+  // The words are saved as they are typed. Leaving the field or the screen ends the edit: links and tags follow.
   const commit = useCallback(async () => {
-    if (saved.current === null) return;
-    const next = editor.current ? await editor.current.value() : latest.current;
-    const key = JSON.stringify(next);
-    if (key === saved.current) return;
-    saved.current = key;
-    await saveNote(db, id, next);
-  }, [db, id]);
-
-  // Edits are saved when you leave the field or the screen.
+    try {
+      await open.current?.commit();
+    } catch (e) {
+      console.log('engram: an edit was not saved', e instanceof Error ? e.message : String(e));
+    }
+  }, []);
   useEffect(
     () => () => {
       void commit();
@@ -406,7 +416,7 @@ export default function ThoughtScreen() {
   // Deleting moves the note to the trash; the message that follows offers Undo.
   const confirmDelete = async () => {
     await commit();
-    saved.current = null;
+    open.current?.stop();
     await removeThought(db, thought);
     if (router.canGoBack()) router.back();
     else router.replace('/');
@@ -564,7 +574,7 @@ export default function ThoughtScreen() {
                       text: 'Delete',
                       style: 'destructive',
                       onPress: async () => {
-                        saved.current = null;
+                        open.current?.stop();
                         await deleteForever(db, thought);
                         if (router.canGoBack()) router.back();
                         else router.replace('/');
@@ -606,12 +616,19 @@ export default function ThoughtScreen() {
           minHeight={56}
           bodyPlaceholder={thought.kind === 'voice' ? 'No transcript. Add a note about this recording.' : thought.kind === 'text' ? 'Write here' : 'Add a note about this'}
           onChange={(v) => {
+            // The editor also reports the words it opens with, which nobody typed.
+            const typing = bodyUsed.current || v.title !== latest.current.title;
             latest.current = v;
+            reading.current = editor.current?.typed ?? reading.current;
+            if (typing) open.current?.changed();
             setBody(v.text);
             setTitleNow(v.title);
           }}
           onBlur={() => void commit()}
-          onFocusBody={setInBody}
+          onFocusBody={(on) => {
+            if (on) bodyUsed.current = true;
+            setInBody(on);
+          }}
           onActive={setActive}
           onTrigger={setTrigger}
         />

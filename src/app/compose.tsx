@@ -57,10 +57,10 @@ export default function ComposeScreen() {
 
   useEffect(
     () =>
-      note.readFrom(async () => {
-        const v = (await editor.current?.value()) ?? latest.current;
-        return { ...v, tables: stringifyTables(tablesNow.current) };
-      }),
+      note.readFrom(
+        () => ({ ...(editor.current?.typed() ?? latest.current), tables: stringifyTables(tablesNow.current) }),
+        async () => ({ ...((await editor.current?.value()) ?? latest.current), tables: stringifyTables(tablesNow.current) }),
+      ),
     [note],
   );
 

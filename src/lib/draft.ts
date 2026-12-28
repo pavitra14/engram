@@ -27,10 +27,8 @@ function show(next: string): void {
 function start(db: Db): DraftSaver<string> {
   if (saver) return saver;
   const s = new DraftSaver<string>(
-    async () => words,
+    () => words,
     (w) => repo.setMeta(db, DRAFT_KEY, w),
-    400,
-    2000,
   );
   saver = s;
   void repo

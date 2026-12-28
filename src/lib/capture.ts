@@ -189,11 +189,35 @@ export async function captureText(db: Db, raw: string, source?: string | null): 
   return remindFromWords(db, thought, source);
 }
 
+/** The words of a note as its row keeps them. */
+export const rowWords = (note: { title: string; text: string; html: string | null }): repo.Words => ({ title: note.title.trim() || null, body: note.text.trim(), body_html: note.html });
+
 /** Saves an edit to a note, then links it again. */
 export async function saveNote(db: Db, id: string, note: { title: string; text: string; html: string | null }): Promise<void> {
-  const before = await repo.getThought(db, id);
-  const title = note.title.trim() || null;
-  await repo.updateThought(db, id, { title, body: note.text.trim(), body_html: note.html });
+  await repo.putWords(db, id, rowWords(note), null);
+  await settleNote(db, id);
+}
+
+let settling: Promise<unknown> = Promise.resolve();
+
+/**
+ * What follows from a note's saved words: notes that name it, tags and links. It is slower
+ * than saving the words, so it waits until an edit is over. One at a time.
+ */
+export function settleNote(db: Db, id: string): Promise<void> {
+  const run = settling.then(() => settleNow(db, id));
+  settling = run.catch(() => {});
+  return run;
+}
+
+async function settleNow(db: Db, id: string): Promise<void> {
+  const before = (await repo.unsettledNotes(db)).find((n) => n.id === id);
+  const t = await repo.getThought(db, id);
+  if (!t) {
+    await repo.settled(db, id, { title: null, body: '', body_html: null });
+    return;
+  }
+  const title = t.title ?? null;
   // Notes that point here with [[the old title]] follow the new one.
   if (before?.title && title && before.title !== title) {
     for (const m of await repo.mentioning(db, before.title)) {
@@ -205,10 +229,16 @@ export async function saveNote(db: Db, id: string, note: { title: string; text: 
       });
     }
   }
-  await readMarks(db, id, title, note.text);
+  await readMarks(db, id, title, t.body);
   await relink(db, id);
+  await repo.settled(db, id, { title, body: t.body, body_html: t.body_html ?? null });
   dataChanged();
   translateLater(db, id);
+}
+
+/** Finishes what an edit left undone because Android ended Engram in the middle of it. */
+export async function settleLeftovers(db: Db): Promise<void> {
+  for (const n of await repo.unsettledNotes(db)) await settleNote(db, n.id);
 }
 
 // ---------- media files ----------

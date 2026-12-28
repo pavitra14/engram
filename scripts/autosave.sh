@@ -52,6 +52,10 @@ end_engram() {
   sleep 2
   [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ] || echo "Engram is still running after being closed"
 }
+# Types a word and ends Engram a moment after its last letter, all on the phone, so that adb's own delays don't count.
+type_and_end() { # word, seconds
+  adb shell "p=\$(pidof $PKG); input text $1; sleep $2; su 0 kill -9 \$p"; sleep 2
+}
 start_again() { launch; sleep 10; }
 expect() { # what, wanted, got
   if [ "$2" = "$3" ]; then echo "ok    $1" | tee -a "$REPORT"
@@ -115,11 +119,23 @@ open "engram://latest"; sleep 6; shot 61b-edit-kept
 expect "an edit made just before switching is kept" 1 "$(seen '[^\"]*editedmango[^\"]*')"
 hide_keyboard; key 4; sleep 1
 
-# 4. Closed while still on screen (a crash, the battery): all but the last moment is kept.
+# 4. Closed while still on screen (a crash, the battery).
 open "engram://compose"; sleep 5
 words "Pear front"; key 66; sleep 1; words "written then frontpear"; sleep 4
 end_engram; start_again
 expect "a note is kept when Engram is closed on screen, once" 1 "$(notes frontpear 'Pear front')"
+
+# The same right after the last word: a new note, then one that was already saved.
+open "engram://compose"; sleep 5
+words "Lychee fast"; key 66; sleep 1
+type_and_end fastlychee 0.8; start_again
+expect "a new note has the words typed just before Engram was closed on screen" 1 "$(notes fastlychee 'Lychee fast')"
+open "engram://latest"; sleep 6
+adb shell input tap 400 540; sleep 2
+type_and_end editedlychee 0.8; start_again
+open "engram://latest"; sleep 6; shot 61c-edit-kept-on-screen
+expect "a saved note has the words typed just before Engram was closed on screen" 1 "$(seen '[^\"]*editedlychee[^\"]*')"
+hide_keyboard; key 4; sleep 1
 
 # 5. Away and back, more words, away again, back: one note, with all of it.
 open "engram://compose"; sleep 5
