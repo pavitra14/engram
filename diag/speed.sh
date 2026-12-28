@@ -33,6 +33,16 @@ open "engram://settings?metrics=off"; sleep 5; key 4; sleep 1
 open "engram://samples"; sleep 12
 
 
+# A title changed and Engram ended at once: at the next launch, the note that names it follows.
+open "engram://compose?title=Pointer&text=see%20%5B%5BPapaya%5D%5D"; sleep 6; adb shell input text "%spapayalink%s"; sleep 2; key 4; sleep 1; key 4; sleep 4
+open "engram://compose?title=Papaya"; sleep 6; adb shell input text plainwords; sleep 2; key 4; sleep 1; key 4; sleep 4
+open "engram://latest"; sleep 6; tap_label "Papaya"; sleep 2; key 123; sleep 1
+adb shell "p=\$(pidof $PKG); input text tree; sleep 0.8; su 0 kill -9 \$p"; sleep 2; launch; sleep 12
+open "engram://latest"; sleep 6; echo "latest: $(dump | grep -oE ' text="[^"]+"' | tr '\n' ' ' | cut -c1-300)"
+open "engram://search?q=papayalink"; sleep 5; D=$(dump | grep -oE ' text="[^"]+"' | tr '\n' ' '); echo "search: ${D:0:400}"
+case "$D" in *'[[Papayatree]]'*) say "renamed title, ended at once: the note that names it followed";; *) say "renamed title, ended at once: NOT followed";; esac
+key 4; sleep 1; key 4; sleep 1; launch; sleep 3
+
 texts() { dump | grep -E 'EditText|focused="true"' | sed -E 's/.*text="([^"]{0,40})[^"]*".*class="([^"]*)".*focused="([^"]*)".*bounds="([^"]*)".*/[\1] \2 focused=\3 \4/' | head -6; adb shell dumpsys window | grep -m1 mCurrentFocus; }
 # A long note: 20,000 characters of plain words, then 60,000.
 for n in 20 40; do
