@@ -146,7 +146,7 @@ open "engram://latest"; sleep 6
 tap_label "Papaya"; sleep 2; key 123; sleep 1
 type_and_end tree 0.8; start_again
 open "engram://search?q=papayalink"; sleep 5; shot 61d-renamed
-expect "a note that names a renamed one follows it" 1 "$(dump | grep -cF '[[Papayatree]]' || true)"
+expect "a note that names a renamed one follows it" 1 "$(seen '[^\"]*\[\[Papayatree\]\][^\"]*')"
 hide_keyboard; key 4; sleep 1
 
 # 5. Away and back, more words, away again, back: one note, with all of it.
