@@ -1,0 +1,47 @@
+name: Autosave speed
+# Temporary: measures how soon words are saved, before and after the change. Not for merging.
+on:
+  push:
+    branches: ['autosave-speed']
+concurrency:
+  group: speed-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [before, after]
+    name: ${{ matrix.which }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: The code as it was
+        if: matrix.which == 'before'
+        run: git checkout 30e5e93 -- src && git rm -q -f src/lib/opennote.ts
+      - uses: ./.github/actions/setup
+        with:
+          ccache-key: ccache-x86_64
+      - run: python3 diag/apply.py && git diff --stat HEAD
+      - run: npx expo prebuild --platform android --no-install
+      - working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=x86_64
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash diag/speed.sh android/app/build/outputs/apk/release/app-release.apk
