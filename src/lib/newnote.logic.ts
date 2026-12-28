@@ -39,9 +39,9 @@ export function noteWords(d: Draft, forEvent = false): NoteWords {
 }
 
 /** Saved this long after the last change... */
-export const QUIET_MS = 200;
+export const QUIET_MS = 150;
 /** ...and at least this often while someone types on without a pause. */
-export const LONGEST_MS = 600;
+export const LONGEST_MS = 300;
 /** A save that took long is followed by a rest this many times as long, so a very long note on a slow phone stays smooth to type in. */
 const REST = 4;
 const LONGEST_REST_MS = 3000;
