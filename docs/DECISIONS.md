@@ -503,16 +503,16 @@ The owner lost a note by switching apps, and asked for back to save without a qu
 
 The owner asked for faster saving ("Set to auto save faster"), still annoyed at notes lost when Engram goes to the background. Until now a new note waited for a second's pause (four seconds at most), and a note that was already saved wrote nothing while it was typed in: an edit was kept only on leaving the field, the screen or Engram.
 
-- **One pace for all three places** (new note, saved note, capture bar): 150 ms after the last letter, and every 300 ms while someone types on. Measured on the CI emulator, where a save takes 15 to 40 ms for a short note and 50 to 85 ms for one of 20,000 characters. The share of 66 ms stalls in JavaScript rose somewhat in steady typing; letters are drawn by Android itself, and its share of late frames did not change.
+- **One pace for all three places** (new note, saved note, capture bar): 150 ms after the last letter, and every 300 ms while someone types on. Measured on the CI emulator, where a save takes 10 to 20 ms for a short note and 20 to 45 ms for one of 20,000 or 40,000 characters. Typing was as smooth as before: JavaScript stalled for more than 66 ms as often with it as without.
 
   | Steady typing, then Engram ended | Before | After |
   | --- | --- | --- |
-  | Longest unsaved words, new note (typical) | 4.0 s | 0.35 s |
+  | Typing went unsaved for, new note | 4.1 s | 0.34 s |
   | The same, capture bar | 2.1 s | 0.33 s |
-  | The same, saved note | never saved while typing | 0.38 s |
-  | The same, saved note of 20,000 characters | never saved while typing | 0.44 s |
-  | Letters kept of 52, new note (two runs) | 43 and 39 | 50 and 52 |
-  | Letters kept of 52, saved note (two runs) | 0 and 0 | 50 and 47 |
+  | The same, saved note | never saved while typing | 0.34 s |
+  | The same, saved note of 40,000 characters | never saved while typing | 0.37 s |
+  | Letters kept of 52, new note (two runs) | 42 and 46 | 49 and 51 |
+  | Letters kept of 52, saved note (two runs) | 0 and 0 | 51 and 51 |
 
 - **The pace gives way by itself.** A save that took long is followed by a rest four times as long (three seconds at most), and saves asked for by typing never queue behind each other, so a very long note on a slow phone stays smooth to type in.
 - **While typing, the note is what the editor last reported.** It reports every change, so there is no need to ask it (`getHTML`) and wait. Leaving still asks.
