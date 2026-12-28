@@ -32,26 +32,28 @@ tap_label "Skip the tour"; sleep 4
 open "engram://settings?metrics=off"; sleep 5; key 4; sleep 1
 open "engram://samples"; sleep 12
 
-for i in 1 2; do
-  open "engram://compose"; sleep 5; adb shell input text Title$i; key 66; sleep 2
-  steady_and_end "new note, run $i"; left "new note, run $i"
-  open "engram://latest"; sleep 6; adb shell input tap 400 540; sleep 2; key 123; adb shell input text q; sleep 1
-  steady_and_end "saved note, run $i"; left "saved note, run $i"
-done
-open "engram://"; sleep 5; adb shell input tap 420 2221; sleep 2
-steady "capture bar"; key 4; sleep 1
 
+texts() { dump | grep -E 'EditText|focused="true"' | sed -E 's/.*text="([^"]{0,40})[^"]*".*class="([^"]*)".*focused="([^"]*)".*bounds="([^"]*)".*/[\1] \2 focused=\3 \4/' | head -6; adb shell dumpsys window | grep -m1 mCurrentFocus; }
 # A long note: 20,000 characters of plain words, then 60,000.
 for n in 20 60; do
   P=$(python3 -c "w='river%20stone%20cloud%20ember%20maple%20'; print(w*($n*1000//30))")
-  open "engram://compose?title=Long$n&text=$P"; sleep 10
-  key 123; adb shell input text q; sleep 3
+  open "engram://compose?title=Long$n&text=$P"; sleep 8
+  texts; tap_label "Title" || adb shell input tap 400 300; sleep 1; key 123; key 66; sleep 1; adb shell input text q; sleep 3; texts
   steady "new long note, ${n}k"
-  key 3; sleep 6; launch; sleep 3; key 4; sleep 1; key 4; sleep 5
-  launch; sleep 3
-  open "engram://latest"; sleep 10
-  adb shell input tap 400 700; sleep 2; key 123; adb shell input text q; sleep 3
+  adb shell input keyevent 3; sleep 6; launch; sleep 3; key 4; sleep 1; key 4; sleep 3; launch; sleep 3
+  open "engram://latest"; sleep 8; texts
+  adb shell input tap 400 700; sleep 2; adb shell input text q; sleep 3; texts
   steady "saved long note, ${n}k"
-  key 3; sleep 8; launch; sleep 2; key 4; sleep 1; key 4; sleep 3; launch; sleep 3
+  key 3; sleep 6; launch; sleep 2; key 4; sleep 1; key 4; sleep 3; launch; sleep 3
 done
+for i in 1 2; do
+  open "engram://compose"; sleep 5; adb shell input text Title$i; key 66; sleep 2
+  steady_and_end "new note, run $i"; left "new note, run $i"
+  # The edit goes on a line of its own, so that its letters are counted apart from the note's.
+  open "engram://compose"; sleep 5; adb shell input text Saved$i; key 66; sleep 1; adb shell input text plain; sleep 5; key 4; sleep 1; key 4; sleep 4
+  open "engram://latest"; sleep 6; adb shell input tap 400 540; sleep 2; adb shell input text 5; sleep 1
+  steady_and_end "saved note, run $i"; left "saved note, run $i"
+done
+open "engram://"; sleep 5; adb shell input tap 420 2221; sleep 2; adb shell input tap 420 2221; sleep 2; texts
+steady "capture bar"; key 4; sleep 1
 echo; echo "SUMMARY"; cat $R
