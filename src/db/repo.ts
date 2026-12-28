@@ -60,13 +60,14 @@ export function hasSearchIndex(): boolean {
 
 async function index(db: Db, id: string, title: string | null, body: string): Promise<void> {
   if (!searchIndex) return;
-  // The English version, when there is one, is searchable alongside the original words.
-  const en = await db.first<{ title: string | null; body: string | null }>('SELECT title, body FROM translations WHERE thought_id = ?', [id]);
-  // So are the words read from a picture.
-  const seen = await db.first<{ text: string }>('SELECT text FROM image_text WHERE thought_id = ?', [id]);
-  // And the words in the note's tables.
-  const own = await db.first<{ tables: string | null }>('SELECT tables FROM thoughts WHERE id = ?', [id]);
-  const extra = [en?.title, en?.body, seen?.text, tableWords(own?.tables)].filter(Boolean).join('\n');
+  // Searchable alongside the original words: the English version, the words read from a picture, and
+  // the words in the note's tables. One query, as this runs with every save while someone types.
+  const own = await db.first<{ en_title: string | null; en_body: string | null; seen: string | null; tables: string | null }>(
+    `SELECT t.tables, x.title AS en_title, x.body AS en_body, o.text AS seen FROM thoughts t
+     LEFT JOIN translations x ON x.thought_id = t.id LEFT JOIN image_text o ON o.thought_id = t.id WHERE t.id = ? LIMIT 1`,
+    [id],
+  );
+  const extra = [own?.en_title, own?.en_body, own?.seen, tableWords(own?.tables)].filter(Boolean).join('\n');
   await db.run('DELETE FROM thoughts_fts WHERE id = ?', [id]);
   await db.run('INSERT INTO thoughts_fts (id, title, body) VALUES (?, ?, ?)', [id, title ?? '', extra ? `${body}\n${extra}` : body]);
 }
@@ -405,11 +406,11 @@ const UNSETTLED = 'unsettled:';
  */
 export async function putWords(db: Db, id: string, next: Words, last: Words | null): Promise<void> {
   await db.tx(async (x) => {
-    const now = await wordsNow(x, id);
+    const now = await x.first<Stored & { unsettled: string | null }>('SELECT title, body, body_html, (SELECT value FROM meta WHERE id = ?) AS unsettled FROM thoughts WHERE id = ?', [UNSETTLED + id, id]);
     // Deleted for good meanwhile: nothing to write to.
     if (!now || sameWords(now, next)) return;
     if (!last || !sameWords(now, last)) await keepVersion(x, id, next);
-    if ((await getMeta(x, UNSETTLED + id)) === null) await setMeta(x, UNSETTLED + id, now.title ?? '');
+    if (now.unsettled === null) await setMeta(x, UNSETTLED + id, now.title ?? '');
     await x.run('UPDATE thoughts SET title = ?, body = ?, body_html = ?, updated_at = ? WHERE id = ?', [next.title, next.body, next.body_html, Date.now(), id]);
     await index(x, id, next.title, next.body);
     await mark(x, 'thoughts', id);

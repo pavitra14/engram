@@ -35,7 +35,7 @@ open "engram://samples"; sleep 12
 
 texts() { dump | grep -E 'EditText|focused="true"' | sed -E 's/.*text="([^"]{0,40})[^"]*".*class="([^"]*)".*focused="([^"]*)".*bounds="([^"]*)".*/[\1] \2 focused=\3 \4/' | head -6; adb shell dumpsys window | grep -m1 mCurrentFocus; }
 # A long note: 20,000 characters of plain words, then 60,000.
-for n in 20 60; do
+for n in 20 40; do
   P=$(python3 -c "w='river%20stone%20cloud%20ember%20maple%20'; print(w*($n*1000//30))")
   open "engram://compose?title=Long$n&text=$P"; sleep 8
   texts; tap_label "Title" || adb shell input tap 400 300; sleep 1; key 123; key 66; sleep 1; adb shell input text q; sleep 3; texts

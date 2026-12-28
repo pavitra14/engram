@@ -491,10 +491,32 @@ In Expo SDK 58, `write`, `move` and `copy` in `expo-file-system` return before t
 
 The owner lost a note by switching apps, and asked for back to save without a question. The new-note screen held its words in memory until Save was pressed, so they went whenever Android closed Engram behind another app.
 
-- **An ordinary note from its first saved word.** `NewNote` (`src/lib/newnote.ts`) picks the note's id when the screen opens and writes that one row again and again: a second after typing stops (every four seconds at most), when Engram leaves the screen, and on back, the X or Save. Writes queue behind each other, so doing all of these at once makes one note. There is no draft file and no draft table: the words are only ever in the encrypted database.
+- **An ordinary note from its first saved word.** `NewNote` (`src/lib/newnote.ts`) picks the note's id when the screen opens and writes that one row again and again: while it is typed (D83 has the pace), when Engram leaves the screen, and on back, the X or Save. Writes queue behind each other, so doing all of these at once makes one note. There is no draft file and no draft table: the words are only ever in the encrypted database.
 - **On the way out, the note is what the editor last reported, not what it answers.** React Native stops talking to its views as soon as Engram is hidden, so a question to the editor (`getHTML`) is answered only when the person comes back. `NoteEditor` no longer waits for one then. Notes that were already saved went through the same wait, so 0.17 loses an edit to one if Android closes Engram behind another app.
 - **Links, tags and a reminder read from the words come after,** when Engram leaves the screen or the note is closed, not at every pause. Otherwise "@pri" on the way to "@priya" would become a tag. If the phone dies while the note is on screen, the words are safe but its links wait for the next edit.
 - **Back never asks. "Note saved" has a Delete button** in place of the old Discard, and the trash gives it back. If the note can't be saved, the screen stays and says so, and only then offers to leave without it.
 - **Nothing written, nothing kept:** an empty note, a template nobody filled in, an event's name alone, or words that were all taken out again before leaving. Save still keeps an untouched template. An emptied note is only removed as the screen closes, because its words may be about to be pasted back.
 - **Its own half-written words are not versions.** Version history starts once the note has been closed.
 - **The capture bar keeps its words but does not make a note of them** until they are sent. They are in `meta.capture_draft` in the same database, are shared by every screen with a bar, and are not in a backup.
+
+## D83. Words are saved as they are typed, everywhere (28 Dec 2026)
+
+The owner asked for faster saving ("Set to auto save faster"), still annoyed at notes lost when Engram goes to the background. Until now a new note waited for a second's pause (four seconds at most), and a note that was already saved wrote nothing while it was typed in: an edit was kept only on leaving the field, the screen or Engram.
+
+- **One pace for all three places** (new note, saved note, capture bar): 150 ms after the last letter, and every 300 ms while someone types on. Measured on the CI emulator, where a save takes 15 to 40 ms for a short note and 50 to 85 ms for one of 20,000 characters. The share of 66 ms stalls in JavaScript rose somewhat in steady typing; letters are drawn by Android itself, and its share of late frames did not change.
+
+  | Steady typing, then Engram ended | Before | After |
+  | --- | --- | --- |
+  | Longest unsaved words, new note (typical) | 4.0 s | 0.35 s |
+  | The same, capture bar | 2.1 s | 0.33 s |
+  | The same, saved note | never saved while typing | 0.38 s |
+  | The same, saved note of 20,000 characters | never saved while typing | 0.44 s |
+  | Letters kept of 52, new note (two runs) | 43 and 39 | 50 and 52 |
+  | Letters kept of 52, saved note (two runs) | 0 and 0 | 50 and 47 |
+
+- **The pace gives way by itself.** A save that took long is followed by a rest four times as long (three seconds at most), and saves asked for by typing never queue behind each other, so a very long note on a slow phone stays smooth to type in.
+- **While typing, the note is what the editor last reported.** It reports every change, so there is no need to ask it (`getHTML`) and wait. Leaving still asks.
+- **A saved note's words and what follows from them are now two steps** (`repo.putWords`, then `settleNote`). Tags, links, the meaning vector, translation and notes that name this one by its old title need whole words and take longer, so they wait until the edit is over.
+- **An edit cut short is finished at the next launch.** With the words saved but not the rest, a changed title would leave `[[its old title]]` in other notes pointing nowhere. `meta.unsettled:<note id>` holds the title from before the edit, written with the first words and removed once links have followed.
+- **Version history keeps the words an edit started from, not its half-typed ones.** Otherwise typing for an afternoon would push real versions out of the 200 that are kept.
+- **Each save is one transaction,** so ending Engram in the middle of one can't leave a note out of search.
