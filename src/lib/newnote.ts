@@ -40,7 +40,8 @@ export class NewNote {
   private leaving = false;
   private over = false;
   private after: Promise<void> = Promise.resolve();
-  private read: () => Promise<Draft> = async () => ({ title: this.start.title, text: this.start.text, html: null, tables: null });
+  private read: () => Promise<Draft> = async () => this.typed();
+  private typed: () => Draft = () => ({ title: this.start.title, text: this.start.text, html: null, tables: null });
   private readonly saver: DraftSaver<Draft>;
 
   constructor(
@@ -48,11 +49,15 @@ export class NewNote {
     private start: NoteStart,
     private readonly event: FromEvent | null,
   ) {
-    this.saver = new DraftSaver(() => this.read(), (d) => this.write(d));
+    this.saver = new DraftSaver(() => this.typed(), (d) => this.write(d));
   }
 
-  /** Where the note is read from: the editor on the screen. */
-  readFrom(read: () => Promise<Draft>): void {
+  /**
+   * Where the note is read from: the editor on the screen. `typed` is what the editor last
+   * reported, for the saves made while typing; `read` asks the editor itself.
+   */
+  readFrom(typed: () => Draft, read: () => Promise<Draft>): void {
+    this.typed = typed;
     this.read = read;
   }
 
@@ -68,7 +73,7 @@ export class NewNote {
   /** Engram went behind another app, which is when Android may close it: save, then link. */
   async away(): Promise<void> {
     if (this.over) return;
-    await this.saver.save();
+    await this.saver.save(this.read);
     await this.finish(false);
   }
 
@@ -80,7 +85,7 @@ export class NewNote {
     this.asIs = asIs;
     this.leaving = true;
     try {
-      await this.saver.save();
+      await this.saver.save(this.read);
     } finally {
       this.leaving = false;
     }
@@ -113,7 +118,7 @@ export class NewNote {
     this.over = true;
     this.leaving = true;
     void this.saver
-      .save(async () => last)
+      .save(() => last)
       .then(() => this.finish(false))
       .catch((e) => console.log('engram: a new note was not saved', e instanceof Error ? e.message : String(e)));
   }

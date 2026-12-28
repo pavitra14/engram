@@ -16,6 +16,8 @@ export type NoteValue = { title: string; text: string; html: string | null };
 export type NoteEditorHandle = {
   /** The note as it stands, read from the editor itself. */
   value: () => Promise<NoteValue>;
+  /** The note as the editor last reported it, at once: every change is reported as it is made. Still answers after the editor is gone. */
+  typed: () => NoteValue;
   format: (kind: FormatKind) => void;
   /** Puts `[[` at the caret, which opens the link picker. */
   startLink: () => void;
@@ -97,7 +99,7 @@ export function NoteEditor({
   const [title, setTitle] = useState(initialTitle ?? '');
   const now = useRef<NoteValue>({
     title: initialTitle ?? '',
-    text: initialText ?? '',
+    text: initialText ?? htmlToText(initialHtml ?? ''),
     html: initialHtml ?? null,
   });
   /** The body's HTML as the editor last reported it, formatted or not. */
@@ -146,14 +148,17 @@ export function NoteEditor({
     e.setSelection(start + text.length, start + text.length);
   };
 
+  /** The note with this body, or with the one it already has. */
+  const withBody = (html: string | null): NoteValue => (html === null ? now.current : { ...now.current, html: isFormatted(html) ? html : null, text: htmlToText(html) });
+
   useImperativeHandle(ref, () => ({
     value: async () => {
       const shownHtml = await whileOnScreen(() => body.current?.getHTML());
       // Without an answer, the last change the editor reported, read the same way.
-      const html = typeof shownHtml === 'string' ? stored(shownHtml) : reported.current;
-      if (html !== null) now.current = { ...now.current, html: isFormatted(html) ? html : null, text: htmlToText(html) };
+      now.current = withBody(typeof shownHtml === 'string' ? stored(shownHtml) : reported.current);
       return now.current;
     },
+    typed: () => withBody(reported.current),
     format: (kind) => {
       const e = body.current;
       if (!e) return;

@@ -1,5 +1,5 @@
 /**
- * A new note saves itself while it is written. This decides what is worth keeping, what
+ * A note saves itself while it is written. This decides what is worth keeping, what
  * row it makes, and when it is written, and knows nothing about the phone, so
  * scripts/check.ts can test it. newnote.ts joins it to the database.
  */
@@ -39,9 +39,12 @@ export function noteWords(d: Draft, forEvent = false): NoteWords {
 }
 
 /** Saved this long after the last change... */
-export const QUIET_MS = 1000;
+export const QUIET_MS = 150;
 /** ...and at least this often while someone types on without a pause. */
-export const LONGEST_MS = 4000;
+export const LONGEST_MS = 300;
+/** A save that took long is followed by a rest this many times as long, so a very long note on a slow phone stays smooth to type in. */
+const REST = 4;
+const LONGEST_REST_MS = 3000;
 
 /**
  * Writes one draft over and over to the same place. Writes never overlap: one asked for
@@ -52,10 +55,14 @@ export class DraftSaver<T> {
   private queue: Promise<unknown> = Promise.resolve();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private since: number | null = null;
+  /** A timed save is in the queue and has not read the draft yet, so it will pick up whatever is typed until then. */
+  private due = false;
+  private took = 0;
   private stopped = false;
 
   constructor(
-    private readonly read: () => Promise<T>,
+    /** Called for the saves made while typing, so it should answer at once. */
+    private readonly read: () => T | Promise<T>,
     /** Puts the draft away, or takes it back out if there is nothing left to keep. Throws if it can't. */
     private readonly write: (draft: T) => Promise<void>,
     private readonly quiet = QUIET_MS,
@@ -67,21 +74,26 @@ export class DraftSaver<T> {
     if (this.stopped) return;
     const now = Date.now();
     this.since ??= now;
-    this.wait(Math.min(this.quiet, Math.max(0, this.since + this.longest - now)));
+    const rest = Math.min(this.took * REST, LONGEST_REST_MS);
+    this.wait(Math.min(Math.max(this.quiet, rest), Math.max(0, this.since + Math.max(this.longest, rest) - now)));
   }
 
   /** Writes now. Rejects if the draft could not be written; the next change or `save` tries again. */
-  save(read: () => Promise<T> = this.read): Promise<void> {
+  save(read: () => T | Promise<T> = this.read): Promise<void> {
     this.wait(null);
     const run = this.queue.then(async () => {
       this.since = null;
-      await this.write(await read());
+      this.due = false;
+      const draft = await read();
+      const from = Date.now();
+      await this.write(draft);
+      this.took = Date.now() - from;
     });
     this.queue = run.catch(() => {});
     return run;
   }
 
-  /** The screen is done with the draft: nothing more is written unless `save` is called. */
+  /** Nothing more is written unless `save` is called. */
   stop(): void {
     this.stopped = true;
     this.wait(null);
@@ -89,6 +101,14 @@ export class DraftSaver<T> {
 
   private wait(ms: number | null): void {
     if (this.timer) clearTimeout(this.timer);
-    this.timer = ms === null ? null : setTimeout(() => void this.save().catch(() => {}), ms);
+    this.timer = ms === null ? null : setTimeout(() => this.timed(), ms);
+  }
+
+  private timed(): void {
+    this.timer = null;
+    if (this.due) return;
+    const run = this.save();
+    this.due = true;
+    void run.catch(() => {});
   }
 }

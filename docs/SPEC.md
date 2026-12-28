@@ -100,7 +100,7 @@ A thought is relinked when it is created, edited or retagged. "Rebuild connectio
 
 1. **Graph** (home): canvas, wordmark and count, search, links to list and settings, fit-to-screen, selection card, capture dock.
 2. **List**: search field, kind filters, rows with title, snippet, source and age.
-3. **Thought**: kind and date, image or audio player, link card, editable text (saved on leaving), tags, connections with strength, connect by search, delete.
+3. **Thought**: kind and date, image or audio player, link card, editable text (saved as it is typed), tags, connections with strength, connect by search, delete.
 4. **Share capture**: saving, saved, or a plain reason it could not be saved.
 5. **Settings**: voice language and speech pack, rebuild connections, backup, sample thoughts or delete everything.
 
@@ -139,10 +139,10 @@ v2 keeps v1's database, capture pipeline, linker, voice path and backup. It repl
 | `/` | Today | Stream of all thoughts, newest first, sectioned by day. Group pills. Capture bar with the clipboard prompt; words not sent yet are kept (D82). |
 | `/map` | Map | One circle per group, sized by count; lines join related groups. Ungrouped thoughts and the latest thought below. |
 | `/group/[id]` | Group | Members newest first, nearby groups. `loose` lists ungrouped thoughts. |
-| `/thought/[id]` | Thought | Edit in place (saved on blur and on leaving), audio, link card, group, tags, linked thoughts with a reason each, link another, copy, delete. |
+| `/thought/[id]` | Thought | Edit in place (saved as it is typed; links and tags follow on blur and on leaving, D83), audio, link card, group, tags, linked thoughts with a reason each, link another, copy, delete. |
 | `/search` | Search | FTS5 prefix search, kind filters with counts, matching groups first, matches highlighted. |
 | `/voice` | Voice | Starts recording on open. Live transcript, level meter, save or discard. |
-| `/compose` | Note editor | Full page. One text thought, saved by itself: a second after typing stops, on back or the X, and when Engram goes behind another app (D82). Never asks. An empty note or an untouched template is not kept. |
+| `/compose` | Note editor | Full page. One text thought, saved by itself: as it is typed, on back or the X, and when Engram goes behind another app (D82). Never asks. An empty note or an untouched template is not kept. |
 | `/settings` | Settings | Appearance (System, Light, Black), voice language, speech pack, export, import, rebuild links, delete everything. |
 | `/handle-share` | Share sheet | Saves, shows where the item was placed, closes after about 2.6 s unless "Add a note" is tapped. |
 
@@ -221,7 +221,7 @@ PowerSync, local-only. Tables: `thoughts`, `links`, `tags`, `thought_tags`, `met
 
 ### Notes
 
-A note is a title (optional) and a body. Lists show the title, or the body's first line when there is none, and a two-line preview of the body under a title. The formatting bar appears above the keyboard while the body has focus. Edits are saved when the field or the screen is left.
+A note is a title (optional) and a body. Lists show the title, or the body's first line when there is none, and a two-line preview of the body under a title. The formatting bar appears above the keyboard while the body has focus. Words are saved about a third of a second after they are typed, in a new note, a saved note and the capture bar alike (D83). Links and tags follow when the field or the screen is left.
 
 ### Home
 
@@ -283,7 +283,7 @@ Reasons: [`DECISIONS.md`](DECISIONS.md) D72 to D74. Mocks: `docs/design/mocks/no
 - **Tables and pictures** (#56). Tables in `thoughts.tables` (phone-only), drawn under the body; tap a cell to edit, hold for rows and columns. Pictures go into the body from the camera or gallery; their words are read on the phone.
 - **Search** (#57) says where it found the words (title, text, what was said, picture, translation, table) and shows saved searches while typing.
 - **Daily note** (#58). `meta.daily_note` = on adds a Daily note button to Today: one note per day from `meta.daily_template`, with yesterday's unticked boxes and what was saved that day.
-- **Version history** (#59). Every save keeps the text it replaced in `versions`; older versions are thinned. A note's menu, Version history: a word diff against now, Restore this one, Copy as new note. Versions travel in the full backup only.
+- **Version history** (#59). Every edit keeps the text it started from in `versions` (not the half-typed words in between); older versions are thinned. A note's menu, Version history: a word diff against now, Restore this one, Copy as new note. Versions travel in the full backup only.
 - **Move your notes** (#60). One screen for export (full backup, Markdown) and import (Notion's Markdown & CSV zip with its pictures, Google Keep, Markdown or text).
 - **Encryption on the phone** (#51). SQLCipher database, Tink-sealed note files (`ENG1`) and widget data (`widgets.bin`), read through `MediaProvider`. Existing data is encrypted on the first launch of 0.14 (database) and in the background (files). Settings, Privacy and security, Encryption shows progress and offers to remove notes this phone can't open.
 - **Google backup snapshot** (#50). `files/backup/engram-notes.json.gz.enc`, written on leaving the app after a change (at most every ten minutes) and after imports; read into a new, empty database at start. `meta.restore_on` = off deletes it. Settings, Your data, Back up to your Google account.

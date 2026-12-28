@@ -2057,6 +2057,24 @@ async function newNoteChecks(): Promise<void> {
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(wrote, before, 'nothing more once the screen is done');
 
+  // Slow to write: saves asked for by typing don't pile up behind each other, and the last words still get there.
+  let typedLast = 0;
+  let stored = 0;
+  let writes = 0;
+  const slow = new DraftSaver(() => typedLast, async (v) => {
+    writes += 1;
+    await new Promise((r) => setTimeout(r, 60));
+    stored = v;
+  }, 5, 10);
+  for (typedLast = 1; typedLast < 25; typedLast += 1) {
+    slow.changed();
+    await new Promise((r) => setTimeout(r, 8));
+  }
+  slow.changed();
+  await new Promise((r) => setTimeout(r, 700));
+  assert.equal(stored, 25, 'the last words are written');
+  assert.ok(writes <= 5, `${writes} slow writes for 25 changes`);
+
   // A save that fails says so, and the next one still works.
   broken = true;
   now = draft({ title: 'Plan', text: 'three' });
@@ -2081,8 +2099,51 @@ async function newNoteChecks(): Promise<void> {
   assert.equal((await repo.getThought(db, 'new'))!.body, 'five');
 }
 
+/** A saved note keeps its words as they are typed, and what follows from them comes later (D83). */
+async function openNoteChecks(): Promise<void> {
+  const db = nodeDb();
+  await repo.prepare(db);
+  const t = await repo.insertThought(db, { kind: 'text', title: 'Garden', body: 'beans' });
+  const w = (title: string | null, body: string): repo.Words => ({ title, body, body_html: null });
+  const first = w('Garden p', 'beans');
+  await repo.putWords(db, t.id, first, null);
+  await repo.putWords(db, t.id, w('Garden plan', 'beans and pe'), first);
+  await repo.putWords(db, t.id, w('Garden plan', 'beans and peas'), w('Garden plan', 'beans and pe'));
+  const now = (await repo.getThought(db, t.id))!;
+  assert.deepEqual([now.title, now.body], ['Garden plan', 'beans and peas']);
+  assert.equal((await repo.searchThoughts(db, 'peas')).length, 1, 'found by its latest words');
+  assert.deepEqual((await repo.versionsOf(db, t.id)).map((v) => [v.title, v.body]), [['Garden', 'beans']], 'only the words before the edit are a version');
+  // Its own unfinished words are never one, however long the typing goes on.
+  await db.run('UPDATE versions SET saved_at = saved_at - ?', [10 * 60_000]);
+  await repo.putWords(db, t.id, w('Garden plan', 'beans and peas x'), w('Garden plan', 'beans and peas'));
+  assert.equal((await repo.versionsOf(db, t.id)).length, 1);
+  // The next edit starts from the words the last one ended with.
+  await repo.putWords(db, t.id, w('Garden plan', 'only peas'), null);
+  assert.deepEqual((await repo.versionsOf(db, t.id)).map((v) => v.body), ['beans and peas x', 'beans']);
+
+  // Cut short, it is remembered with the title that other notes know it by.
+  assert.deepEqual(await repo.unsettledNotes(db), [{ id: t.id, title: 'Garden' }]);
+  await repo.putWords(db, t.id, w('Garden plans', 'only peas'), w('Garden plan', 'only peas'));
+  await repo.settled(db, t.id, w('Garden plan', 'only peas'));
+  assert.deepEqual(await repo.unsettledNotes(db), [{ id: t.id, title: 'Garden plan' }], 'typed on while links were made');
+  await repo.settled(db, t.id, w('Garden plans', 'only peas'));
+  assert.deepEqual(await repo.unsettledNotes(db), []);
+
+  // The same words again are not a change, and a note deleted for good is not written back.
+  const at = (await repo.getThought(db, t.id))!.updated_at;
+  await new Promise((r) => setTimeout(r, 3));
+  await repo.putWords(db, t.id, w('Garden plans', 'only peas'), null);
+  assert.equal((await repo.getThought(db, t.id))!.updated_at, at);
+  await repo.deleteThought(db, t.id);
+  await repo.putWords(db, t.id, w('Garden', 'ghost'), null);
+  assert.equal(await repo.getThought(db, t.id), null);
+  assert.equal((await repo.searchThoughts(db, 'ghost')).length, 0);
+  assert.deepEqual(await repo.unsettledNotes(db), []);
+}
+
 databaseChecks()
   .then(newNoteChecks)
+  .then(openNoteChecks)
   .then(editorChecks)
   .then(backlinkChecks)
   .then(searchWhereChecks)

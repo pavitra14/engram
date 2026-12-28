@@ -26,7 +26,7 @@ import { ThoughtMenuProvider } from '@/components/ThoughtMenu';
 import { ToastHost } from '@/components/Toast';
 import { backupIfDue } from '@/lib/backup';
 import { refreshBriefs, SPEAK } from '@/lib/briefs';
-import { emptyOldTrash, relink } from '@/lib/capture';
+import { emptyOldTrash, relink, settleLeftovers } from '@/lib/capture';
 import { thinVersionsIfDue } from '@/lib/history';
 import { endFocus, FOCUS_DONE, FOCUS_MORE, settleFocus, startFocus } from '@/lib/focus';
 import { readOldPictures } from '@/lib/ocr';
@@ -72,6 +72,8 @@ function Screens() {
       sweepCache();
     };
     tidy();
+    // An edit cut short last time has its words; its links and tags follow now.
+    void settleLeftovers(db).catch(() => {});
     void readOldPictures(db, (id) => relink(db, id).then(() => dataChanged()));
     // Files saved before 0.14 are encrypted one at a time once the screens are up (#51).
     const seal = setTimeout(() => void sealOldMedia(db).catch(() => {}), 5000);

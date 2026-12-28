@@ -60,13 +60,14 @@ export function hasSearchIndex(): boolean {
 
 async function index(db: Db, id: string, title: string | null, body: string): Promise<void> {
   if (!searchIndex) return;
-  // The English version, when there is one, is searchable alongside the original words.
-  const en = await db.first<{ title: string | null; body: string | null }>('SELECT title, body FROM translations WHERE thought_id = ?', [id]);
-  // So are the words read from a picture.
-  const seen = await db.first<{ text: string }>('SELECT text FROM image_text WHERE thought_id = ?', [id]);
-  // And the words in the note's tables.
-  const own = await db.first<{ tables: string | null }>('SELECT tables FROM thoughts WHERE id = ?', [id]);
-  const extra = [en?.title, en?.body, seen?.text, tableWords(own?.tables)].filter(Boolean).join('\n');
+  // Searchable alongside the original words: the English version, the words read from a picture, and
+  // the words in the note's tables. One query, as this runs with every save while someone types.
+  const own = await db.first<{ en_title: string | null; en_body: string | null; seen: string | null; tables: string | null }>(
+    `SELECT t.tables, x.title AS en_title, x.body AS en_body, o.text AS seen FROM thoughts t
+     LEFT JOIN translations x ON x.thought_id = t.id LEFT JOIN image_text o ON o.thought_id = t.id WHERE t.id = ? LIMIT 1`,
+    [id],
+  );
+  const extra = [own?.en_title, own?.en_body, own?.seen, tableWords(own?.tables)].filter(Boolean).join('\n');
   await db.run('DELETE FROM thoughts_fts WHERE id = ?', [id]);
   await db.run('INSERT INTO thoughts_fts (id, title, body) VALUES (?, ?, ?)', [id, title ?? '', extra ? `${body}\n${extra}` : body]);
 }
@@ -361,30 +362,74 @@ export async function updateThought(
 export async function putNewNote(
   db: Db,
   t: NewThought & { id: string },
-  last: { title: string | null; body: string; body_html: string | null } | null,
+  last: Words | null,
 ): Promise<void> {
-  const title = t.title ?? null;
-  const body_html = t.body_html ?? null;
-  const now = await db.first<{ title: string | null; body: string | null; body_html: string | null }>('SELECT title, body, body_html FROM thoughts WHERE id = ?', [t.id]);
-  if (!now) {
-    await insertThought(db, t);
-    return;
-  }
-  const mine = last !== null && (now.title ?? null) === last.title && (now.body ?? '') === last.body && (now.body_html ?? null) === last.body_html;
-  if (!mine) await keepVersion(db, t.id, { title, body: t.body, body_html });
-  // Someone still writing in a note they had put in the trash wants it back.
-  await db.run('UPDATE thoughts SET kind = ?, title = ?, body = ?, body_html = ?, url = ?, tables = ?, trashed_at = NULL, updated_at = ? WHERE id = ?', [
-    t.kind,
-    title,
-    t.body,
-    body_html,
-    t.url ?? null,
-    t.tables ?? null,
-    Date.now(),
-    t.id,
-  ]);
-  await index(db, t.id, title, t.body);
-  await mark(db, 'thoughts', t.id);
+  // One transaction, as this runs every moment while someone types and Android may end Engram in the middle of it.
+  await db.tx(async (x) => {
+    const title = t.title ?? null;
+    const body_html = t.body_html ?? null;
+    const now = await wordsNow(x, t.id);
+    if (!now) {
+      await insertThought(x, t);
+      return;
+    }
+    if (!last || !sameWords(now, last)) await keepVersion(x, t.id, { title, body: t.body, body_html });
+    // Someone still writing in a note they had put in the trash wants it back.
+    await x.run('UPDATE thoughts SET kind = ?, title = ?, body = ?, body_html = ?, url = ?, tables = ?, trashed_at = NULL, updated_at = ? WHERE id = ?', [
+      t.kind,
+      title,
+      t.body,
+      body_html,
+      t.url ?? null,
+      t.tables ?? null,
+      Date.now(),
+      t.id,
+    ]);
+    await index(x, t.id, title, t.body);
+    await mark(x, 'thoughts', t.id);
+  });
+}
+
+/** What a note says: the part of its row that is edited on its screen. */
+export type Words = { title: string | null; body: string; body_html: string | null };
+type Stored = { title: string | null; body: string | null; body_html: string | null };
+const wordsNow = (db: Db, id: string) => db.first<Stored>('SELECT title, body, body_html FROM thoughts WHERE id = ?', [id]);
+const sameWords = (now: Stored, w: Words) => (now.title ?? null) === w.title && (now.body ?? '') === w.body && (now.body_html ?? null) === w.body_html;
+
+const UNSETTLED = 'unsettled:';
+
+/**
+ * Writes the words of a note that is open on its own screen, again and again while they are
+ * typed (D83). `last` is what the screen wrote before, or null at the first save of an edit:
+ * then the words the edit started from are kept as a version. The note is noted as unsettled,
+ * with the title it had, until its links and tags have followed (`settled`).
+ */
+export async function putWords(db: Db, id: string, next: Words, last: Words | null): Promise<void> {
+  await db.tx(async (x) => {
+    const now = await x.first<Stored & { unsettled: string | null }>('SELECT title, body, body_html, (SELECT value FROM meta WHERE id = ?) AS unsettled FROM thoughts WHERE id = ?', [UNSETTLED + id, id]);
+    // Deleted for good meanwhile: nothing to write to.
+    if (!now || sameWords(now, next)) return;
+    if (!last || !sameWords(now, last)) await keepVersion(x, id, next);
+    if (now.unsettled === null) await setMeta(x, UNSETTLED + id, now.title ?? '');
+    await x.run('UPDATE thoughts SET title = ?, body = ?, body_html = ?, updated_at = ? WHERE id = ?', [next.title, next.body, next.body_html, Date.now(), id]);
+    await index(x, id, next.title, next.body);
+    await mark(x, 'thoughts', id);
+  });
+}
+
+/** The notes whose words were saved but whose links and tags have not followed yet, each with the title it had before. */
+export async function unsettledNotes(db: Db): Promise<{ id: string; title: string | null }[]> {
+  const rows = await db.all<{ id: string; value: string | null }>('SELECT id, value FROM meta WHERE id LIKE ?', [`${UNSETTLED}%`]);
+  return rows.map((r) => ({ id: r.id.slice(UNSETTLED.length), title: r.value || null }));
+}
+
+/** Links and tags have followed these words. If more was typed meanwhile, the note stays unsettled, from the title they had. */
+export async function settled(db: Db, id: string, words: Words): Promise<void> {
+  await db.tx(async (x) => {
+    const now = await wordsNow(x, id);
+    if (now && !sameWords(now, words)) await setMeta(x, UNSETTLED + id, words.title ?? '');
+    else await x.run('DELETE FROM meta WHERE id = ?', [UNSETTLED + id]);
+  });
 }
 
 /** Deletes a thought's rows. Records nothing for sending. */
