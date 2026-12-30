@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 25 Dec 2026. 0.17.0 (`versionCode` 17) is live on Google Play, tested and promoted by the owner on 25 Dec 2026, and is the final, latest release on GitHub (`v0.17.0`, commit 19b341a, the same as `v0.17.0-rc.1`). Update this file whenever you finish work._
+_Last updated: 30 Dec 2026. 0.17.0 (`versionCode` 17) is live on Google Play and is the latest release on GitHub; 0.18.0 (`versionCode` 18) is going to closed testing and GitHub as `v0.18.0-rc.1`, at the owner's word on 30 Dec 2026 (the owner tests it there and promotes it by hand). It holds #91 and #92. #86 to #90 (milestone `v0.18.0`) are not fixed in it and stay open. Update this file whenever you finish work._
 
 > **18 Nov 2026:** the `metrics` flag is switched **on** in Supabase at the owner's request. Phones whose owner said yes to usage counts now send one anonymous daily total through `record_usage`. Turn it off in `public.feature_flags` to stop all sending.
 
