@@ -1,0 +1,1 @@
+        164608e dev.pavitra.engram/.QuickTileService filter 8fc90af permission android.permission.BIND_QUICK_SETTINGS_TILE
