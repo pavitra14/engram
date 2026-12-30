@@ -1,0 +1,107 @@
+name: PR 93 screenshots
+# Temporary: photographs main and pull request 93 with the same notes. Not for merging.
+# Uses no repository secrets. The jobs that run the pull request's code can only read.
+on:
+  push:
+    branches: ['claude/project-thread-iiys6i']
+concurrency:
+  group: pr93-shots
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { which: before, ref: c662225f20c5893a393b46926d18fbc41bef4cdb }
+          - { which: after, ref: a9de5a6d3fa7bb27acdda82f65f61d75b7c213b8 }
+    name: Build ${{ matrix.which }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Take the exact code being compared
+        run: |
+          git cat-file -e ${{ matrix.ref }} 2>/dev/null || git fetch -q origin pull/93/head
+          git checkout -q ${{ matrix.ref }}
+      - uses: ./.github/actions/setup
+        with:
+          ccache-key: ccache-x86_64
+      - name: Typecheck, lint and logic checks
+        run: |
+          mkdir -p out
+          for c in typecheck lint check; do
+            if npm run $c > out/$c.log 2>&1; then echo "$c: pass"; else echo "$c: FAIL"; tail -40 out/$c.log >&2; fi
+          done | tee out/checks.txt
+      - run: npx expo prebuild --platform android --no-install
+      - working-directory: android
+        run: |
+          ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=x86_64 \
+            || ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../out/engram.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: 'apk-${{ matrix.which }}', path: out }
+
+  shots:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # "smoke" is the pull request's own emulator test, run on the pull request's build.
+        what: [before, after, smoke]
+    name: Emulator ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: |
+          mkdir -p smoke && cp diag/shots.sh /tmp/shots.sh
+          if [ "${{ matrix.what }}" = smoke ]; then
+            git fetch -q origin pull/93/head && git checkout -q a9de5a6d3fa7bb27acdda82f65f61d75b7c213b8
+            echo "bash scripts/smoke.sh apk/engram.apk > smoke/result.txt 2>&1; echo exit \$? >> smoke/result.txt" > /tmp/run.sh
+          else
+            echo "bash /tmp/shots.sh apk/engram.apk ${{ matrix.what }} > smoke/result.txt 2>&1; echo exit \$? >> smoke/result.txt" > /tmp/run.sh
+          fi
+      - uses: actions/download-artifact@v4
+        with: { name: "apk-${{ matrix.what == 'before' && 'before' || 'after' }}", path: apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash /tmp/run.sh
+      - if: always()
+        run: cp apk/*.txt apk/*.log smoke/ 2>/dev/null; rm -f smoke/logcat.txt; tail -60 smoke/result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'shots-${{ matrix.what }}', path: smoke }
+
+  publish:
+    needs: shots
+    if: always()
+    name: Put the pictures on this branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'shots-*', path: diag/result }
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A diag/result && git commit -q -m "Screenshots of main and pull request 93 [skip ci]"
+          git push -q origin HEAD:claude/project-thread-iiys6i
