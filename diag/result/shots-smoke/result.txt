@@ -1,0 +1,201 @@
+Performing Streamed Install
+Success
+Night mode: no
+args: [-p, dev.pavitra.engram, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "dev.pavitra.engram"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="dev.pavitra.engram"
+data="android.intent.category.LAUNCHER"
+image id: 1000000019
+args: [-p, dev.pavitra.engram, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "dev.pavitra.engram"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="dev.pavitra.engram"
+data="android.intent.category.LAUNCHER"
+not found: Add a tag
+not found: smoketag
+not found: Remove the tag smoketag
+not found: Undo
+not found: Undo
+args: [-p, dev.pavitra.engram, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "dev.pavitra.engram"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="dev.pavitra.engram"
+data="android.intent.category.LAUNCHER"
+picture inside a note starts with: ENG1 as placed, 211PNG as an old one, ENG1 10 seconds after a start
+scripts/fixtures/moving.gif: 1 file pushed, 0 skipped. 18.3 MB/s (1177 bytes in 0.000s)
+GIF inside a note showed: red blue red blue red blue blue red blue blue red blue
+It moves.
+ok    back asks nothing
+ok    back keeps the note, once
+ok    the X asks nothing
+ok    the X keeps the note, once
+ok    a note is kept when Engram is closed behind another app, once
+ok    words typed just before switching are kept
+ok    an edit made just before switching is kept
+ok    a note is kept when Engram is closed on screen, once
+ok    a new note has the words typed just before Engram was closed on screen
+ok    a saved note has the words typed just before Engram was closed on screen
+ok    a note that names a renamed one follows it
+ok    leaving twice makes one note, with the later words
+ok    Save, back and Home together make one note
+ text=""  text="New note"  text="Save"  text="Start from"  text="Idea"  text="Meeting"  text="Book or article"  text="Title"  text="Write here. Lists, headings and check boxes are in the bar above the keyboard." 
+ok    an untouched template is not kept
+ok    words taken back leave no note
+ok    a decision still comes back
+ok    a note is found by a word in its table
+ok    a time in the words sets a reminder
+ok    the words are in the capture bar
+ok    the capture bar keeps its words
+ok    the words from the capture bar made one note
+ok    the capture bar is empty once sent
+ok    draft has words before expansion
+ok    full editor contains the captured words
+ok    expanded draft is one saved note
+ok    expanded capture no longer occupies the bar
+
+Autosave checks:
+ok    back asks nothing
+ok    back keeps the note, once
+ok    the X asks nothing
+ok    the X keeps the note, once
+ok    a note is kept when Engram is closed behind another app, once
+ok    words typed just before switching are kept
+ok    an edit made just before switching is kept
+ok    a note is kept when Engram is closed on screen, once
+ok    a new note has the words typed just before Engram was closed on screen
+ok    a saved note has the words typed just before Engram was closed on screen
+ok    a note that names a renamed one follows it
+ok    leaving twice makes one note, with the later words
+ok    Save, back and Home together make one note
+ok    an untouched template is not kept
+ok    words taken back leave no note
+ok    a decision still comes back
+ok    a note is found by a word in its table
+ok    a time in the words sets a reminder
+ok    the words are in the capture bar
+ok    the capture bar keeps its words
+ok    the words from the capture bar made one note
+ok    the capture bar is empty once sent
+ok    draft has words before expansion
+ok    full editor contains the captured words
+ok    expanded draft is one saved note
+ok    expanded capture no longer occupies the bar
+note widget number: 2
+Status: ok
+What should the widget show?
+Weekly backup files: engram-backup-2027-01-02.json 
+args: [-p, dev.pavitra.engram, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "dev.pavitra.engram"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="dev.pavitra.engram"
+data="android.intent.category.LAUNCHER"
+01-10 12:09:13.219 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+Your weekly backup has stopped
+Night mode: yes
+args: [-p, dev.pavitra.engram, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "dev.pavitra.engram"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="dev.pavitra.engram"
+data="android.intent.category.LAUNCHER"
+Night mode: no
+At-rest check skipped: this build is not debuggable.
+backup: 3 files, 2 of them inside notes' text, 0 still encrypted
+smoke/backup.zip: 1 file pushed, 0 skipped. 2.4 MB/s (285425 bytes in 0.116s)
+args: [-p, dev.pavitra.engram, -c, android.intent.category.LAUNCHER, 1]
+ arg: "-p"
+ arg: "dev.pavitra.engram"
+ arg: "-c"
+ arg: "android.intent.category.LAUNCHER"
+ arg: "1"
+data="dev.pavitra.engram"
+data="android.intent.category.LAUNCHER"
+restored: 3 files, 0 not encrypted, 3 whole
+01-02 12:07:38.013 13689 13715 I ReactNativeJS: engram: database: encrypted database
+01-10 12:09:11.446 15148 15448 I ReactNativeJS: engram: database: encrypted database
+01-10 12:12:27.990 16827 16930 I ReactNativeJS: engram: database: new encrypted database
+01-02 12:07:38.013 13689 13715 I ReactNativeJS: engram: database: encrypted database
+01-02 12:07:39.330 13689 13715 I ReactNativeJS: engram: model in memory
+01-02 12:07:47.580 13689 13715 I ReactNativeJS: engram: model let go
+01-02 12:07:48.524 13689 13715 I ReactNativeJS: engram: model in memory
+01-02 12:08:42.046 13689 13715 I ReactNativeJS: engram: model let go
+01-02 12:09:02.468 13689 13715 I ReactNativeJS: engram: model in memory
+01-10 12:09:10.846 15148 15448 I ReactNativeJS: Running "main"
+01-10 12:09:11.446 15148 15448 I ReactNativeJS: engram: database: encrypted database
+01-10 12:09:13.191 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+01-10 12:09:13.219 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+01-10 12:09:15.037 15148 15448 I ReactNativeJS: Execution of method 'forward' took 228 ms
+01-10 12:09:15.125 15148 15448 I ReactNativeJS: Execution of method 'forward' took 71 ms
+01-10 12:09:15.397 15148 15448 I ReactNativeJS: Execution of method 'forward' took 243 ms
+01-10 12:09:15.601 15148 15448 I ReactNativeJS: Execution of method 'forward' took 197 ms
+01-10 12:09:15.603 15148 15448 I ReactNativeJS: engram: model check {"ok":true,"dim":512,"pair":0.277,"other":0.194,"repeat":1,"head":["0.013 0.051 0.018 -0.010","0.019 0.031 -0.079 -0.010","0.006 -0.011 0.040 -0.018","0.013 0.051 0.018 -0.010"]}
+01-10 12:09:15.607 15148 15448 I ReactNativeJS: engram: model in memory
+01-10 12:09:16.242 15148 15448 I ReactNativeJS: engram: meaning ready; 60 vectors of 512; similarity p10=-0.01 p50=0.08 p90=0.23 p99=0.46 max=1.00
+01-10 12:09:23.362 15148 15448 I ReactNativeJS: engram: model let go
+01-10 12:09:23.838 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+01-10 12:09:24.396 15148 15448 I ReactNativeJS: engram: model in memory
+01-10 12:10:20.634 15148 15448 I ReactNativeJS: engram: model let go
+01-10 12:10:21.108 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+01-10 12:10:21.664 15148 15448 I ReactNativeJS: engram: model in memory
+01-10 12:10:29.887 15148 15448 I ReactNativeJS: engram: model let go
+01-10 12:10:30.541 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+01-10 12:10:31.714 15148 15448 I ReactNativeJS: engram: model in memory
+01-10 12:10:39.995 15148 15448 I ReactNativeJS: engram: model let go
+01-10 12:10:40.137 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+01-10 12:10:40.748 15148 15448 I ReactNativeJS: engram: model in memory
+01-10 12:10:45.279 15148 15448 I ReactNativeJS: engram: model let go
+01-10 12:10:45.761 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+01-10 12:10:46.038 15148 15448 I ReactNativeJS: engram: model in memory
+01-10 12:11:02.670 15148 15448 I ReactNativeJS: engram: model let go
+01-10 12:11:02.804 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+01-10 12:11:03.733 15148 15448 I ReactNativeJS: engram: model in memory
+01-10 12:11:59.964 15148 15448 I ReactNativeJS: engram: model let go
+01-10 12:12:20.645 15148 15448 I ReactNativeJS: 'engram: weekly backup not written', 'Call to function \'ExponentFileSystem.createSAFFileAsync\' has been rejected.\n→ Caused by: java.io.IOException: Location \'content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FEngramBackups\' isn\'t writable.'
+01-10 12:12:20.861 15148 15448 I ReactNativeJS: engram: model in memory
+01-10 12:12:26.630 16827 16930 I ReactNativeJS: Running "main"
+01-10 12:12:27.990 16827 16930 I ReactNativeJS: engram: database: new encrypted database
+    RTC_WAKEUP #47: Alarm{7675312 type 0 origWhen 1799485200000 whenElapsed 595292495 dev.pavitra.engram}
+      operation=PendingIntent{43a0ae3: PendingIntentRecord{a99fce0 dev.pavitra.engram broadcastIntent}}
+  [28] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{dev.pavitra.engram/dev.pavitra.engram.widget.QuickThought}}
+    min=(64001x14337)   minResize=(64001x14337) updatePeriodMillis=0 resizeMode=1 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f0c0085 initialKeyguardLayout=#0   zombie=false
+  [29] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{dev.pavitra.engram/dev.pavitra.engram.widget.Todo}}
+    min=(46081x28161)   minResize=(46081x28161) updatePeriodMillis=1800000 resizeMode=3 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f0c0085 initialKeyguardLayout=#0   zombie=false
+  [30] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{dev.pavitra.engram/dev.pavitra.engram.widget.Memory}}
+    min=(64001x17921)   minResize=(64001x17921) updatePeriodMillis=10800000 resizeMode=3 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f0c0085 initialKeyguardLayout=#0   zombie=false
+  [31] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{dev.pavitra.engram/dev.pavitra.engram.widget.Note}}
+    min=(46081x28161)   minResize=(46081x28161) updatePeriodMillis=0 resizeMode=3 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f0c0085 initialKeyguardLayout=#0   zombie=false
+ 
+        f583c33 dev.pavitra.engram/.QuickTileService filter d5b5bf0 permission android.permission.BIND_QUICK_SETTINGS_TILE
+Text in pictures:
+01-02 11:41:58.204  4564  4605 I ReactNativeJS: engram: picture read, 279 characters
+01-02 11:42:19.527  4564  4605 I ReactNativeJS: engram: picture read, 279 characters
+      Package: dev.pavitra.engram  UID: 10192
+        Calls: 0
+        Last known FG: 595803
+        Last reset: [1798889936611] 2027-01-02 11:38:56
+
+        PackageInfo:
+          IsShadow: false (installed)
+          Version: 17
+          Backup Allowed: true
+          Last package update time: 1798889972518
+
+        Shortcuts:
+          ShortcutInfo {id=voice, flags=0x1a4 [ImManIc-rStr]
+Smoke test passed.
+exit 0

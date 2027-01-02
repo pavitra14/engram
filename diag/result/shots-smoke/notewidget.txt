@@ -1,0 +1,2 @@
+note widget number: 2
+What should the widget show?

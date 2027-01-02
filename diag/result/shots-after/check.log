@@ -1,0 +1,8 @@
+
+> engram@0.17.0 check
+> tsx scripts/check.ts
+
+ok: capture rollback and retry, submission lock, current search and unique latest thought
+(node:2761) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok: backup round trip, usage counts, database, trash and local marks, projects, dates in plain words, check boxes, recall, Markdown, old-database import, cloud sync between two phones, search, text helpers, formatted notes, linker, meaning, groups and reminders (3 links in fixture)

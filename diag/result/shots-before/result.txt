@@ -1,0 +1,11 @@
+Performing Streamed Install
+Success
+Night mode: no
+Night mode: yes
+Night mode: no
+/dev/block/dm-40   6082144 6065764     16380 100% /mnt/pass_through/0/emulated
+--------- beginning of main
+01-02 11:39:51.029  4350  4436 I ReactNativeJS: Running "main"
+01-02 11:39:52.839  4350  4436 I ReactNativeJS: engram: database: new encrypted database
+0
+exit 0
