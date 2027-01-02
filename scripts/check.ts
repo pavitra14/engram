@@ -16,7 +16,7 @@ import { type OpResult, type Remote, type RemoteRow, syncOnce } from '../src/clo
 import { groupKeyPoints, keyPoints, splitSentences } from '../src/lib/keypoints.logic';
 import { addDismissed, parseDismissed, suggestTags } from '../src/lib/suggest.logic';
 import { likelyRepeat, longEnoughToRepeat, olderForRecent, olderRelated, pairKeys } from '../src/lib/resurface.logic';
-import { mergeResults } from '../src/lib/search.logic';
+import { forRequest, mergeResults } from '../src/lib/search.logic';
 import { ModelKeeper } from '../src/lib/modelkeeper.logic';
 import { barsFor, BARS, MODEL_ID, nearest, pickBar, spread } from '../src/lib/meaning.logic';
 import { clampSeek, joinSections, joinWav, nextSpeed } from '../src/lib/voice.logic';
@@ -26,6 +26,7 @@ import { askPrompt, citedNumbers, cleanAnswer, questionTerms } from '../src/lib/
 import { applySettings, makeBackup, mediaKey, mediaKeys, mediaName, parseBackup, pickSettings, PORTABLE_SETTINGS, readSettings, restoreBackup } from '../src/lib/backup.logic';
 import { restoredMessage, restoreOn, restorePointSummary, shouldRestore, SNAPSHOT_EVERY, snapshotDue } from '../src/lib/restorePoint.logic';
 import { splitQuick } from '../src/lib/capture.logic';
+import { CAPTURE_DRAFT_KEY, CaptureDraft } from '../src/lib/draft.logic';
 import { type Draft, DraftSaver, isEmpty, isPlainLine, isUntouched, noteWords, type NoteWords } from '../src/lib/newnote.logic';
 import { questionFor, streak, TEMPLATES, weekOf } from '../src/lib/habits';
 import { checkItems, progress, toggleCheck } from '../src/lib/checks';
@@ -42,7 +43,7 @@ import { channelFor, checkDue, CHECK_EVERY_MS, compareVersions, newerRelease, pa
 import { parseWhen } from '../src/lib/when';
 import { eveningNudge, EVENINGS, IDEA_PROMPTS, nextAt, nextEvenings, timeLabel } from '../src/lib/briefs.logic';
 import { ACCENT_NAMES, contrast, oklchToHex, paletteFor, parseAppearance, parseNightTheme, resolveTheme, THEMES } from '../src/lib/themes';
-import { daySections, inTodayOrder, latestNote, parseTodayOrder, touchedAt } from '../src/lib/today.logic';
+import { afterLatest, daySections, inTodayOrder, latestNote, parseTodayOrder, touchedAt } from '../src/lib/today.logic';
 import { activeBucket, ageBucket, buildMessage, CAP, daysActiveIn, describe, localDay, notesBucket, plan, rememberDay } from '../src/lib/usage.logic';
 import { contextAround, firstPlainMention, linkFirstMention, linksTo, plainMentions } from '../src/lib/backlinks.logic';
 import { boldRuns, linkTrigger, newNoteTitle, rankLinks } from '../src/lib/linkpick.logic';
@@ -2141,7 +2142,68 @@ async function openNoteChecks(): Promise<void> {
   assert.deepEqual(await repo.unsettledNotes(db), []);
 }
 
+/** Local critique regression checks: transaction rollback, stale completions and the latest row. */
+async function captureDraftChecks(): Promise<void> {
+  const db = nodeDb();
+  await repo.prepare(db);
+  const bar = new CaptureDraft();
+  bar.edit('Call the bank tomorrow\nAsk about the account');
+  const first = bar.begin()!;
+  assert.equal(bar.snapshot().words, first.words, 'words stay visible while saving');
+  assert.equal(bar.begin(), null, 'a second bar cannot submit the same draft');
+  assert.equal(bar.edit('new words'), false, 'typing cannot race a pending submission');
+  await repo.setMeta(db, CAPTURE_DRAFT_KEY, first.words);
+  // Fail after the thought and its search index have been inserted, but before
+  // the draft can be cleared. The database must roll the whole transaction back.
+  const broken: Db = { ...db, tx: (fn) => db.tx((tx) => fn({ ...tx, run: async (sql, params) => {
+    if (sql.startsWith('UPDATE meta SET value') && params?.[1] === CAPTURE_DRAFT_KEY) throw new Error('disk full');
+    await tx.run(sql, params);
+  } })) };
+  const note = { id: 'draft-one', kind: 'text' as const, ...splitQuick(first.words) };
+  await assert.rejects(repo.insertCapturedDraft(broken, note, first.words), /disk full/);
+  assert.equal(await repo.countThoughts(db), 0);
+  assert.equal((await repo.searchThoughts(db, 'bank')).length, 0);
+  assert.equal(await repo.getMeta(db, CAPTURE_DRAFT_KEY), first.words);
+  bar.finish(first);
+  assert.equal(bar.snapshot().words, first.words, 'failed save never replaces the draft');
+  const second = bar.begin()!;
+  bar.stored(first);
+  bar.finish(first);
+  assert.equal(bar.snapshot().saving, true, 'an earlier completion cannot unlock a new submission');
+  await assert.rejects(repo.insertCapturedDraft(db, note, 'old draft'), /draft changed/);
+  const saved = await repo.insertCapturedDraft(db, note, second.words);
+  assert.equal(saved.title, 'Call the bank tomorrow');
+  assert.equal(saved.body, 'Ask about the account');
+  assert.equal(await repo.getMeta(db, CAPTURE_DRAFT_KEY), '');
+  assert.equal(await repo.countThoughts(db), 1);
+  bar.stored(second);
+  bar.finish(second);
+  assert.equal(bar.snapshot().words, '');
+  bar.edit('Another thought');
+  bar.stored(second);
+  assert.equal(bar.snapshot().words, 'Another thought');
+  // Repeating the committed submission cannot create another note.
+  await assert.rejects(repo.insertCapturedDraft(db, { ...note, id: 'duplicate' }, second.words), /draft changed/);
+  assert.equal(await repo.countThoughts(db), 1);
+
+  const oldRequest: { query: string; tag: string | null } = { query: 'bank', tag: null };
+  const newRequest = { query: 'garden', tag: null };
+  const filteredRequest = { query: 'bank', tag: 'work' };
+  const result = { request: oldRequest, value: [saved] };
+  assert.deepEqual(forRequest(result, oldRequest), [saved]);
+  assert.equal(forRequest(result, newRequest), null);
+  assert.equal(forRequest(result, filteredRequest), null);
+  assert.equal(forRequest(null, oldRequest), null);
+  const newer = { ...saved, id: 'newer', created_at: saved.created_at + 1 };
+  const notes = [newer, saved];
+  assert.deepEqual(afterLatest(notes, latestNote(notes, 'newest')).map((t) => t.id), [saved.id]);
+  assert.deepEqual(afterLatest([saved], saved), []);
+  assert.deepEqual(afterLatest([], null), []);
+  console.log('ok: capture rollback and retry, submission lock, current search and unique latest thought');
+}
+
 databaseChecks()
+  .then(captureDraftChecks)
   .then(newNoteChecks)
   .then(openNoteChecks)
   .then(editorChecks)

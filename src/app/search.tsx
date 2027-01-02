@@ -9,7 +9,7 @@ import { ActionSheet, type SheetOption } from '@/components/ActionSheet';
 import { Entry } from '@/components/Entry';
 import { useFlag } from '@/cloud/flags';
 import { barsFor, nearest } from '@/lib/meaning.logic';
-import { mergeResults, type Merged } from '@/lib/search.logic';
+import { forRequest, mergeResults, type Merged, type SearchSnapshot } from '@/lib/search.logic';
 import { embedText, loadModel, modelReady, useSemanticState } from '@/lib/semantic';
 import { vectors } from '@/lib/vectors';
 import { Pill, RoundButton } from '@/components/ui';
@@ -73,7 +73,6 @@ export default function SearchScreen() {
     count(M.searched);
   }, [query]);
   const { kind } = filters;
-  const [hits, setHits] = useState<Thought[] | null>(null);
 
   const q = query.trim();
   const browsing = !q && hasAnyFilter({ ...filters, kind: null });
@@ -82,7 +81,6 @@ export default function SearchScreen() {
   const meaningOn = useFlag('meaning_search');
   const semantic = useSemanticState();
   const [smartOn, setSmartOn] = useState(false);
-  const [merged, setMerged] = useState<Merged<Thought> | null>(null);
   const [saved, setSaved] = useState<SavedSearch[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [people, setPeople] = useState<string[]>([]);
@@ -141,44 +139,66 @@ export default function SearchScreen() {
   }, [db, meaningOn]);
 
   const opts = useMemo(() => toOptions(filters), [filters]);
+  const [attempt, setAttempt] = useState(0);
+  // A new query, filter, or data load invalidates old results during render,
+  // not after the debounce or after an older database read finishes.
+  const request = useMemo(() => ({ db, q, opts, browsing, brain, attempt }), [db, q, opts, browsing, brain, attempt]);
+  const [words, setWords] = useState<SearchSnapshot<typeof request, { rows: Thought[] | null }> | null>(null);
+  const wordResult = forRequest(words, request);
+  const hits = wordResult?.rows ?? null;
+  const searchFailed = wordResult !== null && hits === null;
   useEffect(() => {
     let live = true;
     const timer = setTimeout(async () => {
-      const rows = q || browsing ? await repo.searchThoughts(db, q, opts) : [];
-      if (live) setHits(rows);
+      try {
+        const rows = request.q || request.browsing ? await repo.searchThoughts(request.db, request.q, request.opts) : [];
+        if (live) setWords({ request, value: { rows } });
+      } catch {
+        if (live) setWords({ request, value: { rows: null } });
+      }
     }, 120);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [db, q, opts, browsing, brain]);
+  }, [request]);
 
   // Then, after a pause in typing, notes that mean the same join the list below the word matches.
+  const meaningEnabled = meaningOn && smartOn && !!q && semantic.loaded;
+  const meaningRequest = useMemo(() => ({ request, hits, meaningEnabled, status: semantic.status }), [request, hits, meaningEnabled, semantic.status]);
+  const [meaning, setMeaning] = useState<SearchSnapshot<typeof meaningRequest, Merged<Thought> | null> | null>(null);
+  const currentMeaning = meaning?.request === meaningRequest ? meaning : null;
+  const merged = meaningEnabled ? currentMeaning?.value ?? null : null;
+  const findingMeaning = meaningEnabled && hits !== null && !currentMeaning;
   useEffect(() => {
+    if (!meaningRequest.meaningEnabled || meaningRequest.hits === null) return;
+    const keyword = meaningRequest.hits;
+    const { db, q, opts } = meaningRequest.request;
     let live = true;
     const timer = setTimeout(async () => {
-      if (!meaningOn || !smartOn || !q || hits === null || !modelReady()) {
-        if (live) setMerged(null);
+      if (!modelReady()) {
+        if (live) setMeaning({ request: meaningRequest, value: null });
         return;
       }
       try {
         const qv = await embedText(q);
-        if (!qv || !live) return;
+        if (!live) return;
+        if (!qv) { setMeaning({ request: meaningRequest, value: null }); return; }
         const bar = barsFor().SEARCH_BAR;
         const near = nearest(qv, await vectors(db), bar, 30);
         const rows = await repo.thoughtsByIds(db, near.map((n) => n.id), opts);
         const byId = new Map(rows.map((r) => [r.id, r]));
         const meaning = near.filter((n) => byId.has(n.id)).map((n) => ({ item: byId.get(n.id) as Thought, cos: n.cos }));
-        if (live) setMerged(mergeResults(hits, meaning, bar));
+        if (live) setMeaning({ request: meaningRequest, value: mergeResults(keyword, meaning, bar) });
       } catch {
-        if (live) setMerged(null);
+        if (live) setMeaning({ request: meaningRequest, value: null });
       }
     }, 300);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [db, q, hits, opts, meaningOn, smartOn, semantic.status, semantic.loaded]);
+  }, [meaningRequest]);
 
   const all = useMemo(() => (q && merged ? merged.rows : hits) ?? [], [q, merged, hits]);
   const counts = useMemo(() => {
@@ -280,9 +300,9 @@ export default function SearchScreen() {
         <View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.kinds}>
             <Pill label={isSaved ? 'Saved' : 'Save this search'} icon="bookmark" selected={isSaved} onPress={toggleSave} />
-            <Pill label={`All, ${all.length}`} selected={kind === null} onPress={() => set({ kind: null })} />
+            <Pill label={hits === null ? 'All' : `All, ${all.length}`} selected={kind === null} onPress={() => set({ kind: null })} />
             {KINDS.map((k) => (
-              <Pill key={k} label={`${PLURAL[k]}, ${counts.get(k) ?? 0}`} selected={kind === k} onPress={() => set({ kind: kind === k ? null : k })} />
+              <Pill key={k} label={hits === null ? PLURAL[k] : `${PLURAL[k]}, ${counts.get(k) ?? 0}`} selected={kind === k} onPress={() => set({ kind: kind === k ? null : k })} />
             ))}
           </ScrollView>
         </View>
@@ -377,12 +397,15 @@ export default function SearchScreen() {
           />
         )}
         ListEmptyComponent={
-          <Text style={[type.body, styles.none, { color: c.soft }]}>
+          <Text accessibilityLiveRegion="polite" style={[type.body, styles.none, { color: c.soft }]}>
             {!active
               ? 'Search the words in any thought, transcript, link or picture. Write @name in a note and that person appears here.'
-              : hits === null
-                ? ''
+              : searchFailed
+                ? 'Could not search right now. Tap to try again.'
+              : hits === null || findingMeaning
+                ? 'Searching…'
                 : 'Nothing matches. Try fewer words or another filter.'}
+            {active && searchFailed ? <Text accessibilityRole="button" style={{ color: c.accent }} onPress={() => setAttempt((n) => n + 1)}>{'\n\nTry again'}</Text> : null}
             {active && hits !== null && hits.length === 0 && meaningOn && !smartOn ? (
               <Text style={{ color: c.accent }} onPress={() => router.push('/settings')}>
                 {'\n\nTurn on Understand meaning to also find notes by idea.'}

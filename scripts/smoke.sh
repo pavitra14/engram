@@ -68,6 +68,8 @@ tap 300 2290; sleep 2; shot 01f-tour-usage-question
 open "engram://settings?metrics=off"; sleep 5
 
 open "engram://samples"; sleep 18; shot 02-home
+tap_label 'More for today'; sleep 2; shot 02a-today-expanded
+tap_label 'More for today'; sleep 2
 
 # Type a thought in the capture bar and send it.
 tap 420 2221; sleep 2
@@ -153,6 +155,7 @@ tap_label "Undo"; sleep 3; shot 15l-select-undone
 adb shell input keyevent 4; sleep 1
 
 open "engram://map"; sleep 6; shot 16-map
+tap_label 'Show as list'; sleep 2; shot 16a-map-list
 open "engram://group/largest"; sleep 5; shot 17-group
 # Hold the first note in the group: its menu slides up. Back closes it.
 adb shell input swipe 500 950 500 950 700; sleep 2; shot 17b-hold-menu

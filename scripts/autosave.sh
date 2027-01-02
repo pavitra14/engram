@@ -225,5 +225,16 @@ expect "the words from the capture bar made one note" 1 "$(notes guava 'Guava ba
 open "engram://"; sleep 4
 expect "the capture bar is empty once sent" 0 "$(dump | grep -c 'text="Guava barline".*EditText' || true)"
 
+# 12. Expanding a typed capture opens the one saved thought, not a blank draft.
+open "engram://"; sleep 4
+adb shell input tap 420 2221; sleep 2; words "Apricot expandonly"
+expect "draft has words before expansion" 1 "$(seen 'Apricot expandonly')"
+tap_label "Open this thought in the full note editor"; sleep 5; shot 66-capture-expanded
+expect "full editor contains the captured words" 1 "$(in_note 'Apricot expandonly')"
+hide_keyboard; key 4; sleep 3; end_engram; start_again
+expect "expanded draft is one saved note" 1 "$(notes expandonly 'Apricot expandonly')"
+open "engram://"; sleep 4
+expect "expanded capture no longer occupies the bar" 0 "$(dump | grep -c 'text="Apricot expandonly".*EditText' || true)"
+
 echo; echo "Autosave checks:"; cat "$REPORT"
 if [ "$FAILED" -gt 0 ]; then echo "$FAILED of the autosave checks failed."; exit 1; fi

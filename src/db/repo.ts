@@ -10,6 +10,7 @@
 import { thinVersions, VERSION_GAP_MS, type VersionRow } from '@/lib/history.logic';
 import { tableWords } from '@/lib/tables.logic';
 import { ftsQuery } from '@/lib/text';
+import { CAPTURE_DRAFT_KEY } from '@/lib/draft.logic';
 
 import type { Db } from './db';
 import { DISMISSED_DDL, USAGE_DDL, EMBEDDINGS_DDL, IMAGE_TEXT_DDL, VERSIONS_DDL, VERSIONS_INDEX_DDL, OUTBOX_DDL, REVS_DDL, SEARCH_DDL, TRANSLATIONS_DDL, SYNCED_THOUGHT_COLUMNS, THOUGHT_COLUMNS } from './schema';
@@ -163,6 +164,16 @@ export async function insertThought(db: Db, t: NewThought): Promise<Thought> {
   await index(db, row.id, row.title, row.body);
   await mark(db, 'thoughts', row.id);
   return row;
+}
+
+/** The capture bar's words and their note change places together, or neither changes. */
+export async function insertCapturedDraft(db: Db, t: NewThought, expected: string): Promise<Thought> {
+  return db.tx(async (tx) => {
+    if ((await getMeta(tx, CAPTURE_DRAFT_KEY)) !== expected) throw new Error('The capture draft changed');
+    const thought = await insertThought(tx, t);
+    await setMeta(tx, CAPTURE_DRAFT_KEY, '');
+    return thought;
+  });
 }
 
 export async function getThought(db: Db, id: string): Promise<Thought | null> {

@@ -28,7 +28,7 @@ import { loadSamples } from '@/lib/samples';
 import { questionFor, streak, weekOf } from '@/lib/habits';
 import { useContentWidth } from '@/lib/layout';
 import { inFilter, type NotebookFilter, setCaptureNotebook, useNotebooks } from '@/lib/notebooks';
-import { daySections, inTodayOrder, latestNote, parseTodayOrder, type TodayOrder } from '@/lib/today.logic';
+import { afterLatest, daySections, inTodayOrder, latestNote, parseTodayOrder, type TodayOrder } from '@/lib/today.logic';
 import { daysAgo, longDate, timeOfDay, titleOf, when } from '@/lib/text';
 import { font, type, useTheme } from '@/theme';
 import { BackupNotice } from '@/components/BackupNotice';
@@ -64,6 +64,7 @@ export default function HomeScreen() {
   const [question, setQuestion] = useState<'show' | 'hide'>('hide');
   const [dailyOn, setDailyOn] = useState(false);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const [agendaOpen, setAgendaOpen] = useState(false);
 
   // One pair that nearly linked, worked out a moment after the list has settled.
   useEffect(() => {
@@ -169,8 +170,8 @@ export default function HomeScreen() {
     setCaptureNotebook(filter === 'all' || filter === 'inbox' ? null : filter);
   }, [filter]);
   const shown = useMemo(() => (brain?.thoughts ?? []).filter((t) => inFilter(t, filter, known)), [brain, filter, known]);
-  const sections = useMemo(() => daySections(shown, order), [shown, order]);
-  const latest = useMemo(() => latestNote(shown, order), [shown, order]);
+  const latest = useMemo(() => latestNote(view === 'map' ? brain?.thoughts ?? [] : shown, order), [brain, view, shown, order]);
+  const sections = useMemo(() => daySections(afterLatest(shown, latest), order), [shown, order, latest]);
 
   // When a new note becomes the latest (just written, or just edited with "Last edited first"),
   // go back to the top so it is on the first screen.
@@ -216,7 +217,7 @@ export default function HomeScreen() {
   const header = (
     <Header title="Today" sub={`${longDate(now)}, ${today} ${today === 1 ? 'thought' : 'thoughts'}`}>
       <RoundButton icon="search" label="Search your thoughts" onPress={() => router.push('/search')} />
-      <RoundButton icon="share-2" label="Open the map of your groups" onPress={() => router.push('/map')} />
+      <RoundButton icon="map" caption="Map" label="Open the map of your groups" onPress={() => router.push('/map')} />
       <RoundButton icon="check-square" label="To-do list" onPress={() => router.push('/todo')} />
       <RoundButton icon="sliders" label="Settings" onPress={() => router.push('/settings')} />
     </Header>
@@ -224,30 +225,37 @@ export default function HomeScreen() {
 
   const groupPills =
     brain && brain.groups.length > 0 ? (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groups}>
-        {brain.groups.map((g) => (
-          <Pill key={g.id} tone={g.tone} label={`${g.name}, ${g.members.length}`} onPress={() => router.push({ pathname: '/group/[id]', params: { id: g.id } })} />
-        ))}
-      </ScrollView>
+      <View style={styles.chipSection}>
+        <Text accessibilityRole="header" style={[type.meta, styles.chipLabel, { color: c.soft }]}>Groups</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groups} accessibilityLabel="Open a group of linked thoughts">
+          {brain.groups.map((g) => (
+            <Pill key={g.id} tone={g.tone} label={`${g.name}, ${g.members.length}`} onPress={() => router.push({ pathname: '/group/[id]', params: { id: g.id } })} />
+          ))}
+        </ScrollView>
+      </View>
     ) : null;
 
   const notebookChips =
     notebooks && notebooks.length > 0 ? (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groups} accessibilityLabel="Show notes from">
-        <Pill label="All" selected={filter === 'all'} onPress={() => setPicked('all')} />
-        <Pill label="Inbox" icon="inbox" selected={filter === 'inbox'} onPress={() => setPicked('inbox')} />
-        {notebooks.map((b) => (
-          <Pill
-            key={b.id}
-            tone={b.color}
-            icon={filter === b.id ? 'check' : 'book'}
-            label={`${b.name}, ${b.count}`}
-            selected={filter === b.id}
-            onPress={() => setPicked(filter === b.id ? 'all' : b.id)}
-          />
-        ))}
-        <Pill label="Notebooks" icon="book-open" onPress={() => router.push('/notebooks')} />
-      </ScrollView>
+      <View style={styles.chipSection}>
+        <Text accessibilityRole="header" style={[type.meta, styles.chipLabel, { color: c.soft }]}>Show notes from</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groups} accessibilityLabel="Show notes from">
+          <Pill label="All" selected={filter === 'all'} onPress={() => setPicked('all')} />
+          <Pill label="Inbox" icon="inbox" selected={filter === 'inbox'} onPress={() => setPicked('inbox')} />
+          {notebooks.map((b) => (
+            <Pill
+              key={b.id}
+              tone={b.color}
+              filter
+              icon={filter === b.id ? 'check' : 'book'}
+              label={`${b.name}, ${b.count}`}
+              selected={filter === b.id}
+              onPress={() => setPicked(filter === b.id ? 'all' : b.id)}
+            />
+          ))}
+          <Pill label="Notebooks" icon="book-open" onPress={() => router.push('/notebooks')} />
+        </ScrollView>
+      </View>
     ) : null;
 
   const ask = questionFor(now);
@@ -256,8 +264,6 @@ export default function HomeScreen() {
 
   const agenda = (
     <>
-      <BackupNotice />
-      <UpdateNotice />
       {dailyOn ? (
         <Pressable
           accessibilityRole="button"
@@ -276,7 +282,7 @@ export default function HomeScreen() {
           <Text style={[type.meta, { color: c.soft }]}>Today&rsquo;s question</Text>
           <Text style={{ fontFamily: font.serifMedium, fontSize: 21, lineHeight: 27, color: c.ink }}>{ask}</Text>
           <View style={styles.askRow}>
-            <Button title="Answer" tone="solid" onPress={() => router.push({ pathname: '/compose', params: { title: ask } })} />
+            <Button title="Answer" onPress={() => router.push({ pathname: '/compose', params: { title: ask } })} />
             <Button
               title="Not today"
               onPress={() => {
@@ -362,7 +368,6 @@ export default function HomeScreen() {
             <View style={styles.askRow}>
               <Button
                 title="Write what happened"
-                tone="solid"
                 onPress={() => {
                   void stopRemembering(db, due);
                   openThought(due.id);
@@ -374,7 +379,6 @@ export default function HomeScreen() {
             <View style={styles.askRow}>
               <Button
                 title="Keep"
-                tone="solid"
                 onPress={() => void keepRemembering(db, due).then((more) => showToast(more ? 'It will come back again later.' : 'That was the last time. It stays in your notes.'))}
               />
               <Button title="Done with it" onPress={() => void stopRemembering(db, due)} />
@@ -421,7 +425,6 @@ export default function HomeScreen() {
           <View style={styles.askRow}>
             <Button
               title="Link them"
-              tone="solid"
               onPress={() => {
                 suggestionsAnswered += 1;
                 setSuggestion(null);
@@ -442,12 +445,32 @@ export default function HomeScreen() {
     </>
   );
 
-  // Cards above the list can push the newest note below the first screen, so it is repeated
-  // at the top under "Latest" whenever any of them is showing.
-  const cardsShowing =
-    pinned.length > 0 || (question === 'show' && !answered) || events.length > 0 || todos.length > 0 || !!due || !!thisDay || !!again || !!suggestion;
-  const latestRow = (always: boolean) =>
-    latest && (always || cardsShowing) && !latest.pinned ? (
+  // Keep the words first. Optional prompts and review are one disclosure; backup
+  // and update warnings remain visible without having to open it.
+  const hasAgenda = dailyOn || (question === 'show' && !answered && !empty) || pinned.length > 0 || events.length > 0 || todos.length > 0 || !!due || !!thisDay || !!again || !!suggestion || !!brain?.thoughts.length;
+  const agendaSummary = [
+    todos.length ? `${todos.length} ${todos.length === 1 ? 'to-do' : 'to-dos'}` : '',
+    events.length ? `${events.length} ${events.length === 1 ? 'event' : 'events'}` : '',
+    due ? 'Reminder to revisit' : '',
+  ].filter(Boolean).join(' · ');
+  const todayExtras = hasAgenda ? (
+    <View style={{ gap: 16 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: agendaOpen }}
+        onPress={() => setAgendaOpen((open) => !open)}
+        style={({ pressed }) => [styles.agendaToggle, { backgroundColor: c.surface, borderColor: c.line, opacity: pressed ? 0.7 : 1 }]}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[type.labelStrong, { color: c.ink }]}>More for today</Text>
+          <Text style={[type.meta, { color: c.soft }]}>{agendaSummary || 'Questions, review and earlier thoughts'}</Text>
+        </View>
+        <Feather name={agendaOpen ? 'chevron-up' : 'chevron-down'} size={20} color={c.soft} />
+      </Pressable>
+      {agendaOpen ? agenda : null}
+    </View>
+  ) : null;
+  const latestRow =
+    latest ? (
       <Animated.View key={latest.id} entering={FadeIn.duration(240)}>
         <Text style={[type.labelStrong, styles.heading, { color: c.ink }]}>{order === 'edited' ? 'Last edited' : 'Latest'}</Text>
         <Entry
@@ -481,20 +504,22 @@ export default function HomeScreen() {
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 20, paddingBottom: bottom, gap: 24 }}>
           {header}
-          {latestRow(true)}
+          {latestRow}
+          <BackupNotice />
+          <UpdateNotice />
           {map}
           {emptyState}
-          {agenda}
-          {brain && brain.thoughts.length > 0 ? (
+          {todayExtras}
+          {brain && brain.thoughts.length > 1 ? (
             <View>
-              <Text style={[type.labelStrong, styles.heading, { color: c.ink }]}>{order === 'edited' ? 'Last edited' : 'Latest'}</Text>
-              {inTodayOrder(brain.thoughts, order).slice(0, 5).map((t, i) => (
+              <Text style={[type.labelStrong, styles.heading, { color: c.ink }]}>More thoughts</Text>
+              {afterLatest(inTodayOrder(brain.thoughts, order), latest).slice(0, 4).map((t, i) => (
                 <Entry
                   key={t.id}
                   thought={t}
                   size="small"
                   sub={placement(brain, t)}
-                  divider={i < Math.min(brain.thoughts.length, 5) - 1}
+                  divider={i < Math.min(brain.thoughts.length - 1, 4) - 1}
                   onPress={() => router.push({ pathname: '/thought/[id]', params: { id: t.id } })}
                 />
               ))}
@@ -536,8 +561,10 @@ export default function HomeScreen() {
             {split ? null : header}
             {split ? null : groupPills}
             {notebookChips}
-            {latestRow(false)}
-            {agenda}
+            {latestRow}
+            <BackupNotice />
+            <UpdateNotice />
+            {todayExtras}
           </View>
         }
         renderSectionHeader={({ section }) =>
@@ -552,7 +579,7 @@ export default function HomeScreen() {
           />
         )}
         ListEmptyComponent={
-          emptyState ??
+          latest ? undefined : emptyState ??
           (filter !== 'all' ? (
             <Text style={[type.body, styles.empty, { color: c.soft }]}>
               {filter === 'inbox'
@@ -576,6 +603,9 @@ const styles = StyleSheet.create({
   pair: { minHeight: 48, justifyContent: 'center' },
   week: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 24 },
   groups: { gap: 8, paddingHorizontal: 24 },
+  chipSection: { gap: 4 },
+  chipLabel: { paddingHorizontal: 24 },
+  agendaToggle: { minHeight: 56, marginHorizontal: 16, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, alignItems: 'center' },
   heading: { paddingHorizontal: 24, paddingBottom: 4 },
   event: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 24 },
   todoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, minHeight: 32 },

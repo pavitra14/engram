@@ -39,3 +39,8 @@ export function daySections<T extends Dated>(thoughts: T[], order: TodayOrder, n
 export function latestNote<T extends Dated>(thoughts: T[], order: TodayOrder): T | null {
   return inTodayOrder(thoughts, order)[0] ?? null;
 }
+
+/** The highlighted latest thought is shown once, not repeated in the stream below it. */
+export function afterLatest<T extends Dated>(thoughts: T[], latest: T | null): T[] {
+  return latest ? thoughts.filter((thought) => thought.id !== latest.id) : thoughts;
+}

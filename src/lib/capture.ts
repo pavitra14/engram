@@ -10,7 +10,7 @@ import { dataChanged } from './bus';
 import { cipher, isEncryptedFile } from './crypto';
 import { mediaNameOf, plainSizeFromSealed } from './crypto.logic';
 import { splitQuick } from './capture.logic';
-import { forgetCaptureDraft } from './draft';
+import { forgetCaptureDraft, waitForCaptureDraft } from './draft';
 import { readPictureLater } from './ocr';
 import { addTodo, cancelReminder, reconcileReminders, removeTodo } from './reminders';
 import { translateLater } from './translate';
@@ -146,10 +146,15 @@ export function setCaptureNotebook(id: string | null): void {
 }
 
 /** Save first, then link. Capture never waits on anything slower than one insert. */
-export async function capture(db: Db, input: NewThought, { quiet = false }: { quiet?: boolean } = {}): Promise<Thought> {
+type CaptureOptions = { quiet?: boolean; draft?: string; onStored?: (thought: Thought) => void };
+
+export async function capture(db: Db, input: NewThought, { quiet = false, draft, onStored }: CaptureOptions = {}): Promise<Thought> {
   // A note says where it goes when it knows (a duplicate, an import); otherwise it goes where the person is looking.
   const notebook_id = input.notebook_id !== undefined ? input.notebook_id : input.source === 'import' ? null : captureInto;
-  const thought = await repo.insertThought(db, { ...input, notebook_id });
+  const row = { ...input, notebook_id };
+  const thought = draft === undefined ? await repo.insertThought(db, row) : await repo.insertCapturedDraft(db, row, draft);
+  // The words are durable now, before slower linking and reminders.
+  onStored?.(thought);
   try {
     await readMarks(db, thought.id, thought.title, thought.body);
     await relink(db, thought.id);
@@ -179,13 +184,13 @@ export async function remindFromWords(db: Db, thought: Thought, source?: string 
   return now;
 }
 
-export async function captureText(db: Db, raw: string, source?: string | null): Promise<Thought> {
+export async function captureText(db: Db, raw: string, source?: string | null, options?: CaptureOptions): Promise<Thought> {
   const text = raw.trim();
   const url = firstUrl(text);
   // A bare web address stays a link with nothing else; its address is what is shown.
-  if (url && text.replace(url, '').trim().length < 3) return capture(db, { kind: 'link', body: '', url, source: source ?? null });
+  if (url && text.replace(url, '').trim().length < 3) return capture(db, { kind: 'link', body: '', url, source: source ?? null }, options);
   const { title, body } = splitQuick(text);
-  const thought = await capture(db, { kind: url ? 'link' : 'text', title, body, url, source: source ?? null });
+  const thought = await capture(db, { kind: url ? 'link' : 'text', title, body, url, source: source ?? null }, options);
   return remindFromWords(db, thought, source);
 }
 
@@ -416,6 +421,7 @@ export async function removeThought(db: Db, thought: Thought, { quiet = false }:
  * backup snapshot is rewritten at once so it doesn't keep the notes until the next write.
  */
 export async function wipeEverything(db: Db): Promise<void> {
+  await waitForCaptureDraft();
   for (const r of await db.all<{ notif_id: string | null }>('SELECT notif_id FROM thoughts WHERE notif_id IS NOT NULL')) {
     await cancelReminder(r).catch(() => {});
   }

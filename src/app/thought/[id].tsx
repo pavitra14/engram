@@ -168,7 +168,7 @@ function AudioPlayer({ uri }: { uri: string }) {
 }
 
 export default function ThoughtScreen() {
-  const { id, menu: startMenu } = useLocalSearchParams<{ id: string; menu?: string }>();
+  const { id, menu: startMenu, edit } = useLocalSearchParams<{ id: string; menu?: string; edit?: string }>();
   useEffect(() => count(M.openedNote), [id]);
   const db = useDb();
   const { c, note: noteType } = useTheme();
@@ -613,6 +613,7 @@ export default function ThoughtScreen() {
           initialTitle={thought.title}
           initialText={thought.body}
           initialHtml={thought.body_html}
+          autoFocus={edit === '1' && edition === 0 ? 'body' : undefined}
           minHeight={56}
           bodyPlaceholder={thought.kind === 'voice' ? 'No transcript. Add a note about this recording.' : thought.kind === 'text' ? 'Write here' : 'Add a note about this'}
           onChange={(v) => {

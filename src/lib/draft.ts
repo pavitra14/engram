@@ -9,69 +9,67 @@ import { AppState } from 'react-native';
 import type { Db } from '@/db/db';
 import * as repo from '@/db/repo';
 
+import { CAPTURE_DRAFT_KEY, CaptureDraft, type Submission } from './draft.logic';
 import { DraftSaver } from './newnote.logic';
 
-const DRAFT_KEY = 'capture_draft';
-
-let words = '';
+const captureDraft = new CaptureDraft();
 let saver: DraftSaver<string> | null = null;
-const listeners = new Set<() => void>();
-
-function show(next: string): void {
-  if (next === words) return;
-  words = next;
-  listeners.forEach((l) => l());
-}
 
 /** Reads what an earlier launch left, once, unless something has been typed since. */
 function start(db: Db): DraftSaver<string> {
   if (saver) return saver;
   const s = new DraftSaver<string>(
-    () => words,
-    (w) => repo.setMeta(db, DRAFT_KEY, w),
+    () => captureDraft.snapshot().words,
+    (w) => repo.setMeta(db, CAPTURE_DRAFT_KEY, w),
   );
   saver = s;
+  const initial = captureDraft.snapshot();
   void repo
-    .getMeta(db, DRAFT_KEY)
+    .getMeta(db, CAPTURE_DRAFT_KEY)
     .then((v) => {
-      if (v && !words) show(v);
+      if (v && captureDraft.snapshot() === initial && !initial.words) captureDraft.edit(v);
     })
     .catch(() => {});
   AppState.addEventListener('change', (state) => {
-    if (state === 'background') void s.save().catch(() => {});
+    // A pending send owns the database draft until its transaction commits.
+    if (state === 'background' && !captureDraft.snapshot().saving) void s.save().catch(() => {});
   });
   return s;
 }
 
 /**
- * The bar's words, how to change them, and `sent`: called once they are a note, so that they
- * are forgotten here only after they are safe there.
+ * The shared bar's words and its submission lock. A send first flushes the draft,
+ * then inserts the thought and clears the stored draft in one transaction.
  */
-export function useCaptureDraft(db: Db): { draft: string; setDraft: (next: string) => void; clear: () => void; sent: () => void } {
-  const draft = useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => {
-        listeners.delete(l);
-      };
-    },
-    () => words,
-    () => words,
-  );
+export function useCaptureDraft(db: Db) {
+  const state = useSyncExternalStore(captureDraft.subscribe, captureDraft.snapshot, captureDraft.snapshot);
   useEffect(() => void start(db), [db]);
   return {
-    draft,
-    setDraft: (next) => {
-      show(next);
-      start(db).changed();
+    draft: state.words,
+    saving: state.saving,
+    setDraft: (next: string) => {
+      if (captureDraft.edit(next)) start(db).changed();
     },
-    clear: () => show(''),
-    sent: () => void start(db).save().catch(() => {}),
+    begin: () => captureDraft.begin(),
+    flush: () => start(db).save(),
+    stored: (submission: Submission) => captureDraft.stored(submission),
+    finish: (submission: Submission) => captureDraft.finish(submission),
   };
+}
+
+/** Deleting everything must not race a capture that is still being committed. */
+export async function waitForCaptureDraft(): Promise<void> {
+  if (!captureDraft.snapshot().saving) return;
+  await new Promise<void>((resolve) => {
+    const stop = captureDraft.subscribe(() => {
+      if (!captureDraft.snapshot().saving) { stop(); resolve(); }
+    });
+  });
 }
 
 /** Forgets the words, with everything else ("Delete everything"). */
 export async function forgetCaptureDraft(db: Db): Promise<void> {
-  show('');
+  await waitForCaptureDraft();
+  captureDraft.forget();
   await start(db).save();
 }

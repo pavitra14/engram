@@ -1,6 +1,7 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from 'd3-force';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { Feather } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Brain } from '@/lib/brain';
@@ -95,11 +96,45 @@ function layout(brain: Brain, width: number) {
  */
 export function GroupMap({ brain, width }: { brain: Brain; width: number }) {
   const { c } = useTheme();
-  const placed = useMemo(() => layout(brain, width), [brain, width]);
+  const [list, setList] = useState(false);
+  const placed = useMemo(() => list ? null : layout(brain, width), [brain, width, list]);
   const more = brain.loose.length - MAX_SINGLES;
-  if (placed.nodes.length === 0) return null;
+  if (!brain.groups.length && !brain.loose.length) return null;
   return (
     <View>
+      <View style={styles.listToggle}>
+        <Pill icon={list ? 'map' : 'list'} label={list ? 'Show map' : 'Show as list'} onPress={() => setList(!list)} />
+      </View>
+      {list ? (
+        <View style={styles.list}>
+          {brain.groups.map((g) => (
+            <Pressable key={g.id} accessibilityRole="button" accessibilityHint="Opens this group" onPress={() => router.push({ pathname: '/group/[id]', params: { id: g.id } })}
+              style={({ pressed }) => [styles.listRow, { borderBottomColor: c.rule, opacity: pressed ? 0.7 : 1 }]}>
+              <View style={[styles.dot, { backgroundColor: c.groupFill[g.tone], borderColor: c.groupLine[g.tone] }]} />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={[type.bodyStrong, { color: c.ink }]}>{g.name}</Text>
+                <Text style={[type.meta, { color: c.soft }]}>{g.members.length} thoughts</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={c.soft} />
+            </Pressable>
+          ))}
+          {brain.loose.slice(0, MAX_SINGLES).map((id) => {
+            const thought = brain.byId.get(id);
+            if (!thought) return null;
+            return (
+              <Pressable key={id} accessibilityRole="button" accessibilityHint="Opens this thought" onPress={() => router.push({ pathname: '/thought/[id]', params: { id } })}
+                style={({ pressed }) => [styles.listRow, { borderBottomColor: c.rule, opacity: pressed ? 0.7 : 1 }]}>
+                <View style={[styles.dot, { backgroundColor: c.surface, borderColor: c.line }]} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={[type.body, { color: c.ink }]}>{titleOf(thought)}</Text>
+                  <Text style={[type.meta, { color: c.soft }]}>Not in a group</Text>
+                </View>
+                <Feather name="chevron-right" size={18} color={c.soft} />
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : placed ? (
       <View style={{ height: placed.height, width }}>
         {placed.lines.map((l) => (
           <View
@@ -133,7 +168,7 @@ export function GroupMap({ brain, width }: { brain: Brain; width: number }) {
                   at,
                   { padding: 6, backgroundColor: c.surface, borderColor: c.line, transform: [{ scale: pressed ? 0.94 : 1 }] },
                 ]}>
-                <Text style={{ fontFamily: font.medium, fontSize: 10.5, lineHeight: 13, color: c.soft, textAlign: 'center' }} numberOfLines={3}>
+                <Text style={{ fontFamily: font.medium, fontSize: 13, lineHeight: 16, color: c.soft, textAlign: 'center' }} numberOfLines={3}>
                   {label}
                 </Text>
               </Pressable>
@@ -164,6 +199,7 @@ export function GroupMap({ brain, width }: { brain: Brain; width: number }) {
           );
         })}
       </View>
+      ) : null}
       {more > 0 ? (
         <View style={styles.more}>
           <Pill icon="circle" label={`${more} more on their own`} onPress={() => router.push({ pathname: '/group/[id]', params: { id: 'loose' } })} />
@@ -175,5 +211,9 @@ export function GroupMap({ brain, width }: { brain: Brain; width: number }) {
 
 const styles = StyleSheet.create({
   bubble: { position: 'absolute', borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2, padding: 10 },
+  listToggle: { alignItems: 'flex-end', marginHorizontal: 24, marginBottom: 12 },
+  list: { marginHorizontal: 24 },
+  listRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
+  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1 },
   more: { alignItems: 'center', marginTop: 20 },
 });

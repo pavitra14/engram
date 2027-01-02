@@ -6,11 +6,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useDb } from '@/db/provider';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { captureFile, captureText, saveNote } from '@/lib/capture';
 import { useCaptureDraft } from '@/lib/draft';
+import { showToast } from '@/lib/toast';
 import { wordsInPicture } from '@/lib/ocr';
 import { font, useTheme } from '@/theme';
 
@@ -55,37 +56,50 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
   const db = useDb();
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const { draft, setDraft, clear, sent } = useCaptureDraft(db);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { draft, setDraft, saving, begin, flush, stored, finish } = useCaptureDraft(db);
+  const [notice, setNotice] = useState<{ text: string; persistent: boolean } | null>(null);
   const [attaching, setAttaching] = useState(false);
   const clip = useClipboardPrompt();
   const hasDraft = draft.trim().length > 0;
 
   useEffect(() => {
-    if (!notice) return;
+    if (!notice || notice.persistent) return;
     const t = setTimeout(() => setNotice(null), 3600);
     return () => clearTimeout(t);
   }, [notice]);
 
-  const save = async (text: string, source?: string) => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    try {
-      await captureText(db, text, source);
-      count(M.typed);
-      return true;
-    } catch (e) {
-      setNotice(`Could not save that. ${e instanceof Error ? e.message : ''}`.trim());
-      return false;
-    }
+  const say = (text: string) => setNotice({ text, persistent: false });
+  const problem = (text: string) => setNotice({ text, persistent: true });
+  const savedFeedback = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    count(M.typed);
   };
 
-  const send = async () => {
-    const body = draft.trim();
-    if (!body) return;
-    clear();
+  const send = async (openEditor = false) => {
+    const submission = begin();
+    if (!submission) return;
+    setNotice(null);
     Keyboard.dismiss();
-    if (await save(body)) sent();
-    else setDraft(body);
+    const saved: { id?: string } = {};
+    try {
+      await flush();
+      await captureText(db, submission.words, undefined, {
+        draft: submission.words,
+        onStored: (thought) => {
+          saved.id = thought.id;
+          stored(submission);
+          savedFeedback();
+          // Reminders or repeat notices may replace this with more useful feedback.
+          showToast('Note saved.');
+        },
+      });
+    } catch {
+      if (saved.id) problem('Your thought was saved. Some links or reminders could not be updated. Open the note to check it.');
+      else problem('Could not save that. Your words are still here. Try saving again.');
+    } finally {
+      finish(submission);
+    }
+    if (openEditor && saved.id) router.push({ pathname: '/thought/[id]', params: { id: saved.id, edit: '1' } });
   };
 
   const paste = async () => {
@@ -93,12 +107,18 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
       const text = (await Clipboard.getStringAsync()).trim();
       clip.dismiss();
       if (!text) {
-        setNotice('The clipboard has no text to save.');
+        say('The clipboard has no text to save.');
         return;
       }
-      if (await save(text, 'clipboard')) setNotice('Saved from your clipboard.');
+      let kept = false;
+      try {
+        await captureText(db, text, 'clipboard', { onStored: () => { kept = true; savedFeedback(); } });
+        say('Saved from your clipboard.');
+      } catch {
+        problem(kept ? 'Saved from your clipboard. Some links could not be updated.' : 'Could not save that. Your clipboard is unchanged. Try again.');
+      }
     } catch {
-      setNotice('The clipboard could not be read.');
+      problem('The clipboard could not be read. Copy the text again and try once more.');
     }
   };
 
@@ -110,9 +130,9 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
         await captureFile(db, a.uri, { mimeType: a.mimeType, name: a.fileName, durationMs: a.duration ?? null });
         count(M.file);
       }
-      setNotice(picked.assets.length === 1 ? 'Saved.' : `Saved ${picked.assets.length} items.`);
-    } catch (e) {
-      setNotice(`Could not add that. ${e instanceof Error ? e.message : ''}`.trim());
+      say(picked.assets.length === 1 ? 'Saved.' : `Saved ${picked.assets.length} items.`);
+    } catch {
+      problem('Could not add every item. Check your notes and try adding only the items that are missing.');
     }
   };
 
@@ -121,7 +141,7 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
     try {
       const may = await ImagePicker.requestCameraPermissionsAsync();
       if (!may.granted) {
-        setNotice('Camera access is off. Turn it on in system settings to scan paper.');
+        problem('Camera access is off. Turn it on in system settings to scan paper.');
         return;
       }
       const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.9 });
@@ -131,10 +151,10 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
       count(M.photo);
       const words = saved.media_path ? await wordsInPicture(saved.media_path).catch(() => '') : '';
       if (words) await saveNote(db, saved.id, { title: '', text: words, html: null });
-      setNotice(words ? 'Scanned. The words are in the note.' : 'Saved the picture. No words could be read from it.');
+      say(words ? 'Scanned. The words are in the note.' : 'Saved the picture. No words could be read from it.');
       router.push({ pathname: '/thought/[id]', params: { id: saved.id } });
-    } catch (e) {
-      setNotice(`Could not scan that. ${e instanceof Error ? e.message : ''}`.trim());
+    } catch {
+      problem('Could not finish scanning. Check whether the picture was saved in your notes before trying again.');
     }
   };
 
@@ -144,9 +164,9 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
       if (picked.canceled) return;
       for (const a of picked.assets) await captureFile(db, a.uri, { mimeType: a.mimeType, name: a.name });
       count(M.file);
-      setNotice(picked.assets.length === 1 ? 'Saved.' : `Saved ${picked.assets.length} files.`);
-    } catch (e) {
-      setNotice(`Could not add that. ${e instanceof Error ? e.message : ''}`.trim());
+      say(picked.assets.length === 1 ? 'Saved.' : `Saved ${picked.assets.length} files.`);
+    } catch {
+      problem('Could not add every file. Check your notes and try adding only the files that are missing.');
     }
   };
 
@@ -158,17 +178,15 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.wrap} pointerEvents="box-none">
       <View style={[styles.inner, { paddingBottom: insets.bottom + 12, backgroundColor: c.bg }]}>
-        <Notice text={notice} />
+        <Notice text={notice?.text ?? null} onDismiss={notice?.persistent ? () => setNotice(null) : undefined} />
 
         <View style={styles.row}>
-          {!hasDraft ? (
-            <View style={styles.attach}>
-              <RoundButton icon="plus" label="Add a photo, video or file" onPress={attach} />
-            </View>
-          ) : null}
+          <View style={styles.attach}>
+            <RoundButton icon="plus" label="Add a photo, video or file" disabled={saving} onPress={attach} />
+          </View>
           {clipboard && clip.available && !hasDraft ? (
             <View style={styles.attach}>
-              <RoundButton icon="clipboard" label="Save what you copied as a thought" onPress={paste} />
+              <RoundButton icon="clipboard" label="Save what you copied as a thought" disabled={saving} onPress={paste} />
             </View>
           ) : null}
           <View style={[styles.field, { backgroundColor: c.surface, borderColor: c.line }]}>
@@ -178,24 +196,28 @@ export function CaptureBar({ clipboard = false }: { clipboard?: boolean }) {
               placeholder="Write a thought"
               placeholderTextColor={c.faint}
               accessibilityLabel="New thought"
+              editable={!saving}
               multiline
               style={[styles.input, { color: c.ink }]}
               selectionColor={c.accent}
             />
-            {!hasDraft ? (
-              <RoundButton
-                icon="maximize-2"
-                label="Write a note with a title and formatting"
-                tone="plain"
-                onPress={() => router.push('/compose')}
-              />
-            ) : null}
+            <RoundButton
+              icon="maximize-2"
+              label={hasDraft ? 'Open this thought in the full note editor' : 'Write a note with a title and formatting'}
+              tone="plain"
+              disabled={saving}
+              onPress={() => hasDraft ? void send(true) : router.push('/compose')}
+            />
           </View>
-          {hasDraft ? (
+          {saving ? (
+            <View accessibilityRole="progressbar" accessibilityLabel="Saving thought" accessibilityState={{ busy: true }} style={[styles.primary, { backgroundColor: c.accent }]}>
+              <ActivityIndicator color={c.onAccent} />
+            </View>
+          ) : hasDraft ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Save thought"
-              onPress={send}
+              onPress={() => void send()}
               style={({ pressed }) => [styles.primary, { backgroundColor: c.accent, transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
               <Feather name="arrow-up" size={26} color={c.onAccent} />
             </Pressable>

@@ -31,6 +31,7 @@ export function RoundButton({
   tone = 'outline',
   size = 48,
   disabled,
+  caption,
 }: {
   icon: IconName;
   /** Spoken by screen readers. */
@@ -39,6 +40,8 @@ export function RoundButton({
   tone?: 'outline' | 'solid' | 'plain';
   size?: number;
   disabled?: boolean;
+  /** A short visible label when an icon's destination is not self-explanatory. */
+  caption?: string;
 }) {
   const { c } = useTheme();
   const bg = tone === 'solid' ? c.accent : tone === 'outline' ? c.surface : 'transparent';
@@ -47,6 +50,7 @@ export function RoundButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={disabled ? { disabled: true } : undefined}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -61,7 +65,8 @@ export function RoundButton({
           transform: [{ scale: pressed ? 0.94 : 1 }],
         },
       ]}>
-      <Feather name={icon} size={Math.round(size * 0.42)} color={fg} />
+      <Feather name={icon} size={caption ? 17 : Math.round(size * 0.42)} color={fg} />
+      {caption ? <Text style={[type.smallStrong, { color: fg }]}>{caption}</Text> : null}
     </Pressable>
   );
 }
@@ -110,18 +115,21 @@ export function Pill({
   tone,
   selected,
   icon,
+  filter,
 }: {
   label: string;
   onPress?: () => void;
   tone?: number;
   selected?: boolean;
   icon?: IconName;
+  /** Notebook filters use quieter outlines and an explicit selected state, unlike group links. */
+  filter?: boolean;
 }) {
   const { c } = useTheme();
   const grouped = tone != null;
-  const bg = grouped ? c.groupFill[tone % c.groupFill.length] : selected ? c.ink : c.surface;
-  const border = grouped ? c.groupLine[tone % c.groupLine.length] : selected ? c.ink : c.line;
-  const fg = !grouped && selected ? c.onInk : c.ink;
+  const bg = (!grouped || filter) && selected ? c.ink : grouped && !filter ? c.groupFill[tone % c.groupFill.length] : c.surface;
+  const border = selected && filter ? c.ink : grouped ? c.groupLine[tone % c.groupLine.length] : selected ? c.ink : c.line;
+  const fg = (!grouped || filter) && selected ? c.onInk : c.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -175,14 +183,19 @@ export function Header({
   );
 }
 
-export function Notice({ text }: { text: string | null }) {
+export function Notice({ text, onDismiss }: { text: string | null; onDismiss?: () => void }) {
   const { c } = useTheme();
   if (!text) return null;
   return (
     <View
       accessibilityLiveRegion="polite"
       style={[styles.notice, { backgroundColor: c.ink }]}>
-      <Text style={[type.small, { color: c.onInk }]}>{text}</Text>
+      <Text style={[type.small, { color: c.onInk, flex: 1 }]}>{text}</Text>
+      {onDismiss ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss notice" onPress={onDismiss} style={styles.noticeDismiss}>
+          <Feather name="x" size={20} color={c.onInk} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -212,5 +225,6 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerButtons: { flexDirection: 'row', gap: 6 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 48, marginLeft: -6, alignSelf: 'flex-start' },
-  notice: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16 },
+  notice: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, flexDirection: 'row', gap: 8, alignItems: 'center' },
+  noticeDismiss: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });
